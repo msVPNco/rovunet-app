@@ -9,14 +9,16 @@ public sealed partial class MainWindow
     {
         if(SystemSessionEnding30)return;
         SystemSessionEnding30=true;closing=true;allowClose=true;CancelRouting28(true);
-        SaveWindowSize();CancelSleepTimer();poolStop?.Cancel();testStop?.Cancel();certificateStop29?.Cancel();usageLifetime20.Cancel();
+        CancelSleepTimer();
+        foreach(var pending in new[]{poolStop,testStop,certificateStop29,usageLifetime20})
+            if(pending!=null)_ = pending.CancelAsync();
         var owned=new[]{client,testing}.OfType<AgentClient>().Distinct().ToArray();
         // Disconnected shutdown needs no Agent, proxy recovery process or UI.
         // Only our live clients are closed. Their Agents restore their own
         // lease on pipe loss; the pre-armed RunOnce remains the crash fallback.
         if(owned.Length==0)return;
         using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(3));
-        try{Task.Run(()=>Task.WhenAll(owned.Select(item=>item.StopForSystemShutdown(deadline.Token)))).GetAwaiter().GetResult();}
+        try{Task.WhenAll(owned.Select(item=>item.StopForSystemShutdown(deadline.Token))).GetAwaiter().GetResult();}
         catch{ /* Never veto Windows shutdown or show a recovery dialog here. */ }
     }
     internal async Task ConnectShutdownFixture30()

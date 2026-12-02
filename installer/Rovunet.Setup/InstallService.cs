@@ -27,7 +27,7 @@ internal static class InstallService
         destination=InstallTransaction.ValidateTarget(destination);_=InstallTransaction.IsUpgrade(destination);
         if(MachinePath(destination)&&!Elevated)
         {
-            try{using var process=Process.Start(new ProcessStartInfo(Environment.ProcessPath!){UseShellExecute=true,Verb="runas",ArgumentList={"--install-elevated",destination,desktop?"1":"0",Testing?"1":"0"}})??throw new InstallProblem("failed");await process.WaitForExitAsync();if(process.ExitCode!=0)throw new InstallProblem(process.ExitCode switch{41=>"appRunning",43=>"unknownFolder",45=>"invalidPath",46=>"rollbackFailed",_=>"failed"});}
+            try{using var process=Process.Start(new ProcessStartInfo(Environment.ProcessPath!){UseShellExecute=true,Verb="runas",ArgumentList={"--install-elevated",destination,desktop?"1":"0",Testing?"1":"0"}})??throw new InstallProblem("failed");await process.WaitForExitAsync();if(process.ExitCode!=0)throw new InstallProblem(process.ExitCode switch{41=>"appRunning",43=>"unknownFolder",45=>"invalidPath",46=>"rollbackFailed",47=>"desktopExit",48=>"networkServiceStop",>=65537 and <=131071=>"networkServiceStop",_=>"failed"},process.ExitCode is >=65537 and <=131071 ? process.ExitCode-65536 : 0);}
             catch(System.ComponentModel.Win32Exception e) when(e.NativeErrorCode==1223){throw new InstallProblem("uacCancelled");}return;
         }
         await InstallLocal(destination,desktop);

@@ -19,7 +19,7 @@ internal sealed class NetworkRuntime29(string root,string owner):IDisposable
     public event Action? UnexpectedExit;
     public TunReply29 Status()
     {
-        journal??=store.Read();if(journal==null){using var wfp=new PersistentWfp29();if(new BootPolicy(root).Read() is {} boot){bool installed=wfp.BootRuntimePresent(boot.Installation);return new(){State="boot-policy-armed",TunReady=false,ProtectionInstalled=installed,Error=installed?"":"BROKER_BOOT_RECOVERY_REQUIRED",TrafficVerified=false};}return wfp.OwnedKeys().Length==0?new():new(){State="recovery-required",ProtectionInstalled=true,Error="BROKER_ORPHANED_PROTECTION"};}
+        journal??=store.Read();if(journal==null){using var wfp=new PersistentWfp29();if(wfp.OwnedKeys().Length>0)return new(){State="recovery-required",ProtectionInstalled=true,Error="BROKER_ORPHANED_PROTECTION"};if(new BootPolicy(root).Read() is {} boot){bool installed=wfp.BootRuntimePresent(boot.Installation);return new(){State="boot-policy-armed",TunReady=false,ProtectionInstalled=installed,Error=installed?"":"BROKER_BOOT_RECOVERY_REQUIRED",TrafficVerified=false};}return new();}
         if(journal.Owner!=owner)throw new SafeError("BROKER_SESSION_OWNERSHIP_CONFLICT");
         bool protection=false,allPermits=false;if(journal.KillSwitch){using var wfp=new PersistentWfp29();protection=wfp.AllPresent(journal.ProtectionKeys);allPermits=wfp.AllPresent(journal.FilterKeys);}
         var tunnelRoutes=journal.ConfirmedRoutes.Where(r=>r.Luid==journal.InterfaceLuid).ToArray();

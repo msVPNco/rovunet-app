@@ -15,15 +15,14 @@ internal static class ClosePrevious
         if(!InstallTransaction.IsUpgrade(destination))return;
         string target=Path.GetFullPath(Path.Combine(destination,"Rovunet.exe"));
         foreach(var process in Process.GetProcessesByName("Rovunet"))using(process){
-            string executable;try{executable=process.MainModule?.FileName??"";}catch{throw new InstallProblem("appRunning");}
+            string executable;try{executable=process.MainModule?.FileName??"";}catch{throw new InstallProblem("desktopExit");}
             if(!Path.GetFullPath(executable).Equals(target,StringComparison.OrdinalIgnoreCase))continue;
             // Query-end-session reaches WPF SessionEnding for cooperative,
             // bounded owned-Agent recovery and exit. No forced process kill.
+            using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(15));
             var windows=new List<IntPtr>();EnumWindows((hwnd,_)=>{GetWindowThreadProcessId(hwnd,out uint id);if(id==process.Id)windows.Add(hwnd);return true;},IntPtr.Zero);
-            foreach(var hwnd in windows)SendMessageTimeout(hwnd,0x11,IntPtr.Zero,new IntPtr(1),2,4000,out _);
-            using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(60));
-            try{await process.WaitForExitAsync(deadline.Token);}catch(OperationCanceledException){throw new InstallProblem("appRunning");}
+            foreach(var hwnd in windows){if(deadline.IsCancellationRequested)break;if(SendMessageTimeout(hwnd,0x11,IntPtr.Zero,new IntPtr(1),2,4000,out _)!=IntPtr.Zero)break;}
+            try{await process.WaitForExitAsync(deadline.Token);}catch(OperationCanceledException){throw new InstallProblem("desktopExit");}
         }
     }
 }
-

@@ -3,7 +3,7 @@ using System.Reflection;
 
 namespace Rovunet.Setup;
 
-internal sealed class InstallProblem(string code) : Exception(code) { public string Code {get;} = code; }
+internal sealed class InstallProblem(string code, int nativeError = 0) : Exception(code) { public string Code {get;} = code; public int NativeError {get;} = nativeError; }
 internal static class InstallTransaction
 {
     internal const string Marker="Rovunet-Windows";

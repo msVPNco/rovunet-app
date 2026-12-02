@@ -53,6 +53,7 @@ internal static class NetworkService30
     static readonly Handler handler=Control;
     static readonly CancellationTokenSource lifetime=new();
     static IntPtr statusHandle;
+    static int stopRequested;
     static bool explicitStop;
     static uint checkpoint;
     public static int Run()
@@ -67,7 +68,7 @@ internal static class NetworkService30
     }
     static uint Control(uint control,uint eventType,IntPtr data,IntPtr context)
     {
-        if(control is 1 or 5 or 15){explicitStop=control==1;Report(3);lifetime.Cancel();}
+        if(control is (1 or 5 or 15) && Interlocked.Exchange(ref stopRequested,1)==0){explicitStop=control==1;Report(3);_ = lifetime.CancelAsync();}
         return 0;
     }
     static void ServiceEntry(uint count,IntPtr arguments)
@@ -140,7 +141,7 @@ internal static class NetworkService30
                 }catch(OperationCanceledException)when(lifetime.IsCancellationRequested){break;}
                 catch{ /* Reject/disconnect this client, retaining the protected session. */ }
             }
-            if(explicitStop){var state=runtime.Status();if(state.Session!=Guid.Empty)runtime.Recover(state.Session);}
+            if(explicitStop){var state=runtime.Status();if(state.Session!=Guid.Empty)state=runtime.Recover(state.Session);if(state.Error.Length>0)throw new SafeError(state.Error);}
             else{
                 runtime.LostController(); // Shutdown/loss retains opted-in baseline protection.
                 if(Volatile.Read(ref unexpectedFailure)!=0)throw new SafeError("BROKER_NETWORK_PATH_LOST");

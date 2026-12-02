@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.IO;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
@@ -8,7 +9,7 @@ namespace Rovunet.Setup;
 internal sealed class NetworkServiceUpgrade : IDisposable
 {
     const string Name = "RovunetNetwork";
-    const uint Stopped = 1, Running = 4;
+    const uint Stopped = 1, StartPending = 2, StopPending = 3, Running = 4;
     const int NoSuchService = 1060;
     readonly IntPtr manager;
     readonly IntPtr service;
@@ -24,13 +25,21 @@ internal sealed class NetworkServiceUpgrade : IDisposable
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     static extern IntPtr OpenServiceW(IntPtr manager, string name, uint access);
     [DllImport("advapi32.dll", SetLastError = true)]
-    static extern bool QueryServiceStatus(IntPtr service, out ServiceStatus status);
-    [DllImport("advapi32.dll", SetLastError = true)]
     static extern bool ControlService(IntPtr service, uint control, out ServiceStatus status);
     [DllImport("advapi32.dll", SetLastError = true)]
     static extern bool StartServiceW(IntPtr service, uint argumentCount, IntPtr arguments);
     [DllImport("advapi32.dll")]
     static extern bool CloseServiceHandle(IntPtr handle);
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct ServiceProcessStatus
+    {
+        public ServiceStatus Status;
+        public uint Pid, Flags;
+    }
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    static extern bool QueryServiceStatusEx(IntPtr service, int level, out ServiceProcessStatus status, int size, out int needed);
 
     NetworkServiceUpgrade(IntPtr manager, IntPtr service)
     {
@@ -48,47 +57,78 @@ internal sealed class NetworkServiceUpgrade : IDisposable
             !image.Equals(expected, StringComparison.OrdinalIgnoreCase)) return null;
 
         IntPtr manager = OpenSCManagerW(IntPtr.Zero, IntPtr.Zero, 1);
-        if (manager == IntPtr.Zero) throw new InstallProblem("appRunning");
+        if (manager == IntPtr.Zero) throw new InstallProblem("networkServiceStop", Marshal.GetLastWin32Error());
         IntPtr service = OpenServiceW(manager, Name, 0x34); // Query status, start, stop.
         if (service == IntPtr.Zero)
         {
             int error = Marshal.GetLastWin32Error();
             CloseServiceHandle(manager);
             if (error == NoSuchService) return null;
-            throw new InstallProblem("appRunning");
+            throw new InstallProblem("networkServiceStop", Marshal.GetLastWin32Error());
         }
 
         var lease = new NetworkServiceUpgrade(manager, service);
         try
         {
-            var status = lease.Query();
-            if (status.State == Stopped) { lease.Dispose(); return null; }
-            if (status.State != Running || !ControlService(service, 1, out _))
-                throw new InstallProblem("appRunning");
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            do
+            var current = lease.Query();
+            while (current.Status.State == StartPending)
             {
                 await Task.Delay(150, timeout.Token);
-                status = lease.Query();
-            } while (status.State != Stopped);
-            if (status.Win32Exit != 0) throw new InstallProblem("appRunning");
+                current = lease.Query();
+            }
+            if (current.Status.State == Stopped) { lease.Dispose(); return null; }
+
+            using var previousProcess = OpenProcess(current.Pid);
+            if (current.Status.State != StopPending)
+            {
+                if (current.Status.State != Running)
+                    throw new InstallProblem("networkServiceStop");
+                if (!ControlService(service, 1, out _))
+                {
+                    int error = Marshal.GetLastWin32Error();
+                    current = lease.Query();
+                    if (current.Status.State is not (Stopped or StopPending))
+                        throw new InstallProblem("networkServiceStop", error);
+                }
+            }
+
+            while (current.Status.State != Stopped)
+            {
+                await Task.Delay(150, timeout.Token);
+                current = lease.Query();
+            }
+            if (current.Status.Win32Exit != 0)
+                throw new InstallProblem("networkServiceStop", (int)current.Status.Win32Exit);
+            if (previousProcess != null) await previousProcess.WaitForExitAsync(timeout.Token);
             return lease;
         }
-        catch (OperationCanceledException) { lease.Dispose(); throw new InstallProblem("appRunning"); }
+        catch (OperationCanceledException) { lease.Dispose(); throw new InstallProblem("networkServiceStop", 1460); }
         catch { lease.Dispose(); throw; }
     }
 
-    ServiceStatus Query() => QueryServiceStatus(service, out var status)
-        ? status : throw new InstallProblem("appRunning");
+    ServiceProcessStatus Query() => QueryServiceStatusEx(service, 0, out var status, Marshal.SizeOf<ServiceProcessStatus>(), out _)
+        ? status : throw new InstallProblem("networkServiceStop", Marshal.GetLastWin32Error());
+
+    static Process? OpenProcess(uint pid)
+    {
+        if (pid == 0) return null;
+        Process process;
+        try { process = Process.GetProcessById((int)pid); }
+        catch (ArgumentException) { return null; }
+        try { _ = process.SafeHandle; return process; }
+        catch (InvalidOperationException) { process.Dispose(); return null; }
+        catch (Win32Exception error) { process.Dispose(); throw new InstallProblem("networkServiceStop", error.NativeErrorCode); }
+    }
 
     public void RequireRunning()
     {
-        if (Query().State != Running) throw new InstallProblem("failed");
+        if (Query().Status.State != Running) throw new InstallProblem("failed");
     }
 
     public void ResumeAfterRollback()
     {
-        if (Query().State == Stopped && !StartServiceW(service, 0, IntPtr.Zero))
+        if (Query().Status.State == Stopped && !StartServiceW(service, 0, IntPtr.Zero))
             throw new Win32Exception(Marshal.GetLastWin32Error());
     }
 

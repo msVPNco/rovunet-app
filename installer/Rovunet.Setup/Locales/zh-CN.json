@@ -26,6 +26,8 @@
   "invalidPath": "请选择普通的 Rovunet 子文件夹，不能使用磁盘根目录或系统文件夹。",
   "successHint": "Rovunet 已准备就绪。点击“完成”关闭安装程序。",
   "admin": "安装到 Program Files 需要在 Windows 提示中批准管理员权限。",
+  "desktopExit": "Rovunet 未能及时退出。请从程序菜单中选择“退出”后重试。",
+  "networkServiceStop": "无法停止 Rovunet 网络服务以完成升级。",
   "appRunning": "Rovunet 正在运行或安装文件被占用。请从程序菜单中选择“退出”，然后重试。",
   "launchUser": "关闭此管理员安装程序后，请从普通账户打开 Rovunet。",
   "runtimeInstalling": "正在为应用准备 WebView2…",

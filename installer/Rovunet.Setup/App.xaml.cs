@@ -20,7 +20,7 @@ public partial class App : Application
             if(!InstallService.Elevated || desktop is not("0" or "1") || test is not("0" or "1")){Shutdown(44);return;}
             InstallService.Testing=test=="1";
             try{await InstallService.InstallLocal(target,desktop=="1");Shutdown();}
-            catch(InstallProblem p){Shutdown(p.Code=="appRunning"?41:p.Code=="unknownFolder"?43:p.Code=="invalidPath"?45:p.Code=="rollbackFailed"?46:42);}catch{Shutdown(42);}return;
+            catch(InstallProblem p){Shutdown(p.Code=="desktopExit"?47:p.Code=="networkServiceStop"?(p.NativeError is >0 and <=65535?65536+p.NativeError:48):p.Code=="appRunning"?41:p.Code=="unknownFolder"?43:p.Code=="invalidPath"?45:p.Code=="rollbackFailed"?46:42);}catch{Shutdown(42);}return;
         }
         if (e.Args is ["--exercise",var report]) { InstallService.Testing=true;Shutdown(await SetupExercise.Run(report));return; }
         if (e.Args is ["--runtime-exercise",var runtimeReport]) { Shutdown(await WebViewRuntime29.Exercise(runtimeReport));return; }
@@ -118,7 +118,7 @@ public sealed class SetupWindow : Window
                 status.Text=T("installing");await InstallService.Install(path.Text,desktopChoice.IsChecked==true);succeeded=Completed=true;
                 var success=new StackPanel{Margin=new(24,48,24,32),VerticalAlignment=VerticalAlignment.Center};success.Children.Add(new TextBlock{Text="✓",FontSize=72,Foreground=ColorBrush(dark?"#8DDBB6":"#196844"),HorizontalAlignment=HorizontalAlignment.Center});success.Children.Add(Text(T("success"),26));success.Children.Add(Text(T("successHint")));success.Children.Add(new TextBlock{Text=path.Text,TextWrapping=TextWrapping.Wrap,FlowDirection=FlowDirection.LeftToRight,Foreground=ink,Margin=new(0,18,0,18)});scroll.Content=success;scroll.ScrollToTop();InstallButton.Content=T("finish");close.Visibility=Visibility.Collapsed;
             }
-            catch(Exception error){status.Text=T(error is InstallProblem p&&strings.ContainsKey(p.Code)?p.Code:"failed");}
+            catch(Exception error){status.Text=error is InstallProblem p ? T(strings.ContainsKey(p.Code)?p.Code:"failed")+(p.NativeError>0?$" ({p.NativeError})":"") : T("failed");}
             finally{installing=false;progress.Visibility=Visibility.Collapsed;content.IsEnabled=close.IsEnabled=InstallButton.IsEnabled=true;Installation.TrySetResult(succeeded);if(!succeeded)status.BringIntoView();else InstallButton.Focus();}
         };
     }
