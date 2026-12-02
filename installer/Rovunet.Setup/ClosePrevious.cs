@@ -21,7 +21,7 @@ internal static class ClosePrevious
             // bounded owned-Agent recovery and exit. No forced process kill.
             using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(15));
             var windows=new List<IntPtr>();EnumWindows((hwnd,_)=>{GetWindowThreadProcessId(hwnd,out uint id);if(id==process.Id)windows.Add(hwnd);return true;},IntPtr.Zero);
-            foreach(var hwnd in windows){if(deadline.IsCancellationRequested)break;if(SendMessageTimeout(hwnd,0x11,IntPtr.Zero,new IntPtr(1),2,4000,out _)!=IntPtr.Zero)break;}
+            foreach(var hwnd in windows){if(deadline.IsCancellationRequested||process.HasExited)break;SendMessageTimeout(hwnd,0x11,IntPtr.Zero,new IntPtr(1),2,4000,out _);}
             try{await process.WaitForExitAsync(deadline.Token);}catch(OperationCanceledException){throw new InstallProblem("desktopExit");}
         }
     }
