@@ -74,6 +74,7 @@ internal sealed class NetworkRuntime29(string root,string owner):IDisposable
             // reboot; the live interface permits belong to this dynamic handle.
             if(request.KillSwitch){tunnelPolicy=new PersistentWfp29(dynamicSession:true);tunnelPolicy.Install(request.Session,applications,peers,luid,lanRanges);}
             uint index=(uint)adapter.GetIPProperties().GetIPv4Properties().Index;foreach(var route in NativeRoutes29.Tunnel(luid,index))Apply(route);
+            if(request.DnsProtection)NativeDns29.FlushCache();
             journal.Phase="connected";store.Write(journal);
             if(upstreamLost||upstream.HasExited||core.HasExited){UnexpectedExit?.Invoke();throw new SafeError("BROKER_NETWORK_PATH_LOST");}
             return Status();
@@ -109,7 +110,13 @@ internal sealed class NetworkRuntime29(string root,string owner):IDisposable
             try{using var previous=Process.GetProcessById(journal.EnginePid);if(previous.StartTime.ToUniversalTime().Ticks==journal.EngineStartedUtcTicks&&string.Equals(previous.MainModule?.FileName,Path.Combine(root,"engines","xray.exe"),StringComparison.OrdinalIgnoreCase)){previous.Kill();if(!previous.WaitForExit(5000))throw new SafeError("BROKER_ENGINE_STOP_PENDING");}}catch(ArgumentException){}
         }
         foreach(var route in journal.ConfirmedRoutes.AsEnumerable().Reverse())NativeRoutes29.Remove(route);
-        if(journal.InterfaceGuid!=Guid.Empty){var id=journal.InterfaceGuid;if(NativeRoutes29.ConvertInterfaceGuidToLuid(ref id,out var current)==0){if(current!=journal.InterfaceLuid)throw new SafeError("BROKER_ADAPTER_OWNERSHIP_CONFLICT");if(journal.DnsProtection)NativeDns29.Set(id,true);}}
+        if(journal.InterfaceGuid!=Guid.Empty){
+            var id=journal.InterfaceGuid;
+            if(NativeRoutes29.ConvertInterfaceGuidToLuid(ref id,out var current)==0){
+                if(current!=journal.InterfaceLuid)throw new SafeError("BROKER_ADAPTER_OWNERSHIP_CONFLICT");
+                if(journal.DnsProtection)NativeDns29.Set(id,true);
+            }else if(journal.DnsProtection)NativeDns29.FlushCache();
+        }
         if(journal.KillSwitch){new BootPolicy(root).Disarm(session);using var wfp=new PersistentWfp29();wfp.Remove(journal.FilterKeys);}store.Delete();journal=null;return Status();
     }
     public void LostController(){journal??=store.Read();if(journal!=null&&!journal.KillSwitch)Recover(journal.Session);}

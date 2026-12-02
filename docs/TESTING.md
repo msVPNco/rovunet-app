@@ -168,3 +168,7 @@ Regression coverage checks both tunnel resolver addresses, DNS protection off, s
 
 ## TUN peer selection
 Regression cases cover Mieru UDP, TUIC, Hysteria2, a REALITY IPv6 literal with an unrelated SNI, and invalid supplemental-engine requests.
+
+## TUN profile switching
+
+434 domain checks and 142 WPF routing checks passed. The routing fixture covers keeping a verified replacement, returning once to the verified original, and stopping on cleanup failure. With the Rovunet adapter absent, the new probe rejected all three HTTPS destinations, rejected plain HTTP and honored cancellation. Separately, alternating the two Mieru UDP profiles through the user-mode engine reached real HTTPS on both. Poland needed a fallback destination. These runs did not install a system route.

@@ -29,6 +29,8 @@ public sealed partial class MainWindow : Window
     Border shield = null!; CheckBox proxy = null!; bool busy, closing, allowClose;
     AgentClient? lostClient;
     NetworkTunSession? tunSession;
+    bool fullTunSession;
+    CancellationTokenSource? tunProbeLifetime;
     string lastError = ""; long lastConnectMs, lastDisconnectMs;
     public static string Version => Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.1.1-preview.1";
     static Brush Tone(string key) => (Brush)Application.Current.FindResource(key);
@@ -183,7 +185,12 @@ public sealed partial class MainWindow : Window
             lastConnectMs = result.ElapsedMs; if (result.State == "connected") { await StartTun(p, result); activeProfile = p; connectedSince = DateTimeOffset.UtcNow;RecordConnectedUse17(p); }
             SetState(result); if (result.State != "connected") { await current.DisposeAsync(); if (client == current) client = null; }
         }
-        catch { await current.DisposeAsync(); if (client == current) client = null; throw; }
+        catch {
+            string cleanup=await StopTun();
+            await current.DisposeAsync(); if (client == current) client = null;
+            if(cleanup.Length>0)throw new SafeError(cleanup);
+            throw;
+        }
     }
     int? SlipInterval(Profile p) => data.FastSlipProfiles.Contains(p.Id) ? 400 : null;
     void SlipTimingDialog(Profile p)
@@ -264,10 +271,21 @@ public sealed partial class MainWindow : Window
         var peers=await TunPlan29.ResolvePeerAddresses(p,CancellationToken.None);
         tunSession=await NetworkTunClient.Start(result.SocksPort,peers,data.TunKillSwitch,data.TunUdp,CancellationToken.None,data.SplitTunnelApps,data.BypassLan,data.DnsLeakProtection,result.ExtraEnginePid);
         result.TunActive=tunSession.IsActive;
+        fullTunSession=result.TunActive && data.SplitTunnelApps.Count==0;
+        if(fullTunSession){
+            tunProbeLifetime=new();
+            if(connectCancelled||closing)throw new OperationCanceledException();
+            var probe=await TunTrafficProbe.Check(data.LatencyUrl,data.ProbeFallbacks,tunProbeLifetime.Token);
+            if(connectCancelled||closing)throw new OperationCanceledException();
+            result.Verified=probe.Verified;
+            RecordTunProbe(probe,data.LatencyUrl);
+        }
     }
     async Task<string> StopTun()
     {
         using var session=tunSession;
+        fullTunSession=false;
+        tunProbeLifetime?.Cancel();tunProbeLifetime?.Dispose();tunProbeLifetime=null;
         tunSession=null;
         if(session==null)return "";
         try{await session.Stop(CancellationToken.None);return "";}
@@ -286,8 +304,14 @@ public sealed partial class MainWindow : Window
             catch (SafeError e) { if(failure.Length==0)failure = ReferenceEquals(timerDisconnectClient, client) && e.Code == "AGENT_FAILED" ? "" : e.Code; }
             finally { if (ReferenceEquals(timerDisconnectClient, client)) timerDisconnectClient = null; await client.DisposeAsync(); client = null; }
         }
-        await recoverConnection();
+        try { await recoverConnection(); }
+        catch (SafeError error) { if(failure.Length==0)failure=error.Code; }
         SetState(new() { State = failure.Length == 0 ? "disconnected" : "error", Error = failure });
+    }
+    async Task DisconnectForSwitch()
+    {
+        await Disconnect();
+        if(state.State!="disconnected")throw new SafeError(state.Error.Length>0?state.Error:"BROKER_RECOVERY_REQUIRED");
     }
     string AccountText(StatusView? view)
     {
@@ -403,7 +427,13 @@ public sealed partial class MainWindow : Window
             if(active)return;string url;try{url=SubscriptionUrls.Validate(input.Text).AbsoluteUri;}catch(SafeError e){result.Text=L.Text(e.Code);return;}
             active=true;written=cancellationSent=false;manualStop=new();test.IsEnabled=input.IsEnabled=false;cancel.Content=L.Text("STOP_TEST");cancel.Visibility=Visibility.Visible;cancel.IsEnabled=true;
             var profile=activeProfile??Selected;if(profile!=null){string key=CollectionKey(profile);data.CollectionTestStarted[key]=DateTimeOffset.UtcNow;collectionRuns.Remove(key);liveMeasurements.ExceptWith(data.Profiles.Where(p=>CollectionKey(p)==key).Select(p=>p.Id));}
-            try{await Run(async()=>{AgentReply reply;try{reply=await connection.Send(new(){Action="probe",ProbeUrl=url,ProbeFallbacks=data.ProbeFallbacks,ProbeTimeoutMs=25000},manualStop.Token,()=>{written=true;if(manualStop.IsCancellationRequested)_=SendCancellation();});}catch(OperationCanceledException)when(manualStop.IsCancellationRequested){result.Text=L.Text("CANCELLED");result.Foreground=Muted;return;}bool stopped=reply.Error=="CANCELLED";result.Text=(stopped?L.Text("CANCELLED"):ProbeResultText(reply))+" · "+reply.ElapsedMs+" ms";result.Foreground=stopped?Muted:ProbeInk28(reply);
+            try{await Run(async()=>{AgentReply reply;try{
+                if(fullTunSession && tunProbeLifetime!=null){
+                    using var linked=CancellationTokenSource.CreateLinkedTokenSource(manualStop.Token,tunProbeLifetime.Token);
+                    reply=await TunTrafficProbe.Check(url,data.ProbeFallbacks,linked.Token);
+                    reply.HttpPort=state.HttpPort;reply.SocksPort=state.SocksPort;
+                    RecordTunProbe(reply,url);
+                }else reply=await connection.Send(new(){Action="probe",ProbeUrl=url,ProbeFallbacks=data.ProbeFallbacks,ProbeTimeoutMs=25000},manualStop.Token,()=>{written=true;if(manualStop.IsCancellationRequested)_=SendCancellation();});}catch(OperationCanceledException){result.Text=L.Text("CANCELLED");result.Foreground=Muted;return;}bool stopped=reply.Error=="CANCELLED";result.Text=(stopped?L.Text("CANCELLED"):ProbeResultText(reply))+" · "+reply.ElapsedMs+" ms";result.Foreground=stopped?Muted:ProbeInk28(reply);
                 if(!stopped&&profile!=null){measurements[profile.Id]=reply;data.Measurements[profile.Id]=new(){Verified=reply.Verified,ProbeFallbackUsed=reply.ProbeFallbackUsed,ElapsedMs=reply.ElapsedMs,Error=reply.Error,Stage=reply.ProbeStage,Attempts=1,Passes=reply.Verified?1:0,SampledAt=DateTimeOffset.UtcNow};liveMeasurements.Add(profile.Id);Save();}
                 if(stopped)reply.Error="";SetState(reply);
             });}finally{active=false;manualStop.Dispose();manualStop=null;test.IsEnabled=input.IsEnabled=true;cancel.Visibility=Visibility.Collapsed;if(closePending)d.Close();}

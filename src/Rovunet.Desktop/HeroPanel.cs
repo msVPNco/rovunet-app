@@ -17,6 +17,7 @@ public sealed partial class MainWindow
         ?liveLatency.HasValue&&(DateTimeOffset.UtcNow-latencySampled.Value).TotalSeconds<60
         :state.Verified);
     string ConnectionDetailKey()=>ConnectionInternetVerified()?"CONNECTION_INTERNET_VERIFIED"
+        :fullTunSession?"TEST_UNCONFIRMED"
         :lastTraffic is {Uploaded:>0} or {Downloaded:>0}?"CONNECTION_DATA_CONFIRMED":"CONNECTION_ESTABLISHED";
 
     FrameworkElement BuildHero() => BuildHero21();
@@ -46,8 +47,8 @@ public sealed partial class MainWindow
         };
         long? ping = state.State=="connected"?liveLatency:null;
         bool connected = state.State == "connected";
-        heroTitle.Text = L.Text(state.State.ToUpperInvariant());
-        heroTitle.Foreground=ConnectionInk28(state.State);
+        heroTitle.Text = L.Text(connected && fullTunSession && !state.Verified ? "TUN_MODE" : state.State.ToUpperInvariant());
+        heroTitle.Foreground=connected && fullTunSession && !state.Verified ? Muted : ConnectionInk28(state.State);
         heroName21.Text = profile?.Name ?? "";
         heroNameLine21.Visibility = profile == null ? Visibility.Collapsed : Visibility.Visible;
         heroPing.Text = ping.HasValue ? ping.Value.ToString(CultureInfo.InvariantCulture) + " ms" : "";

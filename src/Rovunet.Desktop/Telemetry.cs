@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Media;
 using Rovunet.Core;
+using Rovunet.Platform;
 namespace Rovunet.Desktop;
 
 public sealed partial class MainWindow
@@ -35,6 +36,14 @@ public sealed partial class MainWindow
         if (graphSamples.Count >= 2) { double max = Math.Max(1, graphSamples.Max()); var values = graphSamples.ToArray(); trafficLine.Points = new PointCollection(values.Select((v, i) => new Point(i * 98d / Math.Max(1, values.Length - 1), 21 - v / max * 19))); }
         else trafficLine.Points.Clear();
     }
+    void RecordTunProbe(AgentReply reply, string target)
+    {
+        latencySampled = DateTimeOffset.UtcNow;
+        liveLatency = reply.Verified ? reply.ElapsedMs : null;
+        liveLatencyTarget28 = reply.ProbeFallbackUsed ? "" : target;
+        liveLatencyError = reply.Error;
+        lastLatencyTick = Stopwatch.GetTimestamp();
+    }
     async Task PollTelemetry()
     {
         if (polling || busy || closing || client == null || state.State != "connected") return;
@@ -55,10 +64,14 @@ public sealed partial class MainWindow
                 // Separate, bounded request. This is HTTPS latency, not ICMP ping.
                 // It never gates manual connect or changes the active route.
                 string latencyTarget=data.LatencyUrl;
-                lastLatencyTick = Stopwatch.GetTimestamp(); var latency = await current.Send(new() { Action = "latency", ProbeUrl = latencyTarget });
+                lastLatencyTick = Stopwatch.GetTimestamp(); var latency = fullTunSession && tunProbeLifetime != null
+                    ? await TunTrafficProbe.Check(latencyTarget,data.ProbeFallbacks,tunProbeLifetime.Token)
+                    : await current.Send(new() { Action = "latency", ProbeUrl = latencyTarget });
                 if (current != client || state.State != "connected" || closing||!routeGeneration.IsCurrent(routeLease)||latencyTarget!=data.LatencyUrl) return;
                 if(latency.Verified)routingFailures28=0;else if(RouteFailure28(latency.Error))routingFailures28++;
-                liveLatencyTarget28=latencyTarget;latencySampled = DateTimeOffset.UtcNow; liveLatency = latency.Verified ? latency.ElapsedMs : null; liveLatencyError = latency.Error; RefreshTrafficText(); RefreshCards();
+                if(fullTunSession){state.Verified=latency.Verified;RecordTunProbe(latency,latencyTarget);}
+                else{liveLatencyTarget28=latencyTarget;latencySampled=DateTimeOffset.UtcNow;liveLatency=latency.Verified?latency.ElapsedMs:null;liveLatencyError=latency.Error;}
+                RefreshTrafficText(); RefreshHero(); RefreshCards();
             }
         }
         catch { if (current == client) { rates = new(null, null); RefreshTrafficText(); } }

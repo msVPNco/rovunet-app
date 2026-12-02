@@ -209,7 +209,24 @@ public sealed partial class MainWindow
     {
         if (busy || !SupportPolicy.Allowed(p, data.IncludeExperimental)) return;
         CancelRouting28();
-        _ = Run(async () => { if (client != null) await Disconnect();var oldId=data.SelectedId;data.SelectedId=p.Id;try{Save();}catch{data.SelectedId=oldId;throw;}await Connect(); });
+        _ = Run(async () => {
+            var previous = fullTunSession && state.State=="connected" && state.Verified ? activeProfile : null;
+            if (client!=null || fullTunSession) await DisconnectForSwitch();
+            if (connectCancelled || closing) return;
+            var oldId=data.SelectedId;
+            data.SelectedId=p.Id;
+            try { Save(); } catch { data.SelectedId=oldId; throw; }
+            await Connect();
+            if (previous==null || previous.Id==p.Id || !fullTunSession || state.Verified ||
+                connectCancelled || closing || !data.Profiles.Any(row=>row.Id==previous.Id)) return;
+            await DisconnectForSwitch();
+            if (connectCancelled || closing) return;
+            data.SelectedId=previous.Id;
+            try { Save(); } catch { data.SelectedId=p.Id; throw; }
+            await Connect();
+            if (state.State=="connected" && fullTunSession && state.Verified)
+                Notify(L.Text("TEST_UNCONFIRMED")+" · "+p.CollectionName+" "+p.Name+" → "+L.Text("CONNECTED")+" · "+previous.CollectionName+" "+previous.Name);
+        });
     }
     void Notify(string text,Brush? ink=null) { if (notice != null) { notice.Text = text;notice.Foreground=ink??Green; notice.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;QueueHtml29(); } }
     string ErrorHelp(string code) => L.Text(code switch { "SLIP_CERT_REQUIRED" or "SLIP_CERT_INVALID" => "ACTION_CERT", "SSH_TRUST_REQUIRED" or "SSH_KEY_CHANGED" => "SSH_TRUST_HINT", "PROXY_RECOVERY_CONFLICT" or "RECOVERY_REQUIRED" or "PROXY_RECOVERY_FAILED" => "ACTION_RECOVER", "INVALID_IMPORT" => "IMPORT_HINT", _ => "ACTION_CONNECTION" });
@@ -219,6 +236,7 @@ public sealed partial class MainWindow
     void RequestDisconnect()
     {
         certificateStop29?.Cancel();
+        tunProbeLifetime?.Cancel();
         CancelRouting28(true);
         poolStop?.Cancel();
         if (busy) { timerDisconnectClient = client; connectCancelled = true; testStop?.Cancel(); testing?.Abort(); client?.Abort(); }
@@ -228,7 +246,7 @@ public sealed partial class MainWindow
     {
         if (closing) return; closing = true; certificateStop29?.Cancel();CancelRouting28(true);ShowExisting(); SaveWindowSize(); poolStop?.Cancel(); testStop?.Cancel(); testing?.Abort();
         if(!await CloseNavigation()){closing=false;return;}
-        if (busy) { connectCancelled = true; client?.Abort(); if (operationDone != null) { try { await operationDone.Task.WaitAsync(TimeSpan.FromSeconds(35)); } catch { closing = false; lastError = "RECOVERY_REQUIRED"; SetState(state); return; } } }
+        if (busy) { connectCancelled = true; tunProbeLifetime?.Cancel(); client?.Abort(); if (operationDone != null) { try { await operationDone.Task.WaitAsync(TimeSpan.FromSeconds(35)); } catch { closing = false; lastError = "RECOVERY_REQUIRED"; SetState(state); return; } } }
         SetState(new() { State = "disconnecting" });
         try { await Disconnect(); allowClose = true; Close(); }
         catch { closing = false; lastError = "RECOVERY_REQUIRED"; SetState(new() { State = "error", Error = lastError }); }

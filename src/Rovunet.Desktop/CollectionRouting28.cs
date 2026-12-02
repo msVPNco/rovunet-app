@@ -71,23 +71,24 @@ public sealed partial class MainWindow
             try{
                 await Run(async()=>{
                     if(!CurrentWhileBusy())return;
-                    string old=data.SelectedId;data.SelectedId=candidate.Id;try{Save();}catch{data.SelectedId=old;throw;}
-                    if(client!=null)await Disconnect();
+                    if(client!=null)await DisconnectForSwitch();
                     if(stop.IsCancellationRequested||epoch!=routingEpoch28||routingSuppressed28)return;
+                    string old=data.SelectedId;data.SelectedId=candidate.Id;try{Save();}catch{data.SelectedId=old;throw;}
                     try{
                         await Connect();
+                        if(fullTunSession && !state.Verified)throw new SafeError("HTTPS_TEST_FAILED");
                         if(state.State!="connected")throw new SafeError(state.Error.Length>0?state.Error:"AGENT_FAILED");
                     }catch(Exception error)when(!stillFailed&&!stop.IsCancellationRequested&&epoch==routingEpoch28&&!closing&&!routingSuppressed28&&
-                        error is not SafeError{Code:"RECOVERY_REQUIRED" or "PROXY_RECOVERY_CONFLICT" or "PROXY_RECOVERY_FAILED"}&&
+                        error is not SafeError{Code:"BROKER_RECOVERY_REQUIRED" or "RECOVERY_REQUIRED" or "PROXY_RECOVERY_CONFLICT" or "PROXY_RECOVERY_FAILED"}&&
                         data.Profiles.Any(p=>p.Id==origin.Id&&p.Raw==origin.Raw)&&CandidateAllowed28(origin)){
                         // A verified candidate can fail at the real reconnect.
                         // Restore the healthy original once; never undo user stop.
-                        if(client!=null)await Disconnect();
+                        if(client!=null)await DisconnectForSwitch();
                         if(stop.IsCancellationRequested||epoch!=routingEpoch28||routingSuppressed28)return;
                         data.SelectedId=origin.Id;Save();await Connect();
                     }
                 });
-                if(state.State=="connected"&&activeProfile?.Id==candidate.Id){routingLastSwitch28=Stopwatch.GetTimestamp();routingFailures28=0;Notify(L.Text("ROUTING_SWITCHED")+" · "+candidate.Name);}
+                if(state.State=="connected"&&(!fullTunSession||state.Verified)&&activeProfile?.Id==candidate.Id){routingLastSwitch28=Stopwatch.GetTimestamp();routingFailures28=0;Notify(L.Text("ROUTING_SWITCHED")+" · "+candidate.Name);}
             }finally{automaticConnecting28=false;}
             bool CurrentWhileBusy()=>!stop.IsCancellationRequested&&!closing&&!routingSuppressed28&&epoch==routingEpoch28&&routeGeneration.IsCurrent(lease)&&RoutingMode28(origin)==mode&&NavigationDepth==0&&data.LatencyUrl==target;
         }catch(OperationCanceledException){}

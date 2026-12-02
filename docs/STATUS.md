@@ -167,3 +167,7 @@ The network service waits for the configured tunnel DNS servers before installin
 
 ## Windows 0.2.5-preview.6
 TUN prepares the remote server independently of TCP ping eligibility. The connection error card shows the attempted profile. The broker verifies the supplemental engine's image, parent, owner and pinned hash before granting its peer permit.
+
+## Windows 0.2.5-preview.7
+
+Full-system TUN uses a direct, TLS-validated HTTPS check bound to the active Rovunet adapter and its assigned address. Initial connection, live status and the manual connection check use this path. A manual switch from a verified tunnel reopens the original profile once when the replacement starts but cannot verify HTTPS. Cleanup errors stop the switch. Protected DNS transitions invalidate the Windows resolver cache when the new routes are ready and when the old adapter disappears.
