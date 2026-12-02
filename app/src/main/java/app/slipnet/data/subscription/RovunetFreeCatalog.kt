@@ -26,6 +26,8 @@ import org.json.JSONObject
  * existing URI parser. Nothing here logs a decrypted link.
  */
 internal object RovunetFreeCatalog {
+    internal const val legacyOfficialAddress = "https://raw.githubusercontent.com/msVPNco/rovunet-app/feature/free-v2-encrypted-single-configs/free/v2/catalog.json"
+    internal const val legacyOfficialKey = "XOTdPAKvXNVn1amoxMG7hgZ6cYpwD+S/kmtVIuNgrUA="
     const val sourceId = "public:rovunet"
 
     /** Quota shared by every path in one donation group (contract: 50 GiB, never ×6). */

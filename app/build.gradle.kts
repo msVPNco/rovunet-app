@@ -21,8 +21,8 @@ require(!minifiedBindingTests || deviceCandidate) { "Minified binding instrument
 // Prepare a non-installable Release artifact for an offline signer; never a debug-signed public APK.
 val unsignedPublication = providers.gradleProperty("rovunetUnsignedPublication").orNull == "true"
 require(!(unsignedPublication && deviceCandidate)) { "Unsigned publication and private-candidate modes are separate" }
-val appVersionName = if (deviceCandidate) "0.3.0-alpha23.6-candidate68" else "0.3.0-alpha23.7"
-val appVersionCode = if (deviceCandidate) 68 else 69
+val appVersionName = if (deviceCandidate) "0.3.0-alpha23.6-candidate68" else "0.3.0-alpha23.8"
+val appVersionCode = if (deviceCandidate) 68 else 70
 // Free v2 is a compiled-in feature of this build, not a property of candidate mode: the
 // production-package artifact must be able to fetch the official catalog too.
 val freePreviewEnabled = deviceCandidate ||
@@ -63,10 +63,12 @@ val configEncryptionKey = localProperties.getProperty("CONFIG_ENCRYPTION_KEY", "
 // Both stay empty unless the owner supplies them outside source control; the client
 // fails closed (ROVUNET_FREE_UNVERIFIED) while they are blank, so nothing is enabled.
 val freeAesKeyBase64 = localProperties.getProperty("ROVUNET_FREE_AES_KEY_B64", "")
-val freeCatalogPublicKey = localProperties.getProperty("ROVUNET_FREE_CATALOG_PUBKEY_B64", "")
+val freeCatalogPublicKey = providers.gradleProperty("rovunetFreeCatalogPublicKey")
+    .orElse(localProperties.getProperty("ROVUNET_FREE_CATALOG_PUBKEY_B64", "")).get()
 // Quick-fetch address for the official catalog. Empty until the owner publishes it, so
 // the button stays disabled and explains itself instead of returning a 404.
-val freeCatalogAddress = localProperties.getProperty("ROVUNET_FREE_CATALOG_ADDRESS", "")
+val freeCatalogAddress = providers.gradleProperty("rovunetFreeCatalogAddress")
+    .orElse(localProperties.getProperty("ROVUNET_FREE_CATALOG_ADDRESS", "")).get()
 
 // OpenSSL configuration
 val opensslVersion = "3.0.15"

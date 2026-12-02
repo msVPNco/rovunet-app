@@ -311,15 +311,23 @@ class SubscriptionRepository @Inject constructor(
         val pinned: String
         val prior: RovunetFreeCatalog.State?
         try {
-            origin = RovunetFreeCatalog.catalogAddress(saved?.let(::sourceUrl) ?: requireNotNull(address))
             require(saved == null || address == null && key == null) { "SOURCE_CHANGED" }
-            prior = saved?.let { RovunetFreeCatalog.State.decode(DeviceSecrets.open(it.signedTrustState, "rovunet-free:$id")) }
+            val storedAddress = RovunetFreeCatalog.catalogAddress(saved?.let(::sourceUrl) ?: requireNotNull(address))
+            val storedTrust = saved?.let { RovunetFreeCatalog.State.decode(DeviceSecrets.open(it.signedTrustState, "rovunet-free:$id")) }
+            val buildAddress = app.slipnet.BuildConfig.ROVUNET_FREE_CATALOG_ADDRESS.trim()
+            val buildKey = app.slipnet.BuildConfig.ROVUNET_FREE_CATALOG_PUBKEY_B64.trim()
+            val rotating = storedAddress == RovunetFreeCatalog.legacyOfficialAddress &&
+                storedTrust?.key == RovunetFreeCatalog.legacyOfficialKey &&
+                buildAddress != storedAddress && buildAddress.isNotEmpty() &&
+                buildKey != RovunetFreeCatalog.legacyOfficialKey && buildKey.isNotEmpty()
+            origin = if (rotating) RovunetFreeCatalog.catalogAddress(buildAddress) else storedAddress
+            prior = if (rotating) storedTrust?.copy(key = buildKey) else storedTrust
             // The quick path passes no key: the pinned key compiled into this build is
             // the trust anchor, exactly as the contract requires. A downloaded index can
             // never supply its own key.
             pinned = prior?.key
                 ?: key?.trim()?.takeIf { it.isNotEmpty() }
-                ?: app.slipnet.BuildConfig.ROVUNET_FREE_CATALOG_PUBKEY_B64.trim().takeIf { it.isNotEmpty() }
+                ?: buildKey.takeIf { it.isNotEmpty() }
                 ?: error(RovunetFreeCatalog.UNVERIFIED)
             RovunetFreeCatalog.publicKeyBytes(pinned)
         } catch (_: Exception) {
