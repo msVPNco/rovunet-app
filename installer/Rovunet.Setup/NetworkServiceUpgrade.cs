@@ -1,6 +1,6 @@
 using System.ComponentModel;
 using System.IO;
-using System.Diagnostics;
+using Microsoft.Win32.SafeHandles;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
@@ -41,6 +41,11 @@ internal sealed class NetworkServiceUpgrade : IDisposable
     [DllImport("advapi32.dll", SetLastError = true)]
     static extern bool QueryServiceStatusEx(IntPtr service, int level, out ServiceProcessStatus status, int size, out int needed);
 
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern SafeWaitHandle OpenProcess(uint access, bool inherit, uint pid);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern uint WaitForSingleObject(SafeWaitHandle handle, uint milliseconds);
+
     NetworkServiceUpgrade(IntPtr manager, IntPtr service)
     {
         this.manager = manager;
@@ -79,7 +84,7 @@ internal sealed class NetworkServiceUpgrade : IDisposable
             }
             if (current.Status.State == Stopped) { lease.Dispose(); return null; }
 
-            using var previousProcess = OpenProcess(current.Pid);
+            using var previousProcess = OpenPreviousProcess(current.Pid);
             if (current.Status.State != StopPending)
             {
                 if (current.Status.State != Running)
@@ -100,7 +105,13 @@ internal sealed class NetworkServiceUpgrade : IDisposable
             }
             if (current.Status.Win32Exit != 0)
                 throw new InstallProblem("networkServiceStop", (int)current.Status.Win32Exit);
-            if (previousProcess != null) await previousProcess.WaitForExitAsync(timeout.Token);
+            if (previousProcess != null)
+            {
+                uint result;
+                while ((result = WaitForSingleObject(previousProcess, 0)) == 258)
+                    await Task.Delay(150, timeout.Token);
+                if (result != 0) throw new InstallProblem("networkServiceStop", Marshal.GetLastWin32Error());
+            }
             return lease;
         }
         catch (OperationCanceledException) { lease.Dispose(); throw new InstallProblem("networkServiceStop", 1460); }
@@ -110,15 +121,17 @@ internal sealed class NetworkServiceUpgrade : IDisposable
     ServiceProcessStatus Query() => QueryServiceStatusEx(service, 0, out var status, Marshal.SizeOf<ServiceProcessStatus>(), out _)
         ? status : throw new InstallProblem("networkServiceStop", Marshal.GetLastWin32Error());
 
-    static Process? OpenProcess(uint pid)
+    static SafeWaitHandle? OpenPreviousProcess(uint pid)
     {
         if (pid == 0) return null;
-        Process process;
-        try { process = Process.GetProcessById((int)pid); }
-        catch (ArgumentException) { return null; }
-        try { _ = process.SafeHandle; return process; }
-        catch (InvalidOperationException) { process.Dispose(); return null; }
-        catch (Win32Exception error) { process.Dispose(); throw new InstallProblem("networkServiceStop", error.NativeErrorCode); }
+        const uint synchronize = 0x00100000;
+        const int invalidParameter = 87;
+        var handle = OpenProcess(synchronize, false, pid);
+        if (!handle.IsInvalid) return handle;
+        int error = Marshal.GetLastWin32Error();
+        handle.Dispose();
+        if (error == invalidParameter) return null; // Previous process already exited.
+        throw new InstallProblem("networkServiceStop", error);
     }
 
     public void RequireRunning()
