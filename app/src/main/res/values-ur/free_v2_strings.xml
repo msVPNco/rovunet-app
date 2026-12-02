@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rovunet_free_expired">یہ مفت عطیہ ختم ہو چکا ہے۔ محفوظ پروفائلز برقرار رکھے گئے۔</string>
+    <string name="rovunet_free_quick">مفت کنکشن حاصل کریں</string>
+    <string name="rovunet_free_manual">دستی ترتیب</string>
+    <string name="rovunet_free_quick_unset">سرکاری فہرست ابھی شائع نہیں ہوئی۔ دستی ترتیب استعمال کریں۔</string>
+</resources>
+

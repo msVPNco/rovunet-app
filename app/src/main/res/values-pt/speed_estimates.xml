@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="speed_estimate_fast">Rápido (estimado)</string>
+    <string name="speed_estimate_balanced">Equilibrado (estimado)</string>
+    <string name="speed_estimate_reduced">Velocidade reduzida (estimada)</string>
+    <string name="speed_estimate_fallback">Alternativa mais lenta (estimada)</string>
+    <string name="probe_https_results">%1$d verificado por HTTPS</string>
+</resources>

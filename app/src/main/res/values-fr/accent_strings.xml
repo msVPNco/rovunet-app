@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_accent_color">Couleur d accent</string>
+    <string name="settings_accent_hint">S applique aux thèmes clair et sombre.</string>
+</resources>
+

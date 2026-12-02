@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="speed_estimate_fast">سريع (تقديري)</string>
+    <string name="speed_estimate_balanced">متوازن (تقديري)</string>
+    <string name="speed_estimate_reduced">سرعة منخفضة (تقديري)</string>
+    <string name="speed_estimate_fallback">بديل أبطأ (تقديري)</string>
+    <string name="probe_https_results">%1$d مؤكَّد عبر HTTPS</string>
+</resources>

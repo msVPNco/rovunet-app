@@ -1,0 +1,18 @@
+<resources>
+    <string name="probe_review_identity">Server identity not approved; run the test to review it</string>
+    <string name="probe_busy">Test paused while another VPN session is active or stopping. Unmeasured paths keep their previous results.</string>
+    <string name="probe_changed">Test interrupted because the VPN session changed.</string>
+    <string name="probe_cleanup">Test paused while the VPN releases the previous path.</string>
+    <string name="probe_quick_test">Quick test (ping)</string>
+    <string name="probe_stability_test">Detailed test (HTTPS)</string>
+    <string name="probe_quick_summary">HTTPS verified once • setup %1$d ms • stability not measured</string>
+    <string name="probe_filter_all">All countries</string>
+    <string name="probe_filter_fastest">5 fastest</string>
+    <string name="probe_filter_unknown">Unknown</string>
+    <string name="probe_filter_empty">Nothing measured yet. Run the quick test to fill this filter.</string>
+    <string name="probe_verify_top">Verify the 5 fastest (real HTTPS)</string>
+    <string name="probe_verify_need_results">Run the quick test first; there is nothing to verify yet.</string>
+    <string name="probe_country_note">Country comes from the profile name, not the exit IP.</string>
+    <string name="probe_menu_country">Country</string>
+    <string name="probe_import_filter_hint">Only the selected countries will be imported, and later refreshes keep that choice.</string>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="speed_estimate_fast">سرعت تخمینی بالا</string>
+    <string name="speed_estimate_balanced">سرعت تخمینی متعادل</string>
+    <string name="speed_estimate_reduced">سرعت تخمینی کمتر</string>
+    <string name="speed_estimate_fallback">مسیر جایگزین با سرعت تخمینی پایین</string>
+    <string name="probe_collection_passed">نتایج: %1$d موفق · %2$d ناموفق · %3$d ناتمام</string>
+    <string name="probe_https_results">%1$d مسیر با HTTPS تأیید شد</string>
+</resources>

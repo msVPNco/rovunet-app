@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_accent_color">Warna aksen</string>
+    <string name="settings_accent_hint">Berlaku untuk tema terang dan gelap.</string>
+</resources>
+

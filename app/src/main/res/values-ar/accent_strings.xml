@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_accent_color">لون التمييز</string>
+    <string name="settings_accent_hint">يُطبَّق على الوضع الفاتح والداكن معًا.</string>
+</resources>
+

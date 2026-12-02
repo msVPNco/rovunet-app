@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rovunet_free_expired">Donasi gratis ini telah berakhir. Profil tersimpan tetap disimpan.</string>
+    <string name="rovunet_free_quick">Dapatkan koneksi gratis</string>
+    <string name="rovunet_free_manual">Atur secara manual</string>
+    <string name="rovunet_free_quick_unset">Katalog resmi belum diterbitkan. Gunakan pengaturan manual.</string>
+</resources>
+

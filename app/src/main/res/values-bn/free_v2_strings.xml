@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rovunet_free_expired">এই বিনামূল্যের অনুদানের মেয়াদ শেষ। সংরক্ষিত প্রোফাইল রাখা হয়েছে।</string>
+    <string name="rovunet_free_quick">বিনামূল্যে সংযোগ নিন</string>
+    <string name="rovunet_free_manual">ম্যানুয়াল সেটআপ</string>
+    <string name="rovunet_free_quick_unset">সরকারি ক্যাটালগ এখনো প্রকাশিত হয়নি। ম্যানুয়াল সেটআপ ব্যবহার করুন।</string>
+</resources>
+

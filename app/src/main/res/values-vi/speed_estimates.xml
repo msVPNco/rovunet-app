@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="speed_estimate_fast">Nhanh (ước tính)</string>
+    <string name="speed_estimate_balanced">Cân bằng (ước tính)</string>
+    <string name="speed_estimate_reduced">Tốc độ giảm (ước tính)</string>
+    <string name="speed_estimate_fallback">Dự phòng chậm hơn (ước tính)</string>
+    <string name="probe_https_results">%1$d đã xác minh qua HTTPS</string>
+</resources>

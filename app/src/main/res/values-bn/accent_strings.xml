@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_accent_color">অ্যাকসেন্ট রঙ</string>
+    <string name="settings_accent_hint">হালকা ও গাঢ় — উভয় থিমে প্রযোজ্য।</string>
+</resources>
+

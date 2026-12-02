@@ -1,0 +1,42 @@
+package app.slipnet.presentation.main
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.room.Room
+import androidx.test.platform.app.InstrumentationRegistry
+import app.slipnet.data.local.database.SlipNetDatabase
+import app.slipnet.data.subscription.StatusReviewHarness
+import app.slipnet.data.local.datastore.DarkMode
+import app.slipnet.presentation.theme.SlipstreamTheme
+import org.junit.Rule
+import org.junit.Test
+
+class RovunetFreeCatalogUiDeviceTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun dedicatedCardOpensTrustedCatalogSetup() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, SlipNetDatabase::class.java).build()
+        try {
+            val repo = StatusReviewHarness.repository(context, db)
+            compose.setContent { SlipstreamTheme(darkMode = DarkMode.DARK) {
+                FreeConnectionsSheet(repo, onTor = {}, onImport = {}, onDismiss = {})
+            } }
+            val card = compose.onNodeWithTag("free-rovunet")
+            compose.waitUntil(12_000) { card.isDisplayed() }
+            card.performScrollTo().assertIsDisplayed().performClick()
+            compose.waitForIdle()
+            val fields = compose.onAllNodes(hasSetTextAction())
+            compose.waitUntil(12_000) { fields.fetchSemanticsNodes().size >= 2 }
+            fields[0].assertIsDisplayed()
+            fields[1].assertIsDisplayed()
+        } finally {
+            db.close()
+        }
+    }
+}

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline_guide_title">راهنمای آفلاین</string>
+    <string name="offline_guide_start">پروفایل را از لینک معتبر، کد QR یا فایل تنظیمات پشتیبانی‌شده اضافه کنید. برای چند پروفایل، یک اشتراک اضافه کنید و قبل از اعمال، فهرست را بررسی کنید.</string>
+    <string name="offline_guide_test">وقتی اندروید درخواست کرد، مجوز VPN را بدهید. تست سریع دسترسی به مسیر را می‌سنجد. برای بررسی عبور ترافیک HTTPS، تست پایداری را اجرا کنید.</string>
+    <string name="offline_guide_free">برای دیدن منابع موجود، «اتصال رایگان» را باز کنید. فقط منبع قابل‌اعتماد را وارد کنید. مسیرهای رایگان ممکن است شلوغ باشند یا در شبکهٔ شما کار نکنند.</string>
+    <string name="offline_guide_help">اگر به‌روزرسانی ناموفق بود، پروفایل‌های فعلی را نگه دارید و وقتی شبکه پایدار شد دوباره تلاش کنید. تغییر غیرمنتظرهٔ کلید را با مدیر منبع بررسی کنید.</string>
+    <string name="rovunet_free_title">اتصال رایگان روونت</string>
+    <string name="rovunet_free_setup">تنظیم فهرست روونت</string>
+    <string name="rovunet_free_catalog_address">نشانی رسمی فهرست</string>
+    <string name="rovunet_free_catalog_key">کلید عمومی معتبر</string>
+    <string name="rovunet_free_setup_hint">نشانی فهرست و کلید عمومی را از راهی مطمئن از مدیر روونت دریافت کنید.</string>
+    <string name="rovunet_free_unverified">اعتبار فهرست تأیید نشد. پروفایل‌های ذخیره‌شده حفظ شدند.</string>
+    <string name="rovunet_free_unavailable">فهرست روونت در دسترس نیست.</string>
+</resources>

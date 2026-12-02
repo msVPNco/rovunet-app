@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rovunet_free_expired">انتهت صلاحية هذا التبرع المجاني. تم الاحتفاظ بالملفات المحفوظة.</string>
+    <string name="rovunet_free_quick">احصل على اتصال مجاني</string>
+    <string name="rovunet_free_manual">الإعداد اليدوي</string>
+    <string name="rovunet_free_quick_unset">لم يُنشَر الفهرس الرسمي بعد. استخدم الإعداد اليدوي أو حاول بعد نشره.</string>
+</resources>
+

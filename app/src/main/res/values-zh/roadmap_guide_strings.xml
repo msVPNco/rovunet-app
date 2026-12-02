@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline_guide_title">离线指南</string>
+    <string name="offline_guide_start">通过可信链接、二维码或受支持的配置文件添加配置。需要多个配置时，请添加订阅，并在应用前检查列表。</string>
+    <string name="offline_guide_test">Android 提示时请授予 VPN 权限。快速测试用于确认可达性。稳定性测试可检查路径能否传输 HTTPS 流量。</string>
+    <string name="offline_guide_free">打开「免费连接」查看可用来源。请只导入可信来源。免费线路可能繁忙，也可能无法在你的网络上使用。</string>
+    <string name="offline_guide_help">更新失败时，请保留当前配置，待网络稳定后重试。如密钥意外更改，请先与来源管理员核实。</string>
+    <string name="rovunet_free_title">Rovunet 免费连接</string>
+    <string name="rovunet_free_setup">设置 Rovunet 目录</string>
+    <string name="rovunet_free_catalog_address">官方目录网址</string>
+    <string name="rovunet_free_catalog_key">可信公钥</string>
+    <string name="rovunet_free_setup_hint">请通过可信渠道向 Rovunet 管理员获取目录网址和公钥。</string>
+    <string name="rovunet_free_unverified">无法验证目录，已保留保存的配置。</string>
+    <string name="rovunet_free_unavailable">Rovunet 目录不可用。</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline_guide_title">Руководство без интернета</string>
+    <string name="offline_guide_start">Добавьте профиль по доверенной ссылке, QR-коду или из поддерживаемого файла. Для нескольких профилей добавьте подписку и проверьте список перед применением.</string>
+    <string name="offline_guide_test">Разрешите VPN в Android при запросе. Быстрый тест проверяет доступность. Проверка стабильности определяет, проходит ли трафик HTTPS.</string>
+    <string name="offline_guide_free">Откройте бесплатные подключения, чтобы посмотреть источники. Импортируйте только доверенные источники. Бесплатные маршруты могут быть перегружены или недоступны.</string>
+    <string name="offline_guide_help">При сбое обновления сохраните текущие профили и повторите попытку при стабильной сети. Неожиданную смену ключа уточните у администратора источника.</string>
+    <string name="rovunet_free_title">Rovunet бесплатно</string>
+    <string name="rovunet_free_setup">Настроить каталог Rovunet</string>
+    <string name="rovunet_free_catalog_address">Адрес официального каталога</string>
+    <string name="rovunet_free_catalog_key">Доверенный открытый ключ</string>
+    <string name="rovunet_free_setup_hint">Получите адрес и открытый ключ у администратора Rovunet по доверенному каналу.</string>
+    <string name="rovunet_free_unverified">Не удалось проверить каталог. Сохранённые профили оставлены без изменений.</string>
+    <string name="rovunet_free_unavailable">Каталог Rovunet недоступен.</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_accent_color">उच्चारण रंग</string>
+    <string name="settings_accent_hint">हल्के और गहरे दोनों थीम पर लागू होता है।</string>
+</resources>
+

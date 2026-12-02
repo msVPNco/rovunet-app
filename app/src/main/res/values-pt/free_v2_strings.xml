@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rovunet_free_expired">Esta doação gratuita expirou. Os perfis salvos foram mantidos.</string>
+    <string name="rovunet_free_quick">Obter conexão grátis</string>
+    <string name="rovunet_free_manual">Configurar manualmente</string>
+    <string name="rovunet_free_quick_unset">O catálogo oficial ainda não foi publicado. Use a configuração manual.</string>
+</resources>
+

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rovunet_free_expired">این اهدای رایگان منقضی شده است. پروفایل‌های ذخیره‌شده حفظ شدند.</string>
+    <string name="rovunet_free_quick">دریافت اتصال رایگان</string>
+    <string name="rovunet_free_manual">تنظیم دستی</string>
+    <string name="rovunet_free_quick_unset">فهرست رسمی هنوز منتشر نشده است. از تنظیم دستی استفاده کنید یا بعد از انتشار دوباره امتحان کنید.</string>
+</resources>
+

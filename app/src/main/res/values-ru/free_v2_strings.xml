@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rovunet_free_expired">Срок этого бесплатного пожертвования истёк. Сохранённые профили оставлены.</string>
+    <string name="rovunet_free_quick">Получить бесплатное подключение</string>
+    <string name="rovunet_free_manual">Настроить вручную</string>
+    <string name="rovunet_free_quick_unset">Официальный каталог ещё не опубликован. Используйте ручную настройку.</string>
+</resources>
+

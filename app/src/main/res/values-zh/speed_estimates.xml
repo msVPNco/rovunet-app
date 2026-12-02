@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="speed_estimate_fast">预计快速</string>
+    <string name="speed_estimate_balanced">预计均衡</string>
+    <string name="speed_estimate_reduced">预计降速</string>
+    <string name="speed_estimate_fallback">预计较慢备用</string>
+    <string name="probe_https_results">%1$d 项已通过 HTTPS 验证</string>
+</resources>

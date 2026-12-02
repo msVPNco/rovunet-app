@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="speed_estimate_fast">अनुमानित तेज़</string>
+    <string name="speed_estimate_balanced">अनुमानित संतुलित</string>
+    <string name="speed_estimate_reduced">अनुमानित कम गति</string>
+    <string name="speed_estimate_fallback">अनुमानित धीमा विकल्प</string>
+    <string name="probe_https_results">HTTPS द्वारा %1$d सत्यापित</string>
+</resources>

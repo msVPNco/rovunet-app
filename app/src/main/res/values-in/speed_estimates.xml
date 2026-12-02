@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="speed_estimate_fast">Perkiraan cepat</string>
+    <string name="speed_estimate_balanced">Perkiraan seimbang</string>
+    <string name="speed_estimate_reduced">Perkiraan kecepatan berkurang</string>
+    <string name="speed_estimate_fallback">Perkiraan cadangan lebih lambat</string>
+    <string name="probe_https_results">%1$d terverifikasi via HTTPS</string>
+</resources>

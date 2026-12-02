@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="speed_estimate_fast">เร็ว (ประมาณการ)</string>
+    <string name="speed_estimate_balanced">สมดุล (ประมาณการ)</string>
+    <string name="speed_estimate_reduced">ความเร็วลดลง (ประมาณการ)</string>
+    <string name="speed_estimate_fallback">สำรองที่ช้ากว่า (ประมาณการ)</string>
+    <string name="probe_https_results">%1$d ยืนยันผ่าน HTTPS</string>
+</resources>

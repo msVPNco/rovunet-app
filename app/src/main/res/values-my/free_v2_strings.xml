@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rovunet_free_expired">ဤအခမဲ့ လှူဒါန်းမှု သက်တမ်းကုန်ပါပြီ။ သိမ်းထားသော ပရိုဖိုင်များ ထိန်းသိမ်းထားသည်။</string>
+    <string name="rovunet_free_quick">အခမဲ့ ချိတ်ဆက်မှု ရယူပါ</string>
+    <string name="rovunet_free_manual">ကိုယ်တိုင် သတ်မှတ်ပါ</string>
+    <string name="rovunet_free_quick_unset">တရားဝင် ကတ်တလောက် မထုတ်ဝေရသေးပါ။ ကိုယ်တိုင် သတ်မှတ်မှုကို သုံးပါ။</string>
+</resources>
+

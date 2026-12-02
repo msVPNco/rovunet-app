@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="speed_estimate_fast">ခန့်မှန်း မြန်ဆန်</string>
+    <string name="speed_estimate_balanced">ခန့်မှန်း မျှတ</string>
+    <string name="speed_estimate_reduced">ခန့်မှန်း အမြန်နှုန်း လျော့နည်း</string>
+    <string name="speed_estimate_fallback">ခန့်မှန်း ပိုနှေး အရန်</string>
+    <string name="probe_https_results">HTTPS ဖြင့် %1$d စစ်ဆေးပြီး</string>
+</resources>

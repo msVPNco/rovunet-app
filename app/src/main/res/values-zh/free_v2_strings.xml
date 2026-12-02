@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rovunet_free_expired">此免费捐赠已过期。已保存的配置已保留。</string>
+    <string name="rovunet_free_quick">获取免费连接</string>
+    <string name="rovunet_free_manual">手动设置</string>
+    <string name="rovunet_free_quick_unset">官方目录尚未发布。请使用手动设置。</string>
+</resources>
+

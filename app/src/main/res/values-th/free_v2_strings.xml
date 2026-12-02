@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rovunet_free_expired">การบริจาคฟรีนี้หมดอายุแล้ว โปรไฟล์ที่บันทึกไว้ยังคงอยู่</string>
+    <string name="rovunet_free_quick">รับการเชื่อมต่อฟรี</string>
+    <string name="rovunet_free_manual">ตั้งค่าด้วยตนเอง</string>
+    <string name="rovunet_free_quick_unset">แค็ตตาล็อกอย่างเป็นทางการยังไม่เผยแพร่ กรุณาตั้งค่าด้วยตนเอง</string>
+</resources>
+

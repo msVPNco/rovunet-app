@@ -1,0 +1,18 @@
+<resources>
+    <string name="probe_review_identity">هویت سرور تأیید نشده؛ برای بررسی دوباره تست را اجرا کنید</string>
+    <string name="probe_busy">جلسهٔ دیگری فعال یا در حال توقف است. تست متوقف شد و نتیجهٔ مسیرهای سنجیده‌نشده حفظ می‌شود.</string>
+    <string name="probe_changed">با تغییر اتصال VPN، تست متوقف شد.</string>
+    <string name="probe_cleanup">تست تا آزاد شدن منابع اتصال قبلی متوقف شد.</string>
+    <string name="probe_quick_test">تست سریع (پینگ)</string>
+    <string name="probe_stability_test">تست دقیق (HTTPS)</string>
+    <string name="probe_quick_summary">HTTPS یک بار تأیید شد • راه‌اندازی %1$d میلی‌ثانیه • پایداری سنجیده نشده</string>
+    <string name="probe_filter_all">همه کشورها</string>
+    <string name="probe_filter_fastest">۵ سریع‌تر</string>
+    <string name="probe_filter_unknown">نامشخص</string>
+    <string name="probe_filter_empty">هنوز چیزی اندازه‌گیری نشده. تست سریع بزنید تا این فیلتر پر شود.</string>
+    <string name="probe_verify_top">تأیید ۵ سریع‌تر (HTTPS واقعی)</string>
+    <string name="probe_verify_need_results">اول تست سریع بزنید؛ هنوز چیزی برای تأیید نیست.</string>
+    <string name="probe_country_note">کشور از نام پروفایل می‌آید، نه از IP خروج.</string>
+    <string name="probe_import_filter_hint">فقط کشورهای انتخاب‌شده وارد می‌شوند و به‌روزرسانی‌های بعدی هم همین انتخاب را نگه می‌دارند.</string>
+    <string name="probe_menu_country">کشور</string>
+</resources>

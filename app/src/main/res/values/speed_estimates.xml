@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="speed_estimate_fast">Estimated fast</string>
+    <string name="speed_estimate_balanced">Estimated balanced</string>
+    <string name="speed_estimate_reduced">Estimated reduced speed</string>
+    <string name="speed_estimate_fallback">Estimated slower fallback</string>
+    <string name="probe_collection_passed">Results: %1$d passed · %2$d failed · %3$d not completed</string>
+    <string name="probe_https_results">%1$d verified by HTTPS</string>
+</resources>

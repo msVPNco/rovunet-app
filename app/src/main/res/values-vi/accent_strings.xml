@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_accent_color">Màu nhấn</string>
+    <string name="settings_accent_hint">Áp dụng cho cả giao diện sáng và tối.</string>
+</resources>
+

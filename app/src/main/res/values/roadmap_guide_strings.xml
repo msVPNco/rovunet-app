@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline_guide_title">Offline guide</string>
+    <string name="offline_guide_start">Add a profile from a trusted link, a QR code, or a supported configuration file. For multiple profiles, add a subscription and review the list before applying it.</string>
+    <string name="offline_guide_test">Grant the Android VPN permission when prompted. A quick test checks reachability. Use the stability test to check whether a path can carry HTTPS traffic.</string>
+    <string name="offline_guide_free">Open Free connections to review available sources. Only import a source you trust. Free routes may be busy or unavailable on your network.</string>
+    <string name="offline_guide_help">If updating fails, keep your current profiles and try again when your network is stable. Check any unexpected key change with the source administrator before continuing.</string>
+    <string name="rovunet_free_title">Rovunet Free</string>
+    <string name="rovunet_free_setup">Set up the Rovunet catalog</string>
+    <string name="rovunet_free_catalog_address">Official catalog URL</string>
+    <string name="rovunet_free_catalog_key">Trusted public key</string>
+    <string name="rovunet_free_setup_hint">Use the catalog URL and public key supplied by the Rovunet administrator through a trusted channel.</string>
+    <string name="rovunet_free_unverified">The catalog could not be verified. Your saved profiles were kept.</string>
+    <string name="rovunet_free_unavailable">The Rovunet catalog is unavailable.</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="speed_estimate_fast">আনুমানিক দ্রুত</string>
+    <string name="speed_estimate_balanced">আনুমানিক ভারসাম্যপূর্ণ</string>
+    <string name="speed_estimate_reduced">আনুমানিক কম গতি</string>
+    <string name="speed_estimate_fallback">আনুমানিক ধীর ব্যাকআপ</string>
+    <string name="probe_https_results">HTTPS দ্বারা %1$d যাচাইকৃত</string>
+</resources>

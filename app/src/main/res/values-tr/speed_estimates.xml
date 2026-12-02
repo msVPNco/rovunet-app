@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="speed_estimate_fast">Tahmini hızlı</string>
+    <string name="speed_estimate_balanced">Tahmini dengeli</string>
+    <string name="speed_estimate_reduced">Tahmini düşük hız</string>
+    <string name="speed_estimate_fallback">Tahmini yavaş yedek</string>
+    <string name="probe_https_results">%1$d HTTPS ile doğrulandı</string>
+</resources>
