@@ -1,0 +1,16 @@
+**/bin/
+**/obj/
+artifacts/
+engines/**
+!engines/pins.json
+!engines/transports-pins.json
+*.user
+*.pfx
+*.p12
+*.key
+*.log
+.vs/
+
+!engines/tor-manifest.json
+!engines/supplemental-pins.json
+!engines/handshake-pins.json
