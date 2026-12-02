@@ -117,7 +117,8 @@ public sealed partial class Runtime(bool probeOnly = false) : IDisposable
             if (applyProxy && !probeOnly) { Recovery.Arm(); new ProxyLease(new WinInetProxy(), new LeaseStore(),AppContext.BaseDirectory).Acquire(httpPort, socksPort, systemProxyMode, bypassLan);  }
             // DNS helpers report ready only after their authenticated remote handshake.
             // This is distinct from HTTPS verification and from a local listener starting.
-            return new() { State = "connected", HttpPort = httpPort, SocksPort = socksPort, ElapsedMs = clock.ElapsedMilliseconds,TunnelEstablished=ProfileEditing.IsDns(profile),SshEstablished=SshHostKey.Required(profile) };
+            return new() { State = "connected", HttpPort = httpPort, SocksPort = socksPort, ElapsedMs = clock.ElapsedMilliseconds,TunnelEstablished=ProfileEditing.IsDns(profile),SshEstablished=SshHostKey.Required(profile),
+                ExtraEnginePid=profile.Protocol is "Mieru" or "AnyTLS" or "TUIC" ? transport!.Id : 0 };
         }
         catch(SocketException error)when(error.SocketErrorCode==SocketError.AddressAlreadyInUse){Stop();throw new SafeError("LOCAL_PROXY_PORT_BUSY");}
         catch { Stop(); throw; }

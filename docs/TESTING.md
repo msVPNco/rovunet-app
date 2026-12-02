@@ -165,3 +165,6 @@ The new --ui-feed32 and --ui-scanstart32 fixtures exercise managed-source import
 
 ## Windows 0.2.5-preview.5
 Regression coverage checks both tunnel resolver addresses, DNS protection off, split outbound binding and the lifetime of the four reauthorization permits. The broker self-test runs without changing host routes or firewall rules.
+
+## TUN peer selection
+Regression cases cover Mieru UDP, TUIC, Hysteria2, a REALITY IPv6 literal with an unrelated SNI, and invalid supplemental-engine requests.

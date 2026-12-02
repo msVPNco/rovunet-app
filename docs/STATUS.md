@@ -164,3 +164,6 @@ See CLIPBOARD33.md for explicit subscription address Copy/Paste actions and scop
 
 ## Windows 0.2.5-preview.5
 The network service waits for the configured tunnel DNS servers before installing the capture routes. Dynamic tunnel permits cover reverse-direction ALE reauthorization. Split mode binds direct connections to the default physical interface.
+
+## Windows 0.2.5-preview.6
+TUN prepares the remote server independently of TCP ping eligibility. The connection error card shows the attempted profile. The broker verifies the supplemental engine's image, parent, owner and pinned hash before granting its peer permit.

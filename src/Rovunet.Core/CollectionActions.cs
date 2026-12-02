@@ -5,7 +5,8 @@ namespace Rovunet.Core;
 
 public static class CollectionActions
 {
-    public static (string Host,int Port)? TcpTarget(Profile profile)
+    public static (string Host,int Port)? TcpTarget(Profile profile)=>ServerTarget(profile,tcpOnly:true);
+    internal static (string Host,int Port)? ServerTarget(Profile profile,bool tcpOnly)
     {
         // OpenVPN's document is not an Xray outbound; the first remote directive is its endpoint.
         if(profile.OvpnConfig.Length>0){
@@ -15,7 +16,7 @@ public static class CollectionActions
         if(ProfileEditing.IsNative(profile.Raw))
         {
             var f=TransportPlan.Normalize(Importer.Fields(profile.Raw));
-            if(f[1]=="xray") return TcpTarget(Importer.Single(Importer.Decode(f[84])));
+            if(f[1]=="xray") return ServerTarget(Importer.Single(Importer.Decode(f[84])),tcpOnly);
             if(ProfileEditing.IsDns(profile)){
                 if(!ResolverScan.TransportChoices(f).Contains("tcp") || f[22]!="tcp" && !(ResolverScan.Family(f)=="soar" && f[81]=="only"))return null;
                 var ep=DnsProbe.Endpoint(TransportPlan.SlipResolver(f[4].Split(',')[0]).Address);return(ep.Address.ToString(),ep.Port);
@@ -29,8 +30,11 @@ public static class CollectionActions
         string protocol=outbound["protocol"]?.ToString()??"";
         var settings=outbound["settings"];
         string network=outbound["streamSettings"]?["network"]?.ToString()??"";
-        if(network is "kcp" or "quic")return null;
-        if(protocol=="anytls"||protocol=="mieru"&&settings?["transport"]?.ToString()=="TCP")
+        if(tcpOnly && network is ("kcp" or "quic"))return null;
+        if(!tcpOnly && protocol=="hysteria")return(settings!["address"]!.ToString(),settings["port"]!.GetValue<int>());
+        if(!tcpOnly && protocol=="wireguard" && Uri.TryCreate("udp://"+settings?["peers"]?[0]?["endpoint"],UriKind.Absolute,out var endpoint))
+            return(endpoint.IdnHost,endpoint.Port);
+        if(protocol=="anytls"||protocol=="mieru"&&(!tcpOnly||settings?["transport"]?.ToString()=="TCP")||!tcpOnly&&protocol=="tuic")
             return(settings!["server"]!.ToString(),settings["port"]!.GetValue<int>());
         var server=protocol switch{
             "vless" or "vmess"=>settings?["vnext"]?[0],

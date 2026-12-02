@@ -261,11 +261,8 @@ public sealed partial class MainWindow : Window
     {
         if(!data.SystemTun) return;
         if(result.State!="connected"||result.SocksPort==0) throw new SafeError("TUN_START_FAILED");
-        var target=CollectionActions.TcpTarget(p)??throw new SafeError("TUN_PEER_UNRESOLVED");
-        IPAddress[] peers;
-        try{peers=await Dns.GetHostAddressesAsync(target.Host);}catch{throw new SafeError("TUN_PEER_UNRESOLVED");}
-        if(peers.Length==0) throw new SafeError("TUN_PEER_UNRESOLVED");
-        tunSession=await NetworkTunClient.Start(result.SocksPort,peers,data.TunKillSwitch,data.TunUdp,CancellationToken.None,data.SplitTunnelApps,data.BypassLan,data.DnsLeakProtection);
+        var peers=await TunPlan29.ResolvePeerAddresses(p,CancellationToken.None);
+        tunSession=await NetworkTunClient.Start(result.SocksPort,peers,data.TunKillSwitch,data.TunUdp,CancellationToken.None,data.SplitTunnelApps,data.BypassLan,data.DnsLeakProtection,result.ExtraEnginePid);
         result.TunActive=tunSession.IsActive;
     }
     async Task<string> StopTun()

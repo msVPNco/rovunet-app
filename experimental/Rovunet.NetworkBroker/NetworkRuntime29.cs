@@ -51,7 +51,8 @@ internal sealed class NetworkRuntime29(string root,string owner):IDisposable
         // A matching name or deterministic GUID alone never grants ownership.
         if(NetworkInterface.GetAllNetworkInterfaces().Any(i=>i.Name==TunPlan29.Adapter&&!(i.OperationalStatus is OperationalStatus.Down or OperationalStatus.NotPresent&&Guid.TryParse(i.Id,out var idle)&&store.OwnsAdapter(idle,root))))throw new SafeError("BROKER_ADAPTER_OWNERSHIP_CONFLICT");
         var routes=peers.Select(NativeRoutes29.Peer).ToArray();foreach(var route in routes)if(NativeRoutes29.Present(route)||NativeRoutes29.Conflicts(route))throw new SafeError("BROKER_ROUTE_OWNERSHIP_CONFLICT");
-        string[] applications=[Path.Combine(root,"engines","xray.exe")];
+        string[] applications=[request.ExtraEnginePid==0?Path.Combine(root,"engines","xray.exe"):
+            LocalListener29.RequireExtraEngine(request.ExtraEnginePid,upstreamId,root,owner)];
         stopping=false;upstreamLost=false;
         store.RememberSession(root,request.Session); // Burn once, durably, before any privileged change.
         journal=new(){Session=request.Session,Owner=owner,KillSwitch=request.KillSwitch,EnableUdp=request.EnableUdp,DnsProtection=request.DnsProtection,FilterKeys=request.KillSwitch?PersistentWfp29.Labels(applications.Length,peers,true,lanRanges).Select(label=>PersistentWfp29.Key(request.Session,label)).ToArray():[],ProtectionKeys=request.KillSwitch?PersistentWfp29.Labels(applications.Length,peers,false,lanRanges).Select(label=>PersistentWfp29.Key(request.Session,label)).ToArray():[]};

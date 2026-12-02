@@ -26,6 +26,8 @@ public sealed class AgentCommand
 }
 public sealed class AgentReply
 {
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
+    public int ExtraEnginePid {get;set;}
     public string State { get; set; } = "disconnected";
     public string Error { get; set; } = "";
     public int HttpPort { get; set; }

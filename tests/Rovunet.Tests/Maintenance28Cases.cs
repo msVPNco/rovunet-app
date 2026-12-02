@@ -15,6 +15,28 @@ static class Maintenance28Cases
     }
     public static IEnumerable<(string,Action)> All()
     {
+        foreach(var link in new[]{
+            "mierus://fixture:fixture@192.0.2.20?profile=Fixture&port=8443&protocol=UDP",
+            "hy2://fixture@192.0.2.20:8443?sni=unrelated.invalid",
+            "tuic://00000000-0000-4000-8000-000000000001:fixture@192.0.2.20:443?alpn=h3"
+        }){
+            var profile=Importer.Single(link);
+            yield return("tun-udp-peer-independent-of-tcp-probe-"+profile.Protocol,()=>{
+                Check(CollectionActions.TcpTarget(profile)==null);
+                Check(TunPlan29.ResolvePeerAddresses(profile,default).GetAwaiter().GetResult().Single().ToString()=="192.0.2.20");
+            });
+        }
+        yield return("tun-reality-uses-server-ip-even-with-unresolvable-sni",()=>{
+            string key=Convert.ToBase64String(Enumerable.Repeat((byte)1,32).ToArray()).TrimEnd('=');
+            var profile=Importer.Single("vless://00000000-0000-4000-8000-000000000001@[2001:db8::8]:443?security=reality&type=tcp&pbk="+key+"&sni=unrelated.invalid");
+            Check(TunPlan29.ResolvePeerAddresses(profile,default).GetAwaiter().GetResult().Single().ToString()=="2001:db8::8");
+        });
+        yield return("tun-extra-engine-only-on-protected-start",()=>{
+            var request=new TunRequest29{Action="start",Session=Guid.NewGuid(),SocksPort=10808,Peers=["192.0.2.1"],ExtraEnginePid=100,ExperimentalAcknowledged=true};
+            Reject(()=>TunPlan29.Validate(request),"BROKER_REQUEST_REJECTED");
+            request.KillSwitch=true;Check(TunPlan29.Validate(request).Length==1);
+            Reject(()=>TunPlan29.Validate(new(){Action="status",ExtraEnginePid=100,Session=Guid.NewGuid()}),"BROKER_REQUEST_REJECTED");
+        });
         yield return("network29-valid-bounded-start",()=>Check(TunPlan29.Validate(new(){Session=Guid.NewGuid(),Action="start",SocksPort=10808,Peers=["192.0.2.1","2001:db8::1"],ExperimentalAcknowledged=true}).Length==2));
         yield return("network30-explicit-v2-udp-start",()=>Check(TunPlan29.Validate(new(){Version=2,EnableUdp=true,Session=Guid.NewGuid(),Action="start",SocksPort=10808,Peers=["192.0.2.1"],ExperimentalAcknowledged=true}).Length==1));
         yield return("network30-v1-cannot-silently-enable-udp",()=>Reject(()=>TunPlan29.Validate(new(){EnableUdp=true,Session=Guid.NewGuid(),Action="start",SocksPort=10808,Peers=["192.0.2.1"],ExperimentalAcknowledged=true}),"BROKER_REQUEST_REJECTED"));

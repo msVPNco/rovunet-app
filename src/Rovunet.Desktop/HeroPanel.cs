@@ -39,7 +39,11 @@ public sealed partial class MainWindow
     {
         if (heroTitle == null) return;
         RefreshPowerButton();
-        var profile = activeProfile ?? Selected;
+        var profile = state.State switch {
+            "error" or "connecting" => connectionAttempt28 ?? activeProfile ?? Selected,
+            "connected" or "disconnecting" => activeProfile ?? Selected,
+            _ => Selected
+        };
         long? ping = state.State=="connected"?liveLatency:null;
         bool connected = state.State == "connected";
         heroTitle.Text = L.Text(state.State.ToUpperInvariant());

@@ -26,4 +26,21 @@ internal static class LocalListener29
         if(!controller.Equals(Path.Combine(root,"Rovunet.exe"),StringComparison.OrdinalIgnoreCase)||TrustedInstallation29.Sid(gui)!=owner)throw new SafeError("BROKER_LISTENER_REJECTED");
         return ids[0];
     }
+    public static string RequireExtraEngine(int pid,int listenerPid,string root,string owner)
+    {
+        string expected=Path.Combine(root,"engines","rovunet-extra.exe");
+        try{
+            using var helper=Process.GetProcessById(pid);
+            using var listener=Process.GetProcessById(listenerPid);
+            if(!string.Equals(helper.MainModule?.FileName,expected,StringComparison.OrdinalIgnoreCase)
+                || Parent(helper)!=Parent(listener) || TrustedInstallation29.Sid(helper)!=owner)
+                throw Rejected("extra-engine-identity");
+            TrustedInstallation29.ProtectedAcl(new FileInfo(expected));
+            using var binary=File.OpenRead(expected);
+            if(!Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(binary)).Equals(EnginePins.Extra,StringComparison.OrdinalIgnoreCase))
+                throw new SafeError("ENGINE_HASH_MISMATCH");
+            return expected;
+        }catch(ArgumentException){throw Rejected("extra-engine-gone");}
+        catch(InvalidOperationException){throw Rejected("extra-engine-gone");}
+    }
 }

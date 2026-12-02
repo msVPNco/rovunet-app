@@ -10,6 +10,8 @@ public sealed class TunRequest29
     public string Action{get;set;}="status";
     public Guid Session{get;set;}
     public int SocksPort{get;set;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int ExtraEnginePid{get;set;}
     public string[] Peers{get;set;}=[];
     public bool KillSwitch{get;set;}
     public bool EnableUdp{get;set;}
@@ -47,8 +49,22 @@ public static class TunPlan29
     // the upstream tunnel peer, whose host route deliberately bypasses TUN.
     public const string Resolver4="172.31.255.2";
     public const string Resolver6="fdab:726f:7675::2";
+    public static async Task<IPAddress[]> ResolvePeerAddresses(Profile profile,CancellationToken stop)
+    {
+        var target=CollectionActions.ServerTarget(profile,tcpOnly:false)??throw new SafeError("TUN_PEER_REQUIRED");
+        if(IPAddress.TryParse(target.Host,out var ip))return [ip];
+        using var timeout=CancellationTokenSource.CreateLinkedTokenSource(stop);
+        timeout.CancelAfter(TimeSpan.FromSeconds(8));
+        try{
+            var addresses=await Dns.GetHostAddressesAsync(target.Host,timeout.Token);
+            if(addresses.Length>0)return addresses;
+        }catch(System.Net.Sockets.SocketException){}
+        catch(OperationCanceledException)when(!stop.IsCancellationRequested){}
+        throw new SafeError("TUN_PEER_UNRESOLVED");
+    }
     public static IPAddress[] Validate(TunRequest29 request)
     {
+        if(request.ExtraEnginePid<0 || request.ExtraEnginePid!=0 && (request.Action!="start"||!request.KillSwitch))throw new SafeError("BROKER_REQUEST_REJECTED");
         if(request.Version is not(1 or 2)||request.Version==1&&request.EnableUdp||request.Session==Guid.Empty||request.Peers==null||request.Action is not("start" or "stop" or "status" or "recover"))throw new SafeError("BROKER_REQUEST_REJECTED");
         if(request.Action!="start"){if(request.Peers.Length!=0||request.SocksPort!=0||request.KillSwitch||request.EnableUdp||request.SplitApps.Length!=0||!request.BypassLan||!request.DnsProtection)throw new SafeError("BROKER_REQUEST_REJECTED");return [];}
         if(request.ExperimentalAcknowledged!=true||request.SocksPort is <1024 or >65535||request.Peers.Length is <1 or >16)throw new SafeError("BROKER_REQUEST_REJECTED");
