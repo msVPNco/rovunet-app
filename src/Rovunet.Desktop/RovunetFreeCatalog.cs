@@ -95,6 +95,11 @@ internal static class RovunetFreeCatalog
     /// <summary>Address compiled into this build; empty when the operator did not publish one.</summary>
     internal static string Url => Pick(OverrideAddress, DebugSecrets.Value.Address, Metadata("RovunetFreeCatalogAddress"));
 
+    internal const string LegacyUrl = "https://raw.githubusercontent.com/msVPNco/rovunet-app/feature/free-v2-encrypted-single-configs/free/v2/catalog.json";
+
+    internal static bool IsOfficialAddress(string address) =>
+        Enabled && (address == Url || address == LegacyUrl);
+
     static string PublicKeyText => Pick(OverridePublicKey, DebugSecrets.Value.Public, Metadata("RovunetFreeEd25519PublicKey"));
 
     // The key id names which AES key an envelope was sealed with. When the build

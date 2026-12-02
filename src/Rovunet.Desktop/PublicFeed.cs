@@ -34,7 +34,14 @@ public static class PublicFeed
         "https://raw.githubusercontent.com/hiddify/hiddify-app/refs/heads/main/test.configs/mahsa",
         "https://raw.githubusercontent.com/hiddify/hiddify-app/main/test.configs/mahsa"];
     static readonly string[] AnonymousAliases=["https://raw.githubusercontent.com/4n0nymou3/multi-proxy-config-fetcher/main/configs/proxy_configs.txt","https://github.com/4n0nymou3/multi-proxy-config-fetcher/blob/main/configs/proxy_configs.txt"];
-    public static Preset? Resolve(string url)=>MahsaAliases.Contains(url.Trim(),StringComparer.Ordinal)?Presets[0]:AnonymousAliases.Contains(url.Trim(),StringComparer.Ordinal)?Presets[1]:Presets.FirstOrDefault(p=>p.Url==url.Trim());
+    public static Preset? Resolve(string url)
+    {
+        string address = url.Trim();
+        if (MahsaAliases.Contains(address, StringComparer.Ordinal)) return Presets[0];
+        if (AnonymousAliases.Contains(address, StringComparer.Ordinal)) return Presets[1];
+        if (RovunetFreeCatalog.IsOfficialAddress(address)) return Presets.FirstOrDefault(p => p.Key == "rovunet");
+        return Presets.FirstOrDefault(p => p.Url == address);
+    }
     public static bool IsRemoved(string url)=>Uri.TryCreate(url,UriKind.Absolute,out var uri)&&uri.Scheme=="https"&&(uri.IdnHost is "raw.githubusercontent.com" or "github.com")&&uri.AbsolutePath.StartsWith("/patterniha/Free-Configs/",StringComparison.OrdinalIgnoreCase);
     public static string CanonicalUrl(string url){if(IsRemoved(url))throw new SafeError("PUBLIC_SOURCE_REMOVED");return Resolve(url)?.Url??url;}
 
