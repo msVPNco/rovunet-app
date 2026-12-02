@@ -67,7 +67,7 @@ internal sealed class PersistentWfp29:IDisposable
         var labels=new List<string>();for(int layer=0;layer<4;layer++){
             labels.AddRange(new[]{"loopback/"+layer,"dhcp/"+layer,"block/"+layer});
             if(layer>=2)foreach(int type in new[]{130,131,132,133,134,135,136,137,143})labels.Add("nd/"+layer+"/"+type);
-            if(withTun)labels.Add("tun/"+layer);
+            if(withTun){labels.Add("tun/"+layer);labels.Add("tun-reauth/"+layer);}
             foreach(int range in LanIndices(lanRanges,layer))labels.Add("lan/"+layer+"/"+range);
             for(int app=0;app<engines;app++)for(int peer=0;peer<peers.Length;peer++)if((layer<2)==(peers[peer].AddressFamily==System.Net.Sockets.AddressFamily.InterNetwork))labels.Add("peer/"+layer+"/"+app+"/"+peer);
         }return labels.ToArray();
@@ -119,7 +119,16 @@ internal sealed class PersistentWfp29:IDisposable
                 Add(layer,"loopback/"+layer,0x1002,20,Scalar(Flags,3,1,6));
                 Add(layer,"dhcp/"+layer,0x1002,20,Scalar(Protocol,1,17),Scalar(LocalPort,2,layer<2?68u:546u),Scalar(RemotePort,2,layer<2?67u:547u));
                 if(layer>=2)foreach(int type in new[]{130,131,132,133,134,135,136,137,143})Add(layer,"nd/"+layer+"/"+type,0x1002,20,Scalar(Protocol,1,58),Scalar(LocalPort,2,(uint)type),Scalar(RemotePort,2,0));
-                if(tunLuid!=0){var luid=memory.Value(tunLuid);Add(layer,"tun/"+layer,0x1002,18,Pointer(LocalInterface,4,luid),Pointer(layer%2==0?NextInterface:ArrivalInterface,4,luid));}
+                if(tunLuid!=0){
+                    var luid=memory.Value(tunLuid);
+                    var local=Pointer(LocalInterface,4,luid);
+                    bool connect=layer%2==0;
+                    Add(layer,"tun/"+layer,0x1002,18,local,Pointer(connect?NextInterface:ArrivalInterface,4,luid));
+                    // ALE reauthorizes a response at the original flow's layer.
+                    // On that packet only the opposite directional field is set.
+                    const uint isReauthorize=0x4;
+                    Add(layer,"tun-reauth/"+layer,0x1002,18,local,Pointer(connect?ArrivalInterface:NextInterface,4,luid),Scalar(Flags,3,isReauthorize,6));
+                }
                 foreach(int range in LanIndices(lanRanges,layer))Add(layer,"lan/"+layer+"/"+range,0x1002,19,lanConditions[range]);
                 for(int app=0;app<appIds.Length;app++)for(int peer=0;peer<peers.Length;peer++)if((layer<2)==(peers[peer].AddressFamily==System.Net.Sockets.AddressFamily.InterNetwork))Add(layer,"peer/"+layer+"/"+app+"/"+peer,0x1002,19,Pointer(AppId,12,appIds[app]),Address(memory,peers[peer]));
                 Add(layer,"block/"+layer,0x1001,0);

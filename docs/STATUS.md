@@ -161,3 +161,6 @@ See SCANFEED32.md for the official Mahsa API fallback and cancellable Slipstream
 
 # Local preview.7 / CLIPBOARD33
 See CLIPBOARD33.md for explicit subscription address Copy/Paste actions and scoped clipboard verification. Earlier deliveries and managed-source URL hiding are preserved.
+
+## Windows 0.2.5-preview.5
+The network service waits for the configured tunnel DNS servers before installing the capture routes. Dynamic tunnel permits cover reverse-direction ALE reauthorization. Split mode binds direct connections to the default physical interface.

@@ -73,7 +73,7 @@ public static class TunPlan29
     // unavailable". Status ignores the session, so a throwaway one satisfies the
     // contract without claiming ownership of a tunnel.
     public static TunRequest29 Probe()=>new(){Action="status",Session=Guid.NewGuid()};
-    public static string Config(int socksPort,bool enableUdp=false,string[]? splitApps=null)
+    public static string Config(int socksPort,bool enableUdp=false,string[]? splitApps=null,bool dnsProtection=true)
     {
         splitApps??=[];
         if(socksPort is <1024 or >65535)throw new SafeError("BROKER_REQUEST_REJECTED");
@@ -97,10 +97,20 @@ public static class TunPlan29
             outbounds.Add(new JsonObject{["tag"]="direct",["protocol"]="freedom",["settings"]=new JsonObject()});
         }
         else if(!enableUdp)rules.Add(new JsonObject{["type"]="field",["network"]="udp",["outboundTag"]="unsupported-udp"});
+        var tunSettings=new JsonObject{
+            ["name"]=Adapter,["desc"]="Rovunet experimental TCP and DNS tunnel",["mtu"]=1400,
+            ["gateway"]=new JsonArray(Gateway4+"/30",Gateway6+"/126"),
+            // Split mode has a freedom outbound. Bind it to the physical NIC
+            // so its own connection cannot be captured by the TUN routes.
+            ["autoOutboundsInterface"]=splitApps.Length>0?"auto":""
+        };
+        // The Windows TUN engine sets DNS for both families during startup,
+        // even with an empty list. Give it the intended values from the start.
+        if(dnsProtection)tunSettings["dns"]=new JsonArray(Resolver4,Resolver6);
         var config=new JsonObject{
             ["log"]=new JsonObject{["loglevel"]="none"},
             ["dns"]=new JsonObject{["tag"]="resolver",["disableFallback"]=true,["servers"]=new JsonArray("https://1.1.1.1/dns-query")},
-            ["inbounds"]=new JsonArray(new JsonObject{["tag"]="system-tun",["protocol"]="tun",["settings"]=new JsonObject{["name"]=Adapter,["desc"]="Rovunet experimental TCP and DNS tunnel",["mtu"]=1400,["gateway"]=new JsonArray(Gateway4+"/30",Gateway6+"/126"),["autoOutboundsInterface"]=""}}),
+            ["inbounds"]=new JsonArray(new JsonObject{["tag"]="system-tun",["protocol"]="tun",["settings"]=tunSettings}),
             ["outbounds"]=outbounds,
             ["routing"]=new JsonObject{["domainStrategy"]="AsIs",["rules"]=rules}
         };

@@ -40,8 +40,17 @@ static class Maintenance28Cases
         yield return("network29-duplicate-peer-rejected",()=>Reject(()=>TunPlan29.Validate(new(){Session=Guid.NewGuid(),Action="start",SocksPort=10808,Peers=["192.0.2.1","192.0.2.1"],ExperimentalAcknowledged=true}),"BROKER_REQUEST_REJECTED"));
         yield return("network29-config-has-no-direct-fallback-and-explicit-udp-limit",()=>{using var d=JsonDocument.Parse(TunPlan29.Config(10808));var protocols=d.RootElement.GetProperty("outbounds").EnumerateArray().Select(x=>x.GetProperty("protocol").GetString()).ToArray();Check(!protocols.Contains("freedom")&&protocols.Contains("blackhole")&&protocols.Contains("socks")&&protocols.Contains("dns"));});
         yield return("network29-dynamic-xray-wfp-is-not-kill-switch",()=>Check(!TunPlan29.Config(10808).Contains("autoSystemWfpBlockLeak")&&!TunPlan29.Config(10808).Contains("autoSystemRoutingTable")));
+        yield return("tun-engine-owns-both-dns-families-from-start",()=>{
+            using var enabled=JsonDocument.Parse(TunPlan29.Config(10808));
+            using var disabled=JsonDocument.Parse(TunPlan29.Config(10808,dnsProtection:false));
+            var settings=enabled.RootElement.GetProperty("inbounds")[0].GetProperty("settings");
+            Check(settings.GetProperty("dns").EnumerateArray().Select(v=>v.GetString()).SequenceEqual([TunPlan29.Resolver4,TunPlan29.Resolver6]));
+            Check(!disabled.RootElement.GetProperty("inbounds")[0].GetProperty("settings").TryGetProperty("dns",out _));
+            Check(settings.GetProperty("autoOutboundsInterface").GetString()=="");
+        });
         yield return("network29-split-apps-allow-list-and-direct-path",()=>{
             using var d=JsonDocument.Parse(TunPlan29.Config(10808,false,["chrome.exe","slack.exe"]));
+            Check(d.RootElement.GetProperty("inbounds")[0].GetProperty("settings").GetProperty("autoOutboundsInterface").GetString()=="auto");
             var protocols=d.RootElement.GetProperty("outbounds").EnumerateArray().Select(x=>x.GetProperty("protocol").GetString()).ToArray();
             Check(protocols.Contains("freedom")&&protocols.Contains("blackhole"));
             var rules=d.RootElement.GetProperty("routing").GetProperty("rules").EnumerateArray().ToArray();

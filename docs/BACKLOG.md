@@ -137,3 +137,6 @@ Local Mahsa acquisition and scanner-navigation fixes have targeted fixtures. Liv
 
 # CLIPBOARD33 scope
 Custom subscription clipboard actions are implemented; no live Anonymous/Slipstream or owner-install acceptance is added. Historical scanner19 fixture migration and compact scanner footer usability remain queued. Native-engine provenance now distinguishes unchanged reused helper bytes from its earlier baseline rebuild.
+
+## Windows TUN acceptance
+Verify DNS A/AAAA, application HTTPS, physical-interface leak blocking, and disconnect recovery with the packaged engine in an isolated Windows guest. On this host the guest's Code Integrity policy rejected the bundled Xray executable.

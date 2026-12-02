@@ -162,3 +162,6 @@ The new --ui-feed32 and --ui-scanstart32 fixtures exercise managed-source import
 
 # CLIPBOARD33
 --ui-clipboard33 covers four languages/three themes, single-click clipboard controls, pending-field flush, hidden managed actions, errors, fetch-busy guards and a safely restored native text clipboard. Exact payload receipts distinguish native clipboard execution from injected clipboard callback tests.
+
+## Windows 0.2.5-preview.5
+Regression coverage checks both tunnel resolver addresses, DNS protection off, split outbound binding and the lifetime of the four reauthorization permits. The broker self-test runs without changing host routes or firewall rules.

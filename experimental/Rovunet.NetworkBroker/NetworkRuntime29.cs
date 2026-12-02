@@ -63,9 +63,9 @@ internal sealed class NetworkRuntime29(string root,string owner):IDisposable
             foreach(var route in routes)Apply(route);
             job=new ProcessJob();core=Process.Start(new ProcessStartInfo(Path.Combine(root,"engines","xray.exe")){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=Path.Combine(root,"engines"),RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,ArgumentList={"run","-c","stdin:"}})??throw new SafeError("CORE_START_FAILED");job.Assign(core);_=Drain(core.StandardOutput);_=Drain(core.StandardError);
             core.EnableRaisingEvents=true;core.Exited+=CoreExited;journal.EnginePid=core.Id;journal.EngineStartedUtcTicks=core.StartTime.ToUniversalTime().Ticks;store.Write(journal);
-            await core.StandardInput.WriteAsync(TunPlan29.Config(request.SocksPort,request.EnableUdp,request.SplitApps).AsMemory(),stop);core.StandardInput.Close();
+            await core.StandardInput.WriteAsync(TunPlan29.Config(request.SocksPort,request.EnableUdp,request.SplitApps,request.DnsProtection).AsMemory(),stop);core.StandardInput.Close();
             NetworkInterface? adapter=null;var until=DateTime.UtcNow.AddSeconds(20);
-            while(DateTime.UtcNow<until){stop.ThrowIfCancellationRequested();if(core.HasExited)throw new SafeError("BROKER_TUN_START_FAILED");adapter=NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(i=>i.Name==TunPlan29.Adapter&&i.OperationalStatus==OperationalStatus.Up&&AddressReady(i));if(adapter!=null)break;await Task.Delay(100,stop);}
+            while(DateTime.UtcNow<until){stop.ThrowIfCancellationRequested();if(core.HasExited)throw new SafeError("BROKER_TUN_START_FAILED");adapter=NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(i=>i.Name==TunPlan29.Adapter&&i.OperationalStatus==OperationalStatus.Up&&AddressReady(i,request.DnsProtection));if(adapter!=null)break;await Task.Delay(100,stop);}
             if(adapter==null||!Guid.TryParse(adapter.Id,out var guid)||guid!=TunPlan29.AdapterGuid||NativeRoutes29.ConvertInterfaceGuidToLuid(ref guid,out var luid)!=0)throw new SafeError("BROKER_TUN_START_FAILED");
             journal.InterfaceGuid=guid;journal.InterfaceLuid=luid;store.Write(journal);store.RememberAdapter(guid,root);
             // Only baseline blocks and narrowly scoped upstream permits persist.
@@ -73,7 +73,7 @@ internal sealed class NetworkRuntime29(string root,string owner):IDisposable
             // reboot; the live interface permits belong to this dynamic handle.
             if(request.KillSwitch){tunnelPolicy=new PersistentWfp29(dynamicSession:true);tunnelPolicy.Install(request.Session,applications,peers,luid,lanRanges);}
             uint index=(uint)adapter.GetIPProperties().GetIPv4Properties().Index;foreach(var route in NativeRoutes29.Tunnel(luid,index))Apply(route);
-            if(request.DnsProtection)NativeDns29.Set(guid);journal.Phase="connected";store.Write(journal);
+            journal.Phase="connected";store.Write(journal);
             if(upstreamLost||upstream.HasExited||core.HasExited){UnexpectedExit?.Invoke();throw new SafeError("BROKER_NETWORK_PATH_LOST");}
             return Status();
         }catch{
@@ -83,10 +83,13 @@ internal sealed class NetworkRuntime29(string root,string owner):IDisposable
             throw;
         }
     }
-    static bool AddressReady(NetworkInterface adapter)
+    static bool AddressReady(NetworkInterface adapter,bool dnsProtection)
     {
-        var addresses = adapter.GetIPProperties().UnicastAddresses;
-        return HasPreferred(TunPlan29.Gateway4) && HasPreferred(TunPlan29.Gateway6);
+        var properties=adapter.GetIPProperties();
+        var addresses=properties.UnicastAddresses;
+        return HasPreferred(TunPlan29.Gateway4) && HasPreferred(TunPlan29.Gateway6)
+            && (!dnsProtection || (properties.DnsAddresses.Contains(IPAddress.Parse(TunPlan29.Resolver4))
+                && properties.DnsAddresses.Contains(IPAddress.Parse(TunPlan29.Resolver6))));
 
         bool HasPreferred(string ip) => addresses.Any(address =>
             address.Address.Equals(IPAddress.Parse(ip)) &&
