@@ -9,6 +9,6 @@ internal static class NativeDns29
     [DllImport("dnsapi.dll")]static extern bool DnsFlushResolverCache();
     public static void Set(Guid ownedInterface,bool clear=false)
     {
-        using var memory=new NativeMemory29();foreach(bool v6 in new[]{false,true}){var settings=new Settings{Version=1,Flags=2UL|(v6?1UL:0UL),Servers=memory.Text(clear?"":v6?"2606:4700:4700::1111":"1.1.1.1")};uint result=SetInterfaceDnsSettings(ownedInterface,ref settings);if(result!=0&&!(clear&&result is 1168 or 2))throw new SafeError(clear?"BROKER_DNS_RESTORE_FAILED":"BROKER_DNS_APPLY_FAILED");}DnsFlushResolverCache();
+        using var memory=new NativeMemory29();foreach(bool v6 in new[]{false,true}){var settings=new Settings{Version=1,Flags=2UL|(v6?1UL:0UL),Servers=memory.Text(clear?"":v6?TunPlan29.Resolver6:TunPlan29.Resolver4)};uint result=SetInterfaceDnsSettings(ownedInterface,ref settings);if(result!=0&&!(clear&&result is 1168 or 2))throw new SafeError(clear?"BROKER_DNS_RESTORE_FAILED":"BROKER_DNS_APPLY_FAILED");}DnsFlushResolverCache();
     }
 }

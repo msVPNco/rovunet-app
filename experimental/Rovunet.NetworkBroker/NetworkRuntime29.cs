@@ -65,7 +65,7 @@ internal sealed class NetworkRuntime29(string root,string owner):IDisposable
             core.EnableRaisingEvents=true;core.Exited+=CoreExited;journal.EnginePid=core.Id;journal.EngineStartedUtcTicks=core.StartTime.ToUniversalTime().Ticks;store.Write(journal);
             await core.StandardInput.WriteAsync(TunPlan29.Config(request.SocksPort,request.EnableUdp,request.SplitApps).AsMemory(),stop);core.StandardInput.Close();
             NetworkInterface? adapter=null;var until=DateTime.UtcNow.AddSeconds(20);
-            while(DateTime.UtcNow<until){stop.ThrowIfCancellationRequested();if(core.HasExited)throw new SafeError("BROKER_TUN_START_FAILED");adapter=NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(i=>i.Name==TunPlan29.Adapter&&i.OperationalStatus==OperationalStatus.Up);if(adapter!=null)break;await Task.Delay(100,stop);}
+            while(DateTime.UtcNow<until){stop.ThrowIfCancellationRequested();if(core.HasExited)throw new SafeError("BROKER_TUN_START_FAILED");adapter=NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(i=>i.Name==TunPlan29.Adapter&&i.OperationalStatus==OperationalStatus.Up&&AddressReady(i));if(adapter!=null)break;await Task.Delay(100,stop);}
             if(adapter==null||!Guid.TryParse(adapter.Id,out var guid)||guid!=TunPlan29.AdapterGuid||NativeRoutes29.ConvertInterfaceGuidToLuid(ref guid,out var luid)!=0)throw new SafeError("BROKER_TUN_START_FAILED");
             journal.InterfaceGuid=guid;journal.InterfaceLuid=luid;store.Write(journal);store.RememberAdapter(guid,root);
             // Only baseline blocks and narrowly scoped upstream permits persist.
@@ -82,6 +82,15 @@ internal sealed class NetworkRuntime29(string root,string owner):IDisposable
             else Recover(request.Session);
             throw;
         }
+    }
+    static bool AddressReady(NetworkInterface adapter)
+    {
+        var addresses = adapter.GetIPProperties().UnicastAddresses;
+        return HasPreferred(TunPlan29.Gateway4) && HasPreferred(TunPlan29.Gateway6);
+
+        bool HasPreferred(string ip) => addresses.Any(address =>
+            address.Address.Equals(IPAddress.Parse(ip)) &&
+            address.DuplicateAddressDetectionState == DuplicateAddressDetectionState.Preferred);
     }
     void Apply(OwnedRoute29 route){journal!.PendingRoute=route;store.Write(journal);NativeRoutes29.Add(route);journal.ConfirmedRoutes.Add(route);journal.PendingRoute=null;store.Write(journal);}
     public TunReply29 Recover(Guid session)

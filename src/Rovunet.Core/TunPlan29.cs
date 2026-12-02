@@ -43,6 +43,10 @@ public static class TunPlan29
     public static Guid AdapterGuid=>new(System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes(Adapter)));
     public const string Gateway4="172.31.255.1";
     public const string Gateway6="fdab:726f:7675::1";
+    // Keep Windows DNS on the virtual subnet. A public resolver can also be
+    // the upstream tunnel peer, whose host route deliberately bypasses TUN.
+    public const string Resolver4="172.31.255.2";
+    public const string Resolver6="fdab:726f:7675::2";
     public static IPAddress[] Validate(TunRequest29 request)
     {
         if(request.Version is not(1 or 2)||request.Version==1&&request.EnableUdp||request.Session==Guid.Empty||request.Peers==null||request.Action is not("start" or "stop" or "status" or "recover"))throw new SafeError("BROKER_REQUEST_REJECTED");
@@ -59,7 +63,7 @@ public static class TunPlan29
             if(string.IsNullOrWhiteSpace(app)||app.Length>260||app.Any(c=>char.IsControl(c)||c is '\\' or '/' or ':' or '*' or '?' or '"' or '<' or '>' or '|'))throw new SafeError("BROKER_REQUEST_REJECTED");
         }
         var peers=new HashSet<IPAddress>();foreach(string text in request.Peers){
-            if(text==null||text.Length>45||!IPAddress.TryParse(text,out var ip)||ip.IsIPv4MappedToIPv6||IPAddress.IsLoopback(ip)||ip.Equals(IPAddress.Any)||ip.Equals(IPAddress.IPv6Any)||ip.IsIPv6Multicast||ip.IsIPv6LinkLocal||ip.AddressFamily==System.Net.Sockets.AddressFamily.InterNetwork&&ip.GetAddressBytes()[0]>=224||ip.AddressFamily==System.Net.Sockets.AddressFamily.InterNetworkV6&&ip.ScopeId!=0)throw new SafeError("BROKER_REQUEST_REJECTED");
+            if(text==null||text.Length>45||!IPAddress.TryParse(text,out var ip)||ip.Equals(IPAddress.Parse(Resolver4))||ip.Equals(IPAddress.Parse(Resolver6))||ip.IsIPv4MappedToIPv6||IPAddress.IsLoopback(ip)||ip.Equals(IPAddress.Any)||ip.Equals(IPAddress.IPv6Any)||ip.IsIPv6Multicast||ip.IsIPv6LinkLocal||ip.AddressFamily==System.Net.Sockets.AddressFamily.InterNetwork&&ip.GetAddressBytes()[0]>=224||ip.AddressFamily==System.Net.Sockets.AddressFamily.InterNetworkV6&&ip.ScopeId!=0)throw new SafeError("BROKER_REQUEST_REJECTED");
             if(!peers.Add(ip))throw new SafeError("BROKER_REQUEST_REJECTED");
         }return peers.ToArray();
     }
@@ -87,8 +91,8 @@ public static class TunPlan29
             // Allow-list: only the selected executables enter the tunnel, and
             // everything else keeps the physical path.
             var names=new JsonArray();foreach(string app in splitApps)names.Add(app);
-            rules.Add(new JsonObject{["type"]="field",["process"]=names,["outboundTag"]="selected-tunnel"});
             if(!enableUdp)rules.Add(new JsonObject{["type"]="field",["process"]=names.DeepClone(),["network"]="udp",["outboundTag"]="unsupported-udp"});
+            rules.Add(new JsonObject{["type"]="field",["process"]=names,["outboundTag"]="selected-tunnel"});
             rules.Add(new JsonObject{["type"]="field",["network"]="tcp,udp",["outboundTag"]="direct"});
             outbounds.Add(new JsonObject{["tag"]="direct",["protocol"]="freedom",["settings"]=new JsonObject()});
         }

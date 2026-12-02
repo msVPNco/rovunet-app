@@ -169,14 +169,14 @@ public sealed partial class MainWindow : Window
         SetState(new() { State = "connecting" });
         try
         {
-            await current.Start(); var result = await current.Send(new() { Action = "connect", Profile = p, SystemProxy = proxy.IsChecked == true && !data.SystemTun, SystemProxyMode=data.SystemProxyMode, BypassLan=data.BypassLan, LocalHttpPort=fixtureMode?0:data.LocalHttpPort, LocalSocksPort=fixtureMode?0:data.LocalSocksPort, SlipCertificate = slipPin, SlipInterval = SlipInterval(p), SshTlsCa=StoredSshTlsCa(p), HostKey = StoredSshKey(p),ChainIdentities=ChainIdentityOptions25(p) });
+            await current.Start(); var result = await current.Send(new() { Action = "connect", Profile = p, SystemProxy = proxy.IsChecked == true && !data.SystemTun, SystemProxyMode=data.SystemProxyMode, BypassLan=data.BypassLan, EnableUdp=data.SystemTun && data.TunUdp, LocalHttpPort=fixtureMode?0:data.LocalHttpPort, LocalSocksPort=fixtureMode?0:data.LocalSocksPort, SlipCertificate = slipPin, SlipInterval = SlipInterval(p), SshTlsCa=StoredSshTlsCa(p), HostKey = StoredSshKey(p),ChainIdentities=ChainIdentityOptions25(p) });
             for(int trustAttempt=0;result.State=="trust"&&trustAttempt<4;trustAttempt++)
             {
                 var trustProfile=TrustLayer25(p,result);
                 if (!automaticConnecting28 && !connectCancelled && !closing && Confirm(L.Text(result.Error) + "\n\n" + trustProfile.Name + "\n" + L.Text("SSH_TRUST_HINT"), result.Fingerprint))
                 {
                     data.SshKeys[trustProfile.Id] = result.HostKey; data.SshKeyScopes[trustProfile.Id]=SshHostKey.Scope(trustProfile); Save();
-                    result = await current.Send(new() { Action = "connect", Profile = p, SystemProxy = proxy.IsChecked == true && !data.SystemTun, SystemProxyMode=data.SystemProxyMode, BypassLan=data.BypassLan, LocalHttpPort=fixtureMode?0:data.LocalHttpPort, LocalSocksPort=fixtureMode?0:data.LocalSocksPort, SlipCertificate = slipPin, SlipInterval = SlipInterval(p), SshTlsCa=StoredSshTlsCa(p), HostKey = ChainProfiles.IsChain(p.Raw)?StoredSshKey(p):result.HostKey,ChainIdentities=ChainIdentityOptions25(p) });
+                    result = await current.Send(new() { Action = "connect", Profile = p, SystemProxy = proxy.IsChecked == true && !data.SystemTun, SystemProxyMode=data.SystemProxyMode, BypassLan=data.BypassLan, EnableUdp=data.SystemTun && data.TunUdp, LocalHttpPort=fixtureMode?0:data.LocalHttpPort, LocalSocksPort=fixtureMode?0:data.LocalSocksPort, SlipCertificate = slipPin, SlipInterval = SlipInterval(p), SshTlsCa=StoredSshTlsCa(p), HostKey = ChainProfiles.IsChain(p.Raw)?StoredSshKey(p):result.HostKey,ChainIdentities=ChainIdentityOptions25(p) });
                 }
                 else result = new() { State = "disconnected", Error = "CANCELLED" };
             }

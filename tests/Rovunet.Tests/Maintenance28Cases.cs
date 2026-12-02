@@ -32,6 +32,11 @@ static class Maintenance28Cases
         yield return("network29-stop-cannot-supply-routing-settings",()=>Reject(()=>TunPlan29.Validate(new(){Session=Guid.NewGuid(),Action="stop",SocksPort=10808}),"BROKER_REQUEST_REJECTED"));
         yield return("network29-no-shell-or-executable-command",()=>Reject(()=>TunPlan29.Validate(new(){Session=Guid.NewGuid(),Action="exec"}),"BROKER_REQUEST_REJECTED"));
         yield return("network29-null-peers-rejected",()=>Reject(()=>TunPlan29.Validate(new(){Session=Guid.NewGuid(),Peers=null!}),"BROKER_REQUEST_REJECTED"));
+        yield return("network29-dns-resolver-addresses-cannot-become-physical-peers",()=>{
+            foreach(string reserved in new[]{TunPlan29.Resolver4,TunPlan29.Resolver6})
+                Reject(()=>TunPlan29.Validate(new(){Session=Guid.NewGuid(),Action="start",SocksPort=10808,Peers=[reserved],ExperimentalAcknowledged=true}),"BROKER_REQUEST_REJECTED");
+            Check(TunPlan29.Validate(new(){Session=Guid.NewGuid(),Action="start",SocksPort=10808,Peers=["1.1.1.1"],ExperimentalAcknowledged=true}).Length==1);
+        });
         yield return("network29-duplicate-peer-rejected",()=>Reject(()=>TunPlan29.Validate(new(){Session=Guid.NewGuid(),Action="start",SocksPort=10808,Peers=["192.0.2.1","192.0.2.1"],ExperimentalAcknowledged=true}),"BROKER_REQUEST_REJECTED"));
         yield return("network29-config-has-no-direct-fallback-and-explicit-udp-limit",()=>{using var d=JsonDocument.Parse(TunPlan29.Config(10808));var protocols=d.RootElement.GetProperty("outbounds").EnumerateArray().Select(x=>x.GetProperty("protocol").GetString()).ToArray();Check(!protocols.Contains("freedom")&&protocols.Contains("blackhole")&&protocols.Contains("socks")&&protocols.Contains("dns"));});
         yield return("network29-dynamic-xray-wfp-is-not-kill-switch",()=>Check(!TunPlan29.Config(10808).Contains("autoSystemWfpBlockLeak")&&!TunPlan29.Config(10808).Contains("autoSystemRoutingTable")));
@@ -40,7 +45,9 @@ static class Maintenance28Cases
             var protocols=d.RootElement.GetProperty("outbounds").EnumerateArray().Select(x=>x.GetProperty("protocol").GetString()).ToArray();
             Check(protocols.Contains("freedom")&&protocols.Contains("blackhole"));
             var rules=d.RootElement.GetProperty("routing").GetProperty("rules").EnumerateArray().ToArray();
-            var process=rules.First(r=>r.TryGetProperty("process",out _));
+                        var targeted=rules.Where(r=>r.TryGetProperty("process",out _)).ToArray();
+            Check(targeted.Length==2&&targeted[0].GetProperty("network").GetString()=="udp"&&targeted[0].GetProperty("outboundTag").GetString()=="unsupported-udp");
+            var process=targeted[1];
             Check(process.GetProperty("process").EnumerateArray().Select(x=>x.GetString()).SequenceEqual(["chrome.exe","slack.exe"])&&process.GetProperty("outboundTag").GetString()=="selected-tunnel");
             Check(rules.Last().GetProperty("network").GetString()=="tcp,udp"&&rules.Last().GetProperty("outboundTag").GetString()=="direct");
         });
