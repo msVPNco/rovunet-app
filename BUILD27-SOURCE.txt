@@ -1,0 +1,13 @@
+Rovunet macOS 0.2.1 / build 0.1.7.27 application source as used on this Mac.
+windows/ contains the exact source snapshot used by macos/ via relative project references.
+BouncyCastle.Cryptography.dll is the managed reference supplied to the original build.
+The staged macos sources already contain the build-27 changes. patch-build27.py records the
+original patch step and does not need to be rerun against these files.
+
+Applied release build overrides:
+dotnet build macos/src/Rovunet.Desktop -c Release -p:NuGetAudit=false -p:Version=0.2.1 -p:FileVersion=0.1.7.27
+The original private build environment supplies RovunetFreePublicKey, RovunetFreeAesKey,
+RovunetFreeCatalogAddress and RovunetFreeKeyId as MSBuild properties. Those values
+and private fixtures are excluded. External engines are identified by macos/engines.
+This captures the application source. The build 27 installer fails to launch due to its
+framework-dependent dependency manifest replacing the platform self-contained manifest.

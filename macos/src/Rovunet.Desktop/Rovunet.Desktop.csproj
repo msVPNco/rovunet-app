@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>WinExe</OutputType><AssemblyName>Rovunet</AssemblyName><AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault></PropertyGroup>
+  <PropertyGroup><RuntimeIdentifiers>osx-arm64;osx-x64</RuntimeIdentifiers></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Rovunet.Platform/Rovunet.Platform.csproj" />
+    <PackageReference Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="ZXing.Net" Version="0.16.11" />
+    <Reference Include="BouncyCastle.Cryptography"><HintPath>../../../BouncyCastle.Cryptography.dll</HintPath></Reference>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>RovunetFreeEd25519PublicKey</_Parameter1>
+      <_Parameter2>$(RovunetFreePublicKey)</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>RovunetFreeAesKey</_Parameter1>
+      <_Parameter2>$(RovunetFreeAesKey)</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>RovunetFreeCatalogAddress</_Parameter1>
+      <_Parameter2>$(RovunetFreeCatalogAddress)</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>RovunetFreeKeyId</_Parameter1>
+      <_Parameter2>$(RovunetFreeKeyId)</_Parameter2>
+    </AssemblyAttribute>
+    <EmbeddedResource Include="../../../windows/src/Rovunet.Desktop/Locales/*.json" Exclude="../../../windows/src/Rovunet.Desktop/Locales/._*" Link="Locales/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Locales/**/*.json" Exclude="Locales/**/._*" />
+    <AvaloniaResource Include="../../../windows/src/Rovunet.Desktop/Assets/rovunet.ico" Link="Assets/rovunet.ico" />
+    <AvaloniaResource Include="../../../windows/src/Rovunet.Desktop/Assets/*.ttf" Link="Assets/%(Filename)%(Extension)" />
+    <Compile Include="../../../windows/src/Rovunet.Desktop/ResolverCatalog.cs" Link="Shared/ResolverCatalog.cs" />
+    <EmbeddedResource Include="../../../windows/transports/resolverdata/*" LogicalName="Rovunet.ResolverData.%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

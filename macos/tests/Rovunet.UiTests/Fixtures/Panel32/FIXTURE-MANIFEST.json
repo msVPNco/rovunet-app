@@ -1,0 +1,118 @@
+{
+  "date": "2026-11-14",
+  "source_commit": "2f2c26b689946e0ab9bac10e2c0e48ab9f348fdc",
+  "scope": "Offline synthetic import/policy fixtures, generated from canonical handlers with a test-only Go overlay; no live customer feed or endpoint. Test-only passwords/UUIDs are public dummy data. WG/AWG private fields are replaced with a public all-zero placeholder and are not usable credentials. Not connection or crypto acceptance.",
+  "expected_aliases": [
+    ".json",
+    ".windows.json"
+  ],
+  "cases": [
+    {
+      "file": "unlimited.json",
+      "profiles": 30,
+      "sha256": "b468da861f7832b62aab5b686c98279b673115dbcc4f87f73bcdd3aafbc44211",
+      "ids": [
+        "managed-tlsvision",
+        "reality",
+        "reality2",
+        "managed-xhttp-reality",
+        "xh",
+        "hy2",
+        "managed-tuic",
+        "managed-mieru-tcp",
+        "managed-mieru-udp",
+        "managed-anytls",
+        "managed-ss2022",
+        "managed-vlessenc",
+        "managed-trojan",
+        "managed-awg",
+        "wireguard",
+        "naive-socks",
+        "naive-ssh",
+        "vless",
+        "stuntls",
+        "direct-ssh",
+        "soar",
+        "soar-ssh",
+        "dnstt-socks",
+        "noizdns-socks",
+        "dnstt-ssh",
+        "noizdns-ssh",
+        "vaydns-socks",
+        "vaydns-ssh",
+        "slipstream-socks",
+        "slipstream-ssh"
+      ],
+      "aliases_byte_identical_before_public_sanitization": true,
+      "dns_last": true
+    },
+    {
+      "file": "time-only.json",
+      "profiles": 29,
+      "sha256": "fca9b1919b29ede6f85fb5057a8bdce45724e07e360fada39e04e4c6b7423719",
+      "ids": [
+        "managed-tlsvision",
+        "reality",
+        "reality2",
+        "managed-xhttp-reality",
+        "xh",
+        "hy2",
+        "managed-tuic",
+        "managed-mieru-tcp",
+        "managed-mieru-udp",
+        "managed-anytls",
+        "managed-ss2022",
+        "managed-vlessenc",
+        "managed-trojan",
+        "managed-awg",
+        "wireguard",
+        "naive-socks",
+        "naive-ssh",
+        "vless",
+        "stuntls",
+        "direct-ssh",
+        "soar-ssh",
+        "dnstt-socks",
+        "noizdns-socks",
+        "dnstt-ssh",
+        "noizdns-ssh",
+        "vaydns-socks",
+        "vaydns-ssh",
+        "slipstream-socks",
+        "slipstream-ssh"
+      ],
+      "aliases_byte_identical_before_public_sanitization": true,
+      "dns_last": true
+    },
+    {
+      "file": "volume-only.json",
+      "profiles": 6,
+      "sha256": "d79627d15a2b0533a04d95d5cbebe413d6302db87c747c614ba042227f459d1e",
+      "ids": [
+        "managed-tlsvision",
+        "reality",
+        "reality2",
+        "managed-xhttp-reality",
+        "xhttp",
+        "vless"
+      ],
+      "aliases_byte_identical_before_public_sanitization": true,
+      "dns_last": true
+    },
+    {
+      "file": "both.json",
+      "profiles": 6,
+      "sha256": "6a6162eb395417a2a72012a60e1c4d0bdd88a51ea9cb949eedf918c51cbcf69a",
+      "ids": [
+        "managed-tlsvision",
+        "reality",
+        "reality2",
+        "managed-xhttp-reality",
+        "xhttp",
+        "vless"
+      ],
+      "aliases_byte_identical_before_public_sanitization": true,
+      "dns_last": true
+    }
+  ]
+}
