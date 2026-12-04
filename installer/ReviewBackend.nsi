@@ -134,6 +134,10 @@ Function un.onInit
   ${If} $AllUsers == "1"
     System::Call 'shell32::IsUserAnAdmin()i.r0'
     ${If} $0 == 0
+      Call un.CheckDesktopClosed
+      IfErrors refused
+      Call un.RecoverProxy
+      IfErrors refused
       ClearErrors
       ExecShell "runas" "$EXEPATH" "/S _?=$INSTDIR"
       IfErrors refused
@@ -149,9 +153,19 @@ Function un.onInit
   SetErrorLevel 33
   Quit
 FunctionEnd
-Section "Uninstall"
-  ; Do not run a network application elevated or delete an active installation.
-  !include "${PREFLIGHT_MANIFEST}"
+Function un.CheckDesktopClosed
+  ClearErrors
+  IfFileExists "$INSTDIR\Rovunet.exe" 0 desktop_closed
+  System::Call 'kernel32::CreateFileW(w "$INSTDIR\Rovunet.exe", i 0x40000000, i 0, p 0, i 3, i 128, p 0)p.r0'
+  StrCmp $0 -1 desktop_open
+  System::Call 'kernel32::CloseHandle(p r0)'
+  desktop_closed:
+  Return
+  desktop_open:
+  SetErrors
+FunctionEnd
+Function un.RecoverProxy
+  ClearErrors
   IfFileExists "$LOCALAPPDATA\Rovunet\proxy-recovery.dpapi" 0 recovery_done
     ; This read-only command never starts an Agent or changes the current proxy.
     ; A journal belonging to another installation must remain untouched.
@@ -171,6 +185,17 @@ Section "Uninstall"
       Goto refused
     ${EndIf}
   recovery_done:
+  ClearErrors
+  Return
+  refused:
+  SetErrors
+FunctionEnd
+Section "Uninstall"
+  ; Refuse before touching the proxy or network service if the desktop is open.
+  Call un.CheckDesktopClosed
+  IfErrors refused
+  Call un.RecoverProxy
+  IfErrors refused
   ; Stop the network service and release any live TUN session before its files
   ; are removed; the service refuses to delete itself while protection is active.
   IfFileExists "$INSTDIR\Rovunet.NetworkBroker.exe" 0 service_removed
@@ -179,6 +204,9 @@ Section "Uninstall"
       Goto refused
     ${EndIf}
   service_removed:
+  ; The running service can hold the broker and shared runtime files open.
+  ; Check the complete payload only after the broker has released them.
+  !include "${PREFLIGHT_MANIFEST}"
   ClearErrors
   Delete "$INSTDIR\Rovunet.exe"
   IfErrors refused

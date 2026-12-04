@@ -14,7 +14,9 @@ public sealed partial class MainWindow
 {
     readonly Dictionary<string, AgentReply> measurements = [];
     CancellationTokenSource? testStop;
-    AgentClient? testing;
+    readonly HashSet<AgentClient> collectionProbes=[];
+    AgentClient? testing=>collectionProbes.FirstOrDefault(); // Existing smoke checks inspect the active probe.
+    void AbortCollectionProbes(){foreach(var probe in collectionProbes.ToArray())probe.Abort();}
     MenuItem MenuAction(string key, Action action) { var item = new MenuItem { Header = L.Text(key),Tag=key }; item.Click += (_, args) => { args.Handled=true;try { action(); } catch (Exception e) { lastError = e is SafeError se ? se.Code : "UNEXPECTED_ERROR"; SetState(state); } }; return item; }
     ContextMenu CollectionMenu(List<Profile> members)
     {

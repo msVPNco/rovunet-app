@@ -28,12 +28,12 @@ public partial class App : Application
             var reviewWindow=new MainWindow(new(){UseSystemProxy=false,IncludeExperimental=true},true);
             MainWindow=reviewWindow;reviewWindow.Show();bool ok=await reviewWindow.RunReview09(inputRoot,outputPath);reviewWindow.Close();Shutdown(ok?0:1);return;
         }
-        if(e.Args is ["--ui-probe-benchmark",var benchmarkReport]) {
+        if(e.Args is ["--ui-probe-benchmark" or "--ui-probe-benchmark-live",var benchmarkReport]) {
             if(!Path.IsPathFullyQualified(benchmarkReport)||File.Exists(benchmarkReport)){Shutdown(12);return;}
             var benchmarkWindow=new MainWindow(new(){UseSystemProxy=false,IncludeExperimental=true},true);
             MainWindow=benchmarkWindow;
             benchmarkWindow.Show();
-            try{await benchmarkWindow.RunProbeBenchmark(benchmarkReport);benchmarkWindow.Close();Shutdown(0);}
+            try{await benchmarkWindow.RunProbeBenchmark(benchmarkReport,e.Args[0]=="--ui-probe-benchmark-live");benchmarkWindow.Close();Shutdown(0);}
             catch(Exception failure){File.WriteAllText(benchmarkReport+".error",failure.ToString());benchmarkWindow.Close();Shutdown(1);}
             return;
         }

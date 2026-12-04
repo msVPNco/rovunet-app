@@ -239,12 +239,12 @@ public sealed partial class MainWindow
         tunProbeLifetime?.Cancel();
         CancelRouting28(true);
         poolStop?.Cancel();
-        if (busy) { timerDisconnectClient = client; connectCancelled = true; testStop?.Cancel(); testing?.Abort(); client?.Abort(); }
+        if (busy) { timerDisconnectClient = client; connectCancelled = true; testStop?.Cancel(); AbortCollectionProbes(); client?.Abort(); }
         else _ = Run(Disconnect);
     }
     public async Task ExitApplication()
     {
-        if (closing) return; closing = true; certificateStop29?.Cancel();CancelRouting28(true);ShowExisting(); SaveWindowSize(); poolStop?.Cancel(); testStop?.Cancel(); testing?.Abort();
+        if (closing) return; closing = true; certificateStop29?.Cancel();CancelRouting28(true);ShowExisting(); SaveWindowSize(); poolStop?.Cancel(); testStop?.Cancel(); AbortCollectionProbes();
         if(!await CloseNavigation()){closing=false;return;}
         if (busy) { connectCancelled = true; tunProbeLifetime?.Cancel(); client?.Abort(); if (operationDone != null) { try { await operationDone.Task.WaitAsync(TimeSpan.FromSeconds(35)); } catch { closing = false; lastError = "RECOVERY_REQUIRED"; SetState(state); return; } } }
         SetState(new() { State = "disconnecting" });
@@ -253,7 +253,7 @@ public sealed partial class MainWindow
     }
     public async Task RecoverUiError()
     {
-        if (reportingError) return; reportingError = true; testStop?.Cancel(); testing?.Abort(); client?.Abort();
+        if (reportingError) return; reportingError = true; testStop?.Cancel(); AbortCollectionProbes(); client?.Abort();
         try { if (operationDone != null && !operationDone.Task.IsCompleted) await operationDone.Task.WaitAsync(TimeSpan.FromSeconds(35)); await Disconnect(); }
         catch { lastError = "RECOVERY_REQUIRED"; }
         finally { lastError = lastError.Length > 0 ? lastError : "UNEXPECTED_ERROR"; SetState(new() { State = "error", Error = lastError }); Info("ERROR", L.Text(lastError)); reportingError = false; }

@@ -37,13 +37,19 @@ internal static class ServiceInstall30
     public static int Remove()
     {
         var state=QueryService();
+        using var registered=Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\"+ServiceName);
+        string expectedImage="\""+Path.Combine(AppContext.BaseDirectory,"Rovunet.NetworkBroker.exe")+"\" --service";
+        if(registered!=null&&!string.Equals(registered.GetValue("ImagePath") as string,expectedImage,StringComparison.OrdinalIgnoreCase))return 0;
         // Per-user uninstallers run unelevated. With no service installed there
         // is nothing privileged to release, so removal must still succeed.
-        if(state==ServiceState.Absent&&!TrustedInstallation29.IsAdmin)return 0;
+        if(state==ServiceState.Absent&&registered==null&&
+           !File.Exists(Path.Combine(AppContext.BaseDirectory,"NETWORK-INSTALL.json")))return 0;
         TrustedInstallation29.RequireAdmin();
         string root=TrustedInstallation29.Root();
         if(state==ServiceState.Running)Sc("stop",ServiceName);
-        if(QueryService()==ServiceState.Running)throw new SafeError("BROKER_SERVICE_STOP_PENDING");
+        var clock=Stopwatch.StartNew();
+        while((state=QueryService())==ServiceState.Pending&&clock.Elapsed<TimeSpan.FromSeconds(15))Thread.Sleep(250);
+        if(state is ServiceState.Running or ServiceState.Pending)throw new SafeError("BROKER_SERVICE_STOP_PENDING");
         // A live session must be released before its controller disappears;
         // otherwise WFP filters and routes would outlive the service.
         try
@@ -69,10 +75,10 @@ internal static class ServiceInstall30
         }
         finally{if(File.Exists(temp))File.Delete(temp);}
     }
-    enum ServiceState{Absent,Stopped,Running}
+    enum ServiceState{Absent,Stopped,Running,Pending}
     static ServiceState QueryService()
     {
-        try{using var process=Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),"sc.exe")){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,ArgumentList={"query",ServiceName}});if(process==null)return ServiceState.Absent;string output=process.StandardOutput.ReadToEnd();process.WaitForExit(10000);if(process.ExitCode!=0)return ServiceState.Absent;return output.Contains("RUNNING",StringComparison.Ordinal)?ServiceState.Running:ServiceState.Stopped;}catch{return ServiceState.Absent;}
+        try{using var process=Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),"sc.exe")){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,ArgumentList={"query",ServiceName}});if(process==null)return ServiceState.Absent;string output=process.StandardOutput.ReadToEnd();process.WaitForExit(10000);if(process.ExitCode!=0)return ServiceState.Absent;return output.Contains("RUNNING",StringComparison.Ordinal)?ServiceState.Running:output.Contains("_PENDING",StringComparison.Ordinal)?ServiceState.Pending:ServiceState.Stopped;}catch{return ServiceState.Absent;}
     }
     static void Sc(params string[] arguments)
     {

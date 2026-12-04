@@ -12,7 +12,7 @@ public sealed partial class MainWindow
         CancelSleepTimer();
         foreach(var pending in new[]{poolStop,testStop,certificateStop29,usageLifetime20})
             if(pending!=null)_ = pending.CancelAsync();
-        var owned=new[]{client,testing}.OfType<AgentClient>().Distinct().ToArray();
+        var owned=collectionProbes.Concat(new[]{client}.OfType<AgentClient>()).Distinct().ToArray();
         // Disconnected shutdown needs no Agent, proxy recovery process or UI.
         // Only our live clients are closed. Their Agents restore their own
         // lease on pipe loss; the pre-armed RunOnce remains the crash fallback.

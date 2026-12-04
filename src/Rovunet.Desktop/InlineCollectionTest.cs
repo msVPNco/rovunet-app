@@ -10,7 +10,7 @@ public sealed partial class MainWindow
         internal required string Key;
         internal bool Running,Tcp,Cancelled;
         internal string Phase="GROUP_DIRECT",Current="",Error="";
-        internal int Total,Completed,Passed,ExcludedDns;
+        internal int Total,Completed,Passed,ExcludedDns,SequentialRetries;
         internal DateTimeOffset FinishedAt30;
         internal readonly Dictionary<string,string> Pending=[];
         internal readonly Dictionary<string,AgentReply> Results=[];
@@ -22,7 +22,7 @@ public sealed partial class MainWindow
     bool LatestRound(Profile p,Rovunet.Platform.PathMeasurement m)=>!data.CollectionTestStarted.TryGetValue(CollectionKey(p),out var start)||m.SampledAt>=start;
     Func<Profile,CancellationToken,Task<AgentReply>>? collectionProbeFixture;
     static string CollectionKey(Profile p)=>p.SourceId.Length>0?"sub:"+p.SourceId:p.CollectionId;
-    void CancelCollectionTest(){testStop?.Cancel();testing?.Abort();RefreshCards();}
+    void CancelCollectionTest(){testStop?.Cancel();AbortCollectionProbes();RefreshCards();}
     static Dictionary<string,long> PassedTimes(CollectionRun job)=>job.Results.Where(x=>job.Tcp?x.Value.Error.Length==0:x.Value.Verified).ToDictionary(x=>x.Key,x=>x.Value.ElapsedMs);
     bool orderingCards;
     void OrderCollectionCards(GroupView group,CollectionRun job)
@@ -57,7 +57,8 @@ public sealed partial class MainWindow
                     RefreshCards();
                     progress.Restart();
                 }
-                async Task Test(Profile p){
+                var retry=new HashSet<string>();
+                async Task Test(Profile p,bool retryUnverified=false){
                     if(token.IsCancellationRequested)return;job.Current=p.Name;job.Pending[p.Id]="GROUP_TESTING";RefreshProgress();
                     AgentReply last=new();int success=0,completedAttempts=0;long total=0;
                     for(int i=0;i<attempts&&!token.IsCancellationRequested;i++){
@@ -74,13 +75,38 @@ public sealed partial class MainWindow
                         if(tcp?last.Error.Length>0:!last.Verified)break;
                     }
                     if(token.IsCancellationRequested)return;
-                    bool passed=success==attempts;last.Verified=!tcp&&passed;if(passed)last.ElapsedMs=total/attempts;
+                    bool passed=success==attempts;
+                    if(!passed&&retryUnverified&&retry.Count<3){
+                        retry.Add(p.Id);
+                        job.Pending[p.Id]="GROUP_WAIT_DIRECT";
+                        RefreshProgress();
+                        return;
+                    }
+                    last.Verified=!tcp&&passed;if(passed)last.ElapsedMs=total/attempts;
                     if(!tcp&&!passed&&success>0)last.Error="PROBE_PARTIAL";
                     job.Pending.Remove(p.Id);job.Results[p.Id]=last;job.Completed++;if(passed)job.Passed++;
                     if(!tcp){measurements[p.Id]=last;data.Measurements[p.Id]=new(){Verified=last.Verified,ProbeFallbackUsed=last.ProbeFallbackUsed,ElapsedMs=last.ElapsedMs,Error=last.Error,Stage=last.ProbeStage,Attempts=completedAttempts,Passes=success,SampledAt=DateTimeOffset.UtcNow};liveMeasurements.Add(p.Id);}
                     RefreshProgress();
                 }
-                foreach(var p in plan.Direct){if(token.IsCancellationRequested)break;await Test(p);}
+                // Plain proxy paths have independent probe agents and ephemeral
+                // ports. Keep other transports and DNS on the sequential path.
+                static bool SupportsParallelProbe(Profile p)=>p.Raw.StartsWith("vless://",StringComparison.OrdinalIgnoreCase)||
+                    p.Protocol is "VMess" or "Trojan" or "Shadowsocks" or "SOCKS5";
+                bool ParallelProbe(Profile p)=>!probeBenchmarkSequential&&SupportsParallelProbe(p);
+                using(var slots=new SemaphoreSlim(3)){
+                    await Task.WhenAll(plan.Direct.Where(ParallelProbe).Select(async p=>{
+                        if(token.IsCancellationRequested)return;
+                        try{await slots.WaitAsync(token);}catch(OperationCanceledException) when(token.IsCancellationRequested){return;}
+                        try{await Test(p,attempts==1);}finally{slots.Release();}
+                    }));
+                }
+                // Retry a bounded number of inconclusive parallel probes after
+                // all parallel agents have released their ports and upstream sessions.
+                foreach(var p in plan.Direct.Where(p=>!ParallelProbe(p)||retry.Contains(p.Id))){
+                    if(token.IsCancellationRequested)break;
+                    if(retry.Contains(p.Id))job.SequentialRetries++;
+                    await Test(p);
+                }
                 if(plan.NeedsDns(token.IsCancellationRequested,job.Passed)){
                     job.Phase="GROUP_DNS";RefreshCards();foreach(var p in plan.Dns){if(token.IsCancellationRequested)break;await Test(p);}
                 }else if(!token.IsCancellationRequested)foreach(var p in plan.Dns)job.Pending[p.Id]="GROUP_DNS_SKIPPED";
@@ -98,7 +124,7 @@ public sealed partial class MainWindow
         p=GlobalResolvers.ForConnection(p,data.GlobalResolverEnabled,data.GlobalResolverList).Effective;
         using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);deadline.CancelAfter(RouteSelection28.TestBudget(p));
         var clock=System.Diagnostics.Stopwatch.StartNew();string phase="certificate";
-        var probe=testing=new AgentClient(probeOnly:true);using var abort=deadline.Token.Register(probe.Abort);
+        var probe=new AgentClient(probeOnly:true);collectionProbes.Add(probe);using var abort=deadline.Token.Register(probe.Abort);
         try{
             await EnsureConnectionCertificates29(p,deadline.Token);
             phase="agent-start";await probe.Start(deadline.Token);phase="runtime-readiness";var reply=await probe.Send(new(){Action="connect",Profile=p,SystemProxy=false,SlipCertificate=StoredSlipPin(p),SlipInterval=SlipInterval(p),SshTlsCa=StoredSshTlsCa(p),HostKey=StoredSshKey(p),ChainIdentities=ChainIdentityOptions25(p)});
@@ -111,7 +137,10 @@ public sealed partial class MainWindow
             }
             return reply;
         }catch(SafeError e){return new(){Error=deadline.IsCancellationRequested?token.IsCancellationRequested?"CANCELLED":"TEST_TIMEOUT":e.Code,ProbeStage=phase,ProbeRoundElapsedMs=clock.ElapsedMilliseconds};}
-        finally{probe.Abort();await probe.DisposeAsync();if(ReferenceEquals(testing,probe))testing=null;}
+        finally{
+            probe.Abort();
+            try{await probe.DisposeAsync();}finally{collectionProbes.Remove(probe);}
+        }
     }
     void RenderCollectionRow(RowView row)
     {

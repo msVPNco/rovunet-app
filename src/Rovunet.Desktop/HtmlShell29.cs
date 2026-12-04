@@ -36,7 +36,7 @@ public sealed partial class MainWindow
         if(!WantsHtml29||htmlStarting29||html29!=null||navigationShell==null)return;htmlStarting29=true;
         try{
             string dataFolder=fixtureMode?Path.Combine(htmlFixtureFolder29??throw new InvalidOperationException(),"webview-data"):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Rovunet","WebView2");
-            var native=navigationShell;Content=null;htmlHost29=new Grid();htmlHost29.Children.Add(native);
+            var native=navigationShell;native.Visibility=Visibility.Hidden;Content=null;htmlHost29=new Grid();htmlHost29.Children.Add(native);
             html29=new WebView2{DefaultBackgroundColor=System.Drawing.Color.FromArgb(255,23,36,55)};htmlHost29.Children.Add(html29);Content=htmlHost29;
             var environment=await CoreWebView2Environment.CreateAsync(userDataFolder:dataFolder);
             await html29.EnsureCoreWebView2Async(environment);var core=html29.CoreWebView2;
