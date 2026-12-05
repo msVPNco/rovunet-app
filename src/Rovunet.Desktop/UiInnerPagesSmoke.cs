@@ -37,7 +37,7 @@ public sealed partial class MainWindow
                         checks["settings_"+language+"_"+theme+"_pool_editor_opens"]=Visuals<Button>(d.PageVisual).Single(b=>AutomationProperties.GetName(b)==L.Text("DNS_POOL_SAVE")).ActualHeight>=44;
                     }
                     if(page=="editor"){
-                        var resolver=Visuals<TextBox>(d.PageVisual).Single(t=>Equals(t.Tag,"DNS_RESOLVERS"));
+                        var resolver=Visuals<TextBox>(d.PageVisual).Single(t=>Equals(t.Tag,"DNS_RESOLVER_INPUT36"));
                         checks["editor_"+language+"_"+theme+"_wire_flag_hidden"]=resolver.Text=="127.0.0.1:5353";
                         checks["editor_"+language+"_"+theme+"_keepalive_preserved"]=Visuals<TextBox>(d.PageVisual).Single(t=>Equals(t.Tag,"SLIP_INTERVAL")).Text=="5000";
                     }
@@ -59,7 +59,7 @@ public sealed partial class MainWindow
             var editor=BuildDnsProfileEditor(profile);string original=profile.Raw;
             _ = Dispatcher.BeginInvoke(()=>{
                 try{
-                    var name=Visuals<TextBox>(editor.PageVisual).Single(t=>Equals(t.Tag,"PROFILE_NAME"));var resolver=Visuals<TextBox>(editor.PageVisual).Single(t=>Equals(t.Tag,"DNS_RESOLVERS"));var save=Visuals<Button>(editor.PageVisual).Single(b=>AutomationProperties.GetName(b)==L.Text("SAVE"));
+                    var name=Visuals<TextBox>(editor.PageVisual).Single(t=>Equals(t.Tag,"PROFILE_NAME"));var resolver=Visuals<TextBox>(editor.PageVisual).Single(t=>Equals(t.Tag,"DNS_RESOLVER_INPUT36"));var save=Visuals<Button>(editor.PageVisual).Single(b=>AutomationProperties.GetName(b)==L.Text("SAVE"));
                     name.Text="Renamed fixture";resolver.Text="invalid";save.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));checks["invalid_editor_save_keeps_original"]=ReferenceEquals(data.Profiles[0],profile)&&profile.Raw==original&&editor.IsVisible;
                     resolver.Text="127.0.0.1:5353";Visuals<CheckBox>(editor.PageVisual).Single(c=>c.Content?.ToString()==L.Text("AUTHORITATIVE")).IsChecked=true;save.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
                     var fields=Importer.Fields(data.Profiles[0].Raw);checks["valid_editor_save_keeps_flags_and_interval"]=fields[4]=="127.0.0.1:5353:1"&&fields[5]=="1"&&fields[6]=="5000";

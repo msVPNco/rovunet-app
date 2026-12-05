@@ -23,6 +23,20 @@ public partial class App : Application
             if (MainWindow is MainWindow main) await main.RecoverUiError();
             else { Notice("UNEXPECTED_ERROR"); Shutdown(1); }
         };
+        if(e.Args is ["--ui-updater-live",var liveReport]&&Path.IsPathFullyQualified(liveReport)&&!File.Exists(liveReport)){
+            try{
+                using var deadline=new CancellationTokenSource(TimeSpan.FromMinutes(6));
+                var updater=new AppUpdateClient28();
+                var current=await updater.Check(Rovunet.Desktop.MainWindow.Version,0,deadline.Token);
+                var published=await updater.Check("0.1.0",0,deadline.Token)??throw new SafeError("APP_UPDATE_METADATA_INVALID");
+                var target=Path.Combine(Path.GetDirectoryName(liveReport)!,published.Name);
+                if(File.Exists(target))throw new IOException();
+                await updater.Download(published,0,target,null,deadline.Token);
+                File.WriteAllText(liveReport,System.Text.Json.JsonSerializer.Serialize(new{passed=true,latestForCurrent=current?.Version,version=published.Version,bytes=published.Bytes,sha256=published.Sha256}));
+                Shutdown(0);
+            }catch(SafeError error){File.WriteAllText(liveReport,System.Text.Json.JsonSerializer.Serialize(new{passed=false,error=error.Code}));Shutdown(1);}
+            return;
+        }
         if (e.Args is ["--ui-review09",var inputRoot,var outputPath]) {
             if(!Path.IsPathFullyQualified(inputRoot)||!Path.IsPathFullyQualified(outputPath)||File.Exists(outputPath)){Shutdown(12);return;}
             var reviewWindow=new MainWindow(new(){UseSystemProxy=false,IncludeExperimental=true},true);

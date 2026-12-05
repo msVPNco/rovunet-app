@@ -34,7 +34,7 @@ public sealed partial class MainWindow
         ComboBox Choice(Panel parent,string label,string value,string[] values)
         {
             var select=new ComboBox{ItemsSource=values,SelectedItem=value};var frame=OutlinedField(label,select);choiceFrames[select]=frame;parent.Children.Add(frame);return select;
-        }        var name=Field(content,"PROFILE_NAME",p.Name);name.FlowDirection=L.Direction;
+        }        var name=Field(content,"PROFILE_NAME",p.Name);name.FlowDirection=L.Direction;name.Tag="PROFILE_NAME";
         var domain=Field(content,"TUNNEL_DOMAIN",f[3]);
         var transport=Choice(content,"TRANSPORT",f[22],family switch{"slipstream"=>["udp"],"soar"=>["udp","tcp"],_=>["udp","tcp","tls","https"]});
         LabelDnsTransport20(transport);
