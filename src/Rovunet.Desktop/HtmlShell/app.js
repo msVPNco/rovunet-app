@@ -193,7 +193,7 @@
   }
   function footer(data) {
     const result=el('footer','footer'),state=roll(data.footer.title,'footer-status');state.style.color=data.footer.color;result.append(state,roll(data.footer.detail,'muted'));
-    const traffic=el('div','footer-traffic');traffic.append(el('span','',data.footer.up+'  '+data.footer.down),el('span','',data.footer.total));result.append(traffic);
+    const traffic=el('div','footer-traffic');traffic.append(el('span','',data.footer.up+'  '+data.footer.down),el('span','',data.footer.total));result.append(traffic);const version=el("small","muted app-version","v"+data.footer.version);version.dir="ltr";result.append(version);
     if(data.footer.notice){const note=roll(data.footer.notice,'footer-note');note.style.color=data.footer.noticeColor;result.append(note);}if(data.footer.error){const error=roll(data.footer.error,'footer-note');error.style.color='var(--bad)';result.append(error);}return result;
   }
   function popup(items,data) {

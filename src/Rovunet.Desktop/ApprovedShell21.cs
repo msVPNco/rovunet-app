@@ -93,7 +93,7 @@ public sealed partial class MainWindow
         trafficUp = Technical(Text("", 12, Muted)); trafficDown = Technical(Text("", 12, Muted)); trafficUp.Margin = new(0, 0, 8, 0); trafficDown.Margin = new(0);
         ratesRow.Children.Add(trafficUp); ratesRow.Children.Add(trafficDown); traffic.Children.Add(ratesRow);
         var totalRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, FlowDirection = FlowDirection.LeftToRight };
-        trafficTotal = Technical(Text("", 12, Muted)); trafficTotal.Margin = new(0); totalRow.Children.Add(trafficTotal); Grid.SetColumn(totalRow, 1); traffic.Children.Add(totalRow); status.Children.Add(traffic);
+        trafficTotal = Technical(Text("", 12, Muted)); trafficTotal.Margin = new(0); totalRow.Children.Add(trafficTotal); Grid.SetColumn(totalRow, 1); traffic.Children.Add(totalRow); status.Children.Add(traffic);status.Children.Add(Technical(Text("v"+Version.Split('+')[0],11,Muted)));
         var timer = new WrapPanel(); sleepCountdown = Text("", 12); cancelSleep = Button("CANCEL_SLEEP_TIMER", CancelSleepTimer); timer.Children.Add(sleepCountdown); timer.Children.Add(cancelSleep); status.Children.Add(timer);
         timer.SetBinding(VisibilityProperty, new Binding(nameof(Visibility)) { Source = sleepCountdown });
         notice = Text("", 12, Green); notice.Visibility = Visibility.Collapsed;

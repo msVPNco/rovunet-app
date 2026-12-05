@@ -48,7 +48,7 @@ public sealed partial class MainWindow
                 }).Cast<object>().ToArray():[]
             }),
             page=NavigationDepth==0?null:HtmlNode29(pageStack[^1].PageVisual),
-            footer=new{title=connectionText.Text,detail=detail.Text,color=HtmlBrush29(connectionText.Foreground),up=trafficUp.Text,down=trafficDown.Text,total=trafficTotal.Text,notice=notice.Visibility==Visibility.Visible?notice.Text:"",noticeColor=HtmlBrush29(notice.Foreground),error=errorText.Visibility==Visibility.Visible?errorText.Text:""},
+            footer=new{version=Version.Split('+')[0],title=connectionText.Text,detail=detail.Text,color=HtmlBrush29(connectionText.Foreground),up=trafficUp.Text,down=trafficDown.Text,total=trafficTotal.Text,notice=notice.Visibility==Visibility.Visible?notice.Text:"",noticeColor=HtmlBrush29(notice.Foreground),error=errorText.Visibility==Visibility.Visible?errorText.Text:""},
             popup=htmlPopup29==null?null:HtmlMenuItems29(htmlPopup29),emptyTitle=L.Text("EMPTY_TITLE"),emptyHint=L.Text("ADD_HUB_HINT")
         };
     }

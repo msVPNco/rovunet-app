@@ -32,7 +32,7 @@ public sealed partial class MainWindow
             async Task Back(){await Click(Find(L.Text("BACK"),".native-page "));}
             async Task Home(){while(NavigationDepth>0){await Back();await Task.Delay(80);}checks[phase+"_back"]=await Wait("document.querySelector('.hero')!==null");}
             checks["shell_loaded"]=await Wait("document.querySelectorAll('.profile').length===3");
-            phase="search";await Click(Native(homeSearchAction30));checks["search_opens"]=await Wait("document.querySelector('.query')!==null");
+            checks["footer_shows_running_version"]=await Wait("document.querySelector('.app-version')?.textContent==="+JsonSerializer.Serialize("v"+Version.Split('+')[0]));phase="search";await Click(Native(homeSearchAction30));checks["search_opens"]=await Wait("document.querySelector('.query')!==null");
             await html29.CoreWebView2.ExecuteScriptAsync("(()=>{const q=document.querySelector('.query');q.value='Control-A';q.dispatchEvent(new Event('input',{bubbles:true}))})()");await Click(Native(homeSearchAction30));checks["search_applies_query"]=await Wait("document.querySelectorAll('.profile').length===1");
             await html29.CoreWebView2.ExecuteScriptAsync("(()=>{const q=document.querySelector('.query');q.value='';q.dispatchEvent(new Event('input',{bubbles:true}))})()");await Click(Native(homeSearchAction30));checks["empty_search_closes"]=await Wait("document.querySelector('.query')===null&&document.querySelectorAll('.profile').length===3");
             phase="protocol_picker";await Click("document.querySelector('.add')");await Click(Find(L.Text("ADD_MANUAL"),".menu "));checks["picker_opens"]=await Wait("document.querySelector('button[aria-label=SOCKS5]')!==null");
