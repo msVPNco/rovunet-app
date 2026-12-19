@@ -9,9 +9,11 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 10
     steps:
-      - name: Record environment
+      - name: Locate official downloads
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           dotnet --info
-          Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version
-          Get-Command makensis -ErrorAction SilentlyContinue
+          gh api repos/msVPNco/rovunet-app/releases --paginate --jq '.[] | select(.tag_name | startswith("windows")) | {tag_name, assets: [.assets[] | {name, size, digest}]}'
+          gh api repos/CluvexStudio/Aether/releases/tags/v2.5.0 --jq '{tag_name, assets: [.assets[] | select(.name | contains("windows")) | {name, size, digest}]}'
