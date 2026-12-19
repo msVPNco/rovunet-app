@@ -1,0 +1,17 @@
+name: Rovunet Windows experimental runner
+on:
+  push:
+    branches: [rv-win-008-test]
+permissions:
+  contents: read
+jobs:
+  runner:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: Record environment
+        shell: pwsh
+        run: |
+          dotnet --info
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version
+          Get-Command makensis -ErrorAction SilentlyContinue
