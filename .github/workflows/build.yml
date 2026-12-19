@@ -2,7 +2,7 @@ name: APK Build
 
 on:
   push:
-    branches: ['**']
+    branches: ['**', '!rv-win-008-test']
     tags:
       - 'v*'
   pull_request:

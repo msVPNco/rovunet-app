@@ -1,19 +1,56 @@
-name: Rovunet Windows experimental runner
+name: Rovunet Windows RV-WIN-008
 on:
   push:
     branches: [rv-win-008-test]
+    paths: ['rv008/**', '.github/workflows/rv-win-008.yml']
 permissions:
   contents: read
 jobs:
-  runner:
+  windows:
     runs-on: windows-2025
-    timeout-minutes: 10
+    timeout-minutes: 90
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      PYTHONUTF8: '1'
     steps:
-      - name: Locate official downloads
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: rv008
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          dotnet-version: '10.0.403'
+      - name: Verify source and fetch Aether
+        run: ./rv008/prepare.ps1
+      - name: Compile and run core tests
+        run: ./rv008/build.ps1
+      - name: Native WPF and WebView2 suites
+        continue-on-error: true
+        run: ./rv008/pages.ps1
+      - name: Install pinned NSIS
+        run: choco install nsis --version=3.09 --allow-downgrade --yes --no-progress
+      - name: Build candidate
+        run: ./rv008/package.ps1
+      - name: Exercise installer
+        continue-on-error: true
+        run: ./rv008/exercise.ps1
+      - name: Free routes HTTPS (no system proxy)
+        continue-on-error: true
         run: |
-          dotnet --info
-          gh api repos/msVPNco/rovunet-app/releases --paginate --jq '.[] | select(.tag_name | startswith("windows")) | {tag_name, assets: [.assets[] | {name, size, digest}]}'
-          gh api repos/CluvexStudio/Aether/releases/tags/v2.5.0 --jq '{tag_name, assets: [.assets[] | select(.name | contains("windows")) | {name, size, digest}]}'
+          & ./work8/output/payload/Rovunet.WindowsSmoke.exe --free08 "$pwd/work8/reports/free-live.json"
+          if ($LASTEXITCODE) {throw 'One or more free routes failed'}
+      - name: Reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: RV-WIN-008-reports
+          path: work8/reports/
+          retention-days: 7
+      - name: Candidate unsigned installer
+        if: always() && hashFiles('work8/candidate/SHA256.txt') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: RV-WIN-008-unsigned-x64
+          path: work8/candidate/
+          retention-days: 7
+          if-no-files-found: error
