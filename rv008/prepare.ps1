@@ -9,14 +9,8 @@ function Fetch-Pinned([string]$Url,[string]$File,[string]$Hash) {
 $base='https://github.com/msVPNco/rovunet-app/releases/download/windows-v0.2.5-preview.11/'
 Fetch-Pinned ($base+'Rovunet-Windows-0.2.5-preview.11-source.zip') "$work/base.zip" '6f4bb0687ccbf283015cee2602fab29d9cbe5a5b1adb252e139bc14954051c8a'
 Expand-Archive "$work/base.zip" -DestinationPath $work
-python -c "import gzip,pathlib;pathlib.Path('work8/source.patch').write_bytes(gzip.decompress(pathlib.Path('rv008/source.patch.gz').read_bytes()))"
-if ($LASTEXITCODE) {throw 'Patch decompression failed'}
-$patch=(Resolve-Path 'work8/source.patch').Path
-Push-Location "$work/source"
-try {
-  git apply --whitespace=nowarn $patch
-  if ($LASTEXITCODE) {throw 'Patch failed'}
-} finally {Pop-Location}
+python rv008/apply.py "$work/source"
+if ($LASTEXITCODE) {throw 'Exact source patch failed'}
 python rv008/check-source.py "$work/source"
 if ($LASTEXITCODE) {throw 'Source hash validation failed'}
 # Fetch the complete, unmodified upstream Aether release, including licenses.
