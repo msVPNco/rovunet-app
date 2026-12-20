@@ -1,4 +1,4 @@
-name: Rovunet Windows RV-WIN-011
+name: Rovunet Windows RV-WIN-012
 on:
   push:
     branches: [rv-win-008-test]
@@ -35,7 +35,7 @@ jobs:
         if: always() && hashFiles('work8/candidate/SHA256.txt') != ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: RV-WIN-011-unsigned-x64
+          name: RV-WIN-012-unsigned-x64
           path: work8/candidate/
           retention-days: 7
           if-no-files-found: error
@@ -57,18 +57,19 @@ jobs:
         run: |
           & ./work8/output/payload/Rovunet.WindowsSmoke.exe --free-regions11 "$pwd/work8/reports/free-regions11.json"
           if ($LASTEXITCODE) {throw 'Country test failed'}
-      - name: Real installed TUN and UDP (disposable runner)
+      - name: Installed design, real TUN and UDP (disposable runner)
         continue-on-error: true
         run: ./rv008/network11.ps1
       - name: Reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: RV-WIN-011-reports
+          name: RV-WIN-012-reports
           path: |
             work8/reports/**/*.json
             work8/reports/**/*.error
             work8/reports/**/*.png
+            work8/reports/**/installed-css-sha256.txt
             !work8/reports/**/webview-data/**
             !work8/reports/**/private-fixture/**
             !work8/reports/**/store/**
@@ -85,7 +86,10 @@ jobs:
             if($j.passed -ne $true){throw "$name failed"}
           }
           $pages=Get-Content "$r/pages.json" -Raw | ConvertFrom-Json
-          if(@($pages).Count -ne 7 -or @($pages|Where-Object {$_.passed -ne $true}).Count){throw 'UI suites failed'}
+          if(@($pages).Count -ne 6 -or @($pages|Where-Object {$_.passed -ne $true}).Count){throw 'UI suites failed'}
+          $design=Get-Content "$r/installed-design12/result.json" -Raw | ConvertFrom-Json
+          if(!$design.passed -or !$design.realWebView2 -or @($design.checks.PSObject.Properties|Where-Object {$_.Value -ne $true}).Count){throw 'Installed design checks failed'}
+          if(!(Test-Path "$r/installed-design12/en-dark-1120.png") -or !(Test-Path "$r/installed-design12/en-dark-480.png")){throw 'Missing installed screenshots'}
           if(!(Test-Path 'work8/candidate/SHA256.txt')){throw 'No installer'}
           foreach($name in @('free-udp11.json','free-tun11.json')){
             $j=Get-Content "$r/$name" -Raw | ConvertFrom-Json

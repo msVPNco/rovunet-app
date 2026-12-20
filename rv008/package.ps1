@@ -21,7 +21,7 @@ $nsis=Join-Path ${env:ProgramFiles(x86)} 'NSIS/makensis.exe'
 $setup="$work/output/setup/Rovunet.Setup.exe"
 if(!(Test-Path $setup)){throw 'Installer missing'}
 $dest=New-Item -ItemType Directory "$work/candidate"
-Copy-Item $setup (Join-Path $dest 'Rovunet-Windows-0.2.5-preview.15-x64-Setup.exe')
+Copy-Item $setup (Join-Path $dest 'Rovunet-Windows-0.2.5-preview.16-x64-Setup.exe')
 Copy-Item "$work/output/SOURCE-SHA256.json" $dest
 Copy-Item "$work/output/setup-sha256.json" $dest
-(Get-FileHash "$dest/Rovunet-Windows-0.2.5-preview.15-x64-Setup.exe").Hash | Set-Content "$dest/SHA256.txt"
+(Get-FileHash "$dest/Rovunet-Windows-0.2.5-preview.16-x64-Setup.exe").Hash | Set-Content "$dest/SHA256.txt"

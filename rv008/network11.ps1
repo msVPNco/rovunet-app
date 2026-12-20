@@ -9,6 +9,13 @@ if($beforeService){throw 'Unrelated service is present'}
 $install=Start-Process $setup -ArgumentList @('--install-elevated',('"' + $target + '"'),'0','1') -PassThru
 if(!$install.WaitForExit(300000) -or $install.ExitCode -ne 0){throw 'Protected installation failed'}
 try{
+    $design=Join-Path $folder 'installed-design12'
+    New-Item -ItemType Directory $design | Out-Null
+    $p=Start-Process "$target/Rovunet.exe" -ArgumentList @('--ui-html29',('"'+ "$design/result.json" +'"')) -PassThru
+    if(!$p.WaitForExit(480000)){$p.Kill($true);throw 'Installed design smoke timeout'}
+    Write-Host "Installed design test exit=$($p.ExitCode)"
+    (Get-FileHash "$target/HtmlShell/app.css").Hash | Set-Content "$design/installed-css-sha256.txt"
+    if((Get-FileHash "$target/HtmlShell/app.css").Hash -ne (Get-FileHash "$work/source/src/Rovunet.Desktop/HtmlShell/app.css").Hash){throw 'Installed CSS differs from reviewed source'}
     $service=Get-Service RovunetNetwork -ErrorAction SilentlyContinue
     if(!$service -or $service.Status -ne 'Running'){
         $p=Start-Process "$target/Rovunet.NetworkBroker.exe" -ArgumentList '--install-service' -PassThru

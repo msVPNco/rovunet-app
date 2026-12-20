@@ -2,7 +2,7 @@ $ErrorActionPreference='Stop'
 $work=(Resolve-Path 'work8').Path
 $exe=Join-Path $work 'source/src/Rovunet.Desktop/bin/Release/net10.0-windows/Rovunet.exe'
 $checks=@()
-foreach ($test in @('--ui-filtered-probe-review12','--ui-quickscope35','--ui-handshake30','--ui-html29','--ui-html-controls30','--ui-html-navigation30','--ui-html-resize41')) {
+foreach ($test in @('--ui-filtered-probe-review12','--ui-quickscope35','--ui-handshake30','--ui-html-controls30','--ui-html-navigation30','--ui-html-resize41')) {
   $folder=Join-Path "$work/reports" $test.TrimStart('-')
   New-Item -ItemType Directory $folder | Out-Null
   $report=Join-Path $folder 'result.json'
