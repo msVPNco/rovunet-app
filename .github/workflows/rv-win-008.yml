@@ -1,4 +1,4 @@
-name: Rovunet Windows RV-WIN-008
+name: Rovunet Windows RV-WIN-009
 on:
   push:
     branches: [rv-win-008-test]
@@ -24,6 +24,9 @@ jobs:
         run: ./rv008/prepare.ps1
       - name: Compile and run core tests
         run: ./rv008/build.ps1
+      - name: Native WPF and WebView2 suites
+        continue-on-error: true
+        run: ./rv008/pages.ps1
       - name: Install pinned NSIS
         run: choco install nsis --version=3.09 --allow-downgrade --yes --no-progress
       - name: Build candidate
@@ -32,7 +35,7 @@ jobs:
         if: always() && hashFiles('work8/candidate/SHA256.txt') != ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: RV-WIN-008-unsigned-x64
+          name: RV-WIN-009-unsigned-x64
           path: work8/candidate/
           retention-days: 7
           if-no-files-found: error
@@ -44,13 +47,10 @@ jobs:
         run: |
           & ./work8/output/payload/Rovunet.WindowsSmoke.exe --free08 "$pwd/work8/reports/free-live.json"
           if ($LASTEXITCODE) {throw 'One or more free routes failed'}
-      - name: Native WPF and WebView2 suites
-        continue-on-error: true
-        run: ./rv008/pages.ps1
       - name: Reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: RV-WIN-008-reports
+          name: RV-WIN-009-reports
           path: work8/reports/
           retention-days: 7
