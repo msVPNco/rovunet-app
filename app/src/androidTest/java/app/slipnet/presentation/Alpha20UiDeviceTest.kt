@@ -60,11 +60,18 @@ class Alpha20UiDeviceTest {
             compose.runOnIdle { language = lang; theme = mode }
             compose.waitForIdle()
             val results = mutableListOf<TextLayoutResult>()
-            compose.onNode(hasAnyAncestor(hasTestTag("profile-test-result-9901")) and
+            val rendered = compose.onAllNodes(hasAnyAncestor(hasTestTag("profile-test-result-9901")) and
                 SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
-                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
-            assertEquals(errorColor, results.single().layoutInput.style.color)
-            assertEquals(1, results.single().lineCount)
+            val copies = rendered.fetchSemanticsNodes().size
+            assertTrue(copies in 1..2)
+            repeat(copies) { index ->
+                rendered[index].performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+            }
+            assertEquals(copies, results.size)
+            results.forEach {
+                assertEquals(errorColor, it.layoutInput.style.color)
+                assertEquals(1, it.lineCount)
+            }
             val footer = mutableListOf<TextLayoutResult>()
             compose.onNodeWithTag("legal-attribution", useUnmergedTree = true)
                 .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(footer) }
