@@ -3,39 +3,72 @@ package app.slipnet.data.subscription
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import app.slipnet.data.local.database.SlipNetDatabase
+import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.Base64
+import javax.crypto.Cipher
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.runBlocking
 import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
 import org.bouncycastle.crypto.signers.Ed25519Signer
 import org.bouncycastle.crypto.util.SubjectPublicKeyInfoFactory
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 
 class RovunetFreeCatalogDeviceTest {
-    private val source = "https://raw.githubusercontent.com/msVPNco/rovunet-free/main/catalog.json"
+    private val source = "https://raw.githubusercontent.com/msVPNco/rovunet-app/synthetic-free/free/v2/catalog.json"
+    private val base = source.substringBeforeLast('/')
     private val profile1 = "vless://00000000-0000-4000-8000-000000000001@example.invalid:443?security=tls&type=tcp#One"
     private val profile2 = "vless://00000000-0000-4000-8000-000000000002@example.invalid:443?security=tls&type=tcp#Two"
     private val privateKey = Ed25519PrivateKeyParameters(SecureRandom())
     private val publicKey = Base64.getEncoder().encodeToString(
         SubjectPublicKeyInfoFactory.createSubjectPublicKeyInfo(privateKey.generatePublicKey()).encoded)
-
-    private fun catalog(sequence: Long, profiles: String, origin: String = source,
-        issued: Instant = Instant.now().minusSeconds(60)): String {
-        val manifest = JSONObject().put("version", 1).put("sequence", sequence.toString())
-            .put("catalog_url", origin).put("issued_at", issued.toString())
-            .put("expires_at", issued.plusSeconds(3600).toString()).put("profiles", profiles)
-            .toString().toByteArray(Charsets.UTF_8)
-        val domain = "rovunet:free-catalog:v1\u0000".toByteArray(Charsets.UTF_8)
+    private val aesKey = ByteArray(32) { it.toByte() }
+    private val now = Instant.now().truncatedTo(ChronoUnit.SECONDS)
+    private fun b64(value: ByteArray) = Base64.getEncoder().encodeToString(value)
+    private fun id(number: Int) = "%032x".format(number)
+    private fun fixture(sequence: Long, profiles: Map<Int, String>, revoked: List<String> = emptyList(),
+        created: Instant = now.minusSeconds(120)): Map<String, String> {
+        val documents = mutableMapOf<String, String>()
+        val entries = JSONArray()
+        val expires = created.plusSeconds(30L * 24 * 3600)
+        profiles.toSortedMap().forEach { (number, link) ->
+            val itemId = id(number)
+            val donationId = id(100 + number)
+            val keyId = "synthetic-test"
+            val metadata = JSONObject().put("id", itemId).put("donation_id", donationId)
+                .put("created_at", created.toString()).put("expires_at", expires.toString())
+                .put("quota_gib", 50).put("key_id", keyId)
+            val nonce = ByteArray(12).also { SecureRandom().nextBytes(it) }
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(aesKey, "AES"), GCMParameterSpec(128, nonce))
+            cipher.updateAAD(listOf("rovunet-free-v2", itemId, donationId, created, expires, keyId)
+                .joinToString("|").toByteArray(Charsets.UTF_8))
+            val envelope = JSONObject(metadata.toString()).put("version", 2).put("algorithm", "AES-256-GCM")
+                .put("nonce", b64(nonce))
+                .put("ciphertext", b64(cipher.doFinal(JSONObject().put("link", link).toString().toByteArray(Charsets.UTF_8))))
+                .toString() + "\n"
+            val path = "configs/$itemId.json"
+            documents["$base/$path"] = envelope
+            val digest = MessageDigest.getInstance("SHA-256").digest(envelope.toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(it) }
+            entries.put(metadata.put("path", path).put("sha256", digest))
+        }
+        val catalog = JSONObject().put("version", 2).put("generated_at", now.minusSeconds(60 - sequence).toString())
+            .put("entries", entries).toString() + "\n"
+        val bytes = catalog.toByteArray(Charsets.UTF_8)
         val signer = Ed25519Signer()
         signer.init(true, privateKey)
-        signer.update(domain, 0, domain.size)
-        signer.update(manifest, 0, manifest.size)
-        val base = Base64.getUrlEncoder().withoutPadding()
-        return JSONObject().put("manifest", base.encodeToString(manifest))
-            .put("signature", base.encodeToString(signer.generateSignature())).toString()
+        signer.update(bytes, 0, bytes.size)
+        documents[source] = catalog
+        documents["$base/catalog.sig"] = b64(signer.generateSignature()) + "\n"
+        documents["$base/revoked.json"] = JSONArray(revoked).toString() + "\n"
+        return documents
     }
 
     @Test fun signedCatalogRefreshKeepsIdentityAndRejectsUntrustedUpdates() = runBlocking<Unit> {
@@ -44,42 +77,59 @@ class RovunetFreeCatalogDeviceTest {
         try {
             val repo = StatusReviewHarness.repository(context, db)
             assertFalse(repo.hasRovunetFreeCatalog())
-            var requests = 0
-            suspend fun load(document: String, address: String? = null, key: String? = null) =
-                repo.prepareRovunetFreeUsing("Rovunet Free", address, key) {
-                    assertEquals(source, it)
-                    requests++
-                    document
+            val requests = mutableListOf<String>()
+            suspend fun load(documents: Map<String, String>, address: String? = null, key: String? = null) =
+                repo.prepareRovunetFreeUsing("Rovunet Free", address, key) { url, maxBytes ->
+                    requests += url
+                    val value = requireNotNull(documents[url]) { "Unexpected fixture URL" }
+                    assertTrue(value.toByteArray(Charsets.UTF_8).size <= maxBytes)
+                    assertEquals(when {
+                        url == source -> RovunetFreeCatalog.maxCatalogBytes
+                        url.endsWith("/catalog.sig") -> 4096
+                        url.endsWith("/revoked.json") -> RovunetFreeCatalog.maxRevokedBytes
+                        else -> RovunetFreeCatalog.maxEnvelopeBytes
+                    }, maxBytes)
+                    value
                 }
-            val first = catalog(1, profile1)
-            assertEquals("ROVUNET_FREE_UNVERIFIED",
-                runCatching { load(first, source.replace("msVPNco", "somebody"), publicKey) }.exceptionOrNull()?.message)
-            assertEquals("ROVUNET_FREE_UNVERIFIED", runCatching {
-                load(first, source.replace("/rovunet-free/", "/../somebody/another/"), publicKey)
-            }.exceptionOrNull()?.message)
-            assertEquals(0, requests)
+            val first = fixture(1, mapOf(1 to profile1))
+            for (badAddress in listOf(source.replace("msVPNco", "somebody"),
+                source.replace("/rovunet-app/", "/../somebody/another/"), "$source?mirror")) {
+                assertEquals(RovunetFreeCatalog.UNVERIFIED,
+                    runCatching { load(first, badAddress, publicKey) }.exceptionOrNull()?.message)
+            }
+            assertTrue(requests.isEmpty())
             val preview = load(first, source, publicKey)
             assertEquals(1, preview.profiles.size)
             assertFalse(repo.hasRovunetFreeCatalog())
             repo.apply(preview)
-            val id = preview.source.id
-            val old = requireNotNull(db.subscriptionDao().get(id))
-            assertEquals(RovunetFreeCatalog.sourceId, id)
+            val sourceId = preview.source.id
+            val old = requireNotNull(db.subscriptionDao().get(sourceId))
+            assertEquals(RovunetFreeCatalog.sourceId, sourceId)
             assertEquals(source, repo.sourceUrl(old))
-            val second = catalog(2, profile2)
+            val second = fixture(2, mapOf(2 to profile2))
             val refresh = load(second)
             assertEquals(1, refresh.removed)
             repo.apply(refresh)
-            val stored = requireNotNull(db.subscriptionDao().get(id))
+            val stored = requireNotNull(db.subscriptionDao().get(sourceId))
             assertEquals(source, repo.sourceUrl(stored))
             assertNotEquals(old.membersJson, stored.membersJson)
-            val tampered = JSONObject(second).apply { put("signature", "A".repeat(86)) }.toString()
-            for (failure in listOf(first, tampered, catalog(2, profile1), catalog(3, profile1, "$source?mirror"),
-                catalog(3, profile1, issued = Instant.now().minusSeconds(7200)))) {
-                assertEquals("ROVUNET_FREE_UNVERIFIED", runCatching { load(failure) }.exceptionOrNull()?.message)
-                assertEquals(stored, db.subscriptionDao().get(id))
+            val badSig = second + ("$base/catalog.sig" to b64(ByteArray(64)))
+            val envelopePath = "$base/configs/${id(2)}.json"
+            val badEnvelope = fixture(3, mapOf(2 to profile2)).let { it + (envelopePath to (it.getValue(envelopePath) + " ")) }
+            for (failure in listOf(first, badSig, fixture(2, mapOf(1 to profile1)), badEnvelope)) {
+                assertEquals(RovunetFreeCatalog.UNVERIFIED,
+                    runCatching { load(failure) }.exceptionOrNull()?.message)
+                assertEquals(stored, db.subscriptionDao().get(sourceId))
             }
             assertEquals(0, load(second).removed)
+            requests.clear()
+            val revoked = fixture(4, mapOf(1 to profile1, 2 to profile2), listOf(id(101)))
+            val revocation = load(revoked)
+            assertEquals(1, revocation.profiles.size)
+            assertFalse(requests.contains("$base/configs/${id(1)}.json"))
+            repo.apply(revocation)
+            assertTrue(repo.hasRovunetFreeCatalog())
+            assertEquals(source, repo.sourceUrl(requireNotNull(db.subscriptionDao().get(sourceId))))
         } finally {
             db.close()
         }

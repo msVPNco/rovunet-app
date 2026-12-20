@@ -129,9 +129,9 @@ internal object RovunetFreeCatalog {
         }
 
         val digest = sha256Hex(bytes)
-        val state = State(publicKeyBase64, generatedAt, digest)
         // A moving GitHub branch is not freshness proof: reject a strict rollback.
-        require(previous == null || previous.key == publicKeyBase64 && generatedAt >= previous.generatedAt) {
+        require(previous == null || previous.key == publicKeyBase64 && (generatedAt > previous.generatedAt ||
+            generatedAt == previous.generatedAt && (previous.digest == digest || previous.digest == previous.generatedAt.toString()))) {
             UNVERIFIED
         }
         return Catalog(generatedAt, entries)

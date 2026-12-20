@@ -30,6 +30,10 @@ class RovunetFreeCatalogUiDeviceTest {
             val card = compose.onNodeWithTag("free-rovunet")
             compose.waitUntil(12_000) { card.isDisplayed() }
             card.performScrollTo().assertIsDisplayed().performClick()
+            val manual = compose.onNodeWithTag("rovunet-free-manual")
+            compose.waitUntil(12_000) { manual.isDisplayed() }
+            compose.onNodeWithTag("rovunet-free-quick").assertIsDisplayed()
+            manual.performScrollTo().assertIsDisplayed().performClick()
             compose.waitForIdle()
             val fields = compose.onAllNodes(hasSetTextAction())
             compose.waitUntil(12_000) { fields.fetchSemanticsNodes().size >= 2 }

@@ -123,4 +123,6 @@
   <string name="subscription_signed_trust_action">Включить подписанное доверие</string>
   <string name="subscription_signed_trust_enabled">Подписанное доверие включено</string>
   <string name="subscription_signed_trust_hint">Вставьте публичный документ настройки, который вы проверили у администратора панели. Ваша ссылка на подписку остаётся прежней.</string>
+    <string name="subscription_signed_trust_key">Открытый ключ настройки панели (JSON)</string>
+    <string name="subscription_signed_trust_failed">Не удалось проверить подписанное доверие. Сохранённая подписка и доверенная версия оставлены без изменений.</string>
 </resources>

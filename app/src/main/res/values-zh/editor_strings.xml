@@ -318,4 +318,11 @@
     <string name="editor_soar_tcp_parallel">UDP + TCP</string>
     <string name="editor_soar_tcp_only">仅 TCP</string>
     <string name="editor_soar_udp_only">仅 UDP</string>
+    <string name="editor_ovpn_profile">OpenVPN 配置文件</string>
+    <string name="editor_ovpn_profile_hint">粘贴 .ovpn 文件内容（客户端配置）</string>
+    <string name="editor_ovpn_profile_required">粘贴 OpenVPN 配置文件</string>
+    <string name="editor_ovpn_profile_invalid">这不是 OpenVPN 客户端配置</string>
+    <string name="editor_ovpn_username">用户名（可选）</string>
+    <string name="editor_ovpn_password">密码（可选）</string>
+    <string name="editor_ovpn_auth_note">仅当服务器要求用户名和密码时填写这些字段。</string>
 </resources>

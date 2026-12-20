@@ -324,4 +324,11 @@
     <string name="editor_soar_tcp_parallel">UDP + TCP</string>
     <string name="editor_soar_tcp_only">Только TCP</string>
     <string name="editor_soar_udp_only">Только UDP</string>
+    <string name="editor_ovpn_profile">Профиль OpenVPN</string>
+    <string name="editor_ovpn_profile_hint">Вставьте содержимое файла .ovpn (профиль клиента)</string>
+    <string name="editor_ovpn_profile_required">Вставьте профиль OpenVPN</string>
+    <string name="editor_ovpn_profile_invalid">Это не клиентский профиль OpenVPN</string>
+    <string name="editor_ovpn_username">Имя пользователя (необязательно)</string>
+    <string name="editor_ovpn_password">Пароль (необязательно)</string>
+    <string name="editor_ovpn_auth_note">Заполняйте эти поля только если сервер запрашивает имя пользователя и пароль.</string>
 </resources>

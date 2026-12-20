@@ -321,7 +321,7 @@ class SubscriptionRepository @Inject constructor(
                 buildAddress != storedAddress && buildAddress.isNotEmpty() &&
                 buildKey != RovunetFreeCatalog.legacyOfficialKey && buildKey.isNotEmpty()
             origin = if (rotating) RovunetFreeCatalog.catalogAddress(buildAddress) else storedAddress
-            prior = if (rotating) storedTrust?.copy(key = buildKey) else storedTrust
+            prior = if (rotating) storedTrust?.let { it.copy(key = buildKey, digest = it.generatedAt.toString()) } else storedTrust
             // The quick path passes no key: the pinned key compiled into this build is
             // the trust anchor, exactly as the contract requires. A downloaded index can
             // never supply its own key.
@@ -390,7 +390,9 @@ class SubscriptionRepository @Inject constructor(
         require(preview.unsupported == 0) { RovunetFreeCatalog.UNVERIFIED }
         
         preview.copy(verifiedTrustUpdate = DeviceSecrets.seal(
-            RovunetFreeCatalog.State(pinned, catalog.generatedAt, catalog.generatedAt.toString()).encode(),
+            RovunetFreeCatalog.State(pinned, catalog.generatedAt,
+                java.security.MessageDigest.getInstance("SHA-256").digest(catalogDocument.toByteArray(Charsets.UTF_8))
+                    .joinToString("") { "%02x".format(it) }).encode(),
             "rovunet-free:$id"
         ))
     }

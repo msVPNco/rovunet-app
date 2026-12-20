@@ -209,4 +209,9 @@
   <string name="block_ipv6_traffic_hint">При следующем подключении трафик IPv6 приложений, использующих VPN, будет заблокирован.</string>
   <string name="settings_accent_color">Цвет акцента</string>
   <string name="settings_accent_hint">Применяется к светлой и тёмной темам.</string>
+    <string name="settings_probe_section">Быстрая проверка</string>
+    <string name="settings_probe_workers">Параллельные проверки</string>
+    <string name="settings_probe_workers_desc">Число одновременно проверяемых профилей. Большее значение ускоряет проверку, но увеличивает нагрузку на радиомодуль и батарею.</string>
+    <string name="settings_probe_deadline">Время на профиль</string>
+    <string name="settings_probe_deadline_desc">Профиль, не ответивший за это время, будет отмечен как просрочивший время ожидания. Реальная проверка HTTPS не изменится.</string>
 </resources>

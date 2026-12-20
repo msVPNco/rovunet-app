@@ -5,4 +5,5 @@
     <string name="speed_estimate_reduced">Пониженная скорость (оценка)</string>
     <string name="speed_estimate_fallback">Медленный резерв (оценка)</string>
     <string name="probe_https_results">%1$d подтверждено через HTTPS</string>
+    <string name="probe_collection_passed">Результаты: %1$d успешно · %2$d неудачно · %3$d не завершено</string>
 </resources>

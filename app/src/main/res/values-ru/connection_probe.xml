@@ -6,4 +6,13 @@
     <string name="probe_quick_test">Быстрый тест (пинг)</string>
     <string name="probe_stability_test">Подробный тест (HTTPS)</string>
     <string name="probe_quick_summary">HTTPS проверен один раз • подключение %1$d мс • стабильность не проверена</string>
+    <string name="probe_filter_all">Все страны</string>
+    <string name="probe_filter_fastest">5 самых быстрых</string>
+    <string name="probe_filter_unknown">Неизвестно</string>
+    <string name="probe_filter_empty">Результатов измерений пока нет. Запустите быструю проверку, чтобы заполнить этот фильтр.</string>
+    <string name="probe_verify_top">Проверить 5 самых быстрых (реальный HTTPS)</string>
+    <string name="probe_verify_need_results">Сначала запустите быструю проверку: пока нечего проверять.</string>
+    <string name="probe_country_note">Страна определяется по имени профиля, а не по выходному IP-адресу.</string>
+    <string name="probe_menu_country">Страна</string>
+    <string name="probe_import_filter_hint">Будут импортированы только выбранные страны; последующие обновления сохранят этот выбор.</string>
 </resources>

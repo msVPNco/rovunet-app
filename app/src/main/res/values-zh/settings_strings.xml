@@ -200,4 +200,9 @@
   <string name="block_ipv6_traffic_hint">下次连接时，阻止 VPN 覆盖的应用使用 IPv6。</string>
   <string name="settings_accent_color">强调色</string>
   <string name="settings_accent_hint">同时适用于浅色和深色主题。</string>
+    <string name="settings_probe_section">快速测试</string>
+    <string name="settings_probe_workers">并行检查</string>
+    <string name="settings_probe_workers_desc">同时检查的配置数量。数量越多，完成越快，但无线网络和电池消耗也越大。</string>
+    <string name="settings_probe_deadline">每个配置的时限</string>
+    <string name="settings_probe_deadline_desc">在此时间内未响应的配置将标记为超时。真实 HTTPS 测试不受影响。</string>
 </resources>

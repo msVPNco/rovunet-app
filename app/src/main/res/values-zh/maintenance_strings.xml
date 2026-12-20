@@ -123,4 +123,6 @@
   <string name="subscription_signed_trust_action">启用签名信任</string>
   <string name="subscription_signed_trust_enabled">已启用签名信任</string>
   <string name="subscription_signed_trust_hint">粘贴您已与面板管理员核验的公开设置文档。您的订阅链接保持不变。</string>
+    <string name="subscription_signed_trust_key">面板公开配置密钥（JSON）</string>
+    <string name="subscription_signed_trust_failed">无法验证签名信任。已保留保存的订阅和受信任的版本。</string>
 </resources>

@@ -17,6 +17,8 @@ from udp_protocol_fixture import udp_protocol_fixture
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "app.veyra.client.candidate"
 REQUIRED = {
+    ("app.slipnet.data.subscription.RovunetFreeCatalogDeviceTest", "signedCatalogRefreshKeepsIdentityAndRejectsUntrustedUpdates"),
+    ("app.slipnet.presentation.main.RovunetFreeCatalogUiDeviceTest", "dedicatedCardOpensTrustedCatalogSetup"),
     ("app.slipnet.data.subscription.PublicFetchTransportDeviceTest", "officialFallbackKeepsTheSameDirectOrAuthenticatedProxyTransport"),
     ("app.slipnet.data.subscription.PublicFetchTransportDeviceTest", "redirectsRateLimitsAndBothBodyLengthBoundsDoNotBecomeFallbacks"),
     ("app.slipnet.data.subscription.PublicFetchTransportDeviceTest", "externalCancellationClosesTheCallAndUntrustedTlsNeverReturnsAFeed"),

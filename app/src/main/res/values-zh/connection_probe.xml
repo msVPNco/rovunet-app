@@ -6,4 +6,13 @@
     <string name="probe_quick_test">快速测试（ping）</string>
     <string name="probe_stability_test">详细测试（HTTPS）</string>
     <string name="probe_quick_summary">HTTPS 已验证一次 • 建立耗时 %1$d 毫秒 • 尚未评估稳定性</string>
+    <string name="probe_filter_all">所有国家</string>
+    <string name="probe_filter_fastest">最快的 5 个</string>
+    <string name="probe_filter_unknown">未知</string>
+    <string name="probe_filter_empty">尚无测量结果。运行快速测试以填充此筛选器。</string>
+    <string name="probe_verify_top">验证最快的 5 个（真实 HTTPS）</string>
+    <string name="probe_verify_need_results">请先运行快速测试；目前没有可验证的结果。</string>
+    <string name="probe_country_note">国家来自配置名称，而不是出口 IP。</string>
+    <string name="probe_menu_country">国家</string>
+    <string name="probe_import_filter_hint">仅导入所选国家，后续刷新也会保留此选择。</string>
 </resources>

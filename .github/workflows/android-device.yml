@@ -2,6 +2,9 @@ name: Android device regressions
 
 on:
   workflow_call:
+    secrets:
+      ROVUNET_FREE_PUBLIC_JSON:
+        required: false
   workflow_dispatch:
 permissions:
   contents: read
@@ -73,8 +76,12 @@ jobs:
           adb -s "$ANDROID_SERIAL" shell wm dismiss-keyguard
           python3 tools/veyra/run-device-gate.py
       - name: Prepare the verified public APK for offline signing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ROVUNET_FREE_PUBLIC_JSON: ${{ secrets.ROVUNET_FREE_PUBLIC_JSON }}
         run: |
-          bash gradlew -Dorg.gradle.jvmargs="-Xmx6g -Dfile.encoding=UTF-8" --max-workers=2 :app:assembleFullRelease -ProvunetVerifiedBuildInputs=true -PveyraPrebuiltNative=true -ProvunetDeviceCandidate=false -ProvunetUnsignedPublication=true --stacktrace
+          python3 -m pip install cryptography==46.0.3
+          python3 tools/veyra/prepare-free-public.py
           python3 tools/quality/check-gomobile-apk.py app/build/outputs/apk/full/release/*-full-release-universal-unsigned.apk
           python3 tools/quality/check-slipstream-apk.py app/build/outputs/apk/full/release/*-full-release-universal-unsigned.apk
           cp "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" "$RUNNER_TEMP/rovunet-apksigner.jar"
@@ -97,5 +104,6 @@ jobs:
             ${{ runner.temp }}/minified-device-crash.log
             ${{ runner.temp }}/rovunet-apksigner.jar
             ${{ runner.temp }}/rovunet-code71-apk-badging.txt
+            ${{ runner.temp }}/rovunet-code71-free-validation.json
           if-no-files-found: error
           retention-days: 5
