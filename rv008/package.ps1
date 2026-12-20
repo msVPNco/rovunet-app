@@ -35,7 +35,10 @@ try{
 $setup="$work/output/setup/Rovunet.Setup.exe"
 if(!(Test-Path $setup)){throw 'Installer missing'}
 $dest=New-Item -ItemType Directory "$work/candidate"
-Copy-Item $setup (Join-Path $dest 'Rovunet-Windows-0.2.5-preview.19-x64-Setup.exe')
+Copy-Item $setup (Join-Path $dest 'Rovunet-Windows-0.2.5-preview.20-x64-Setup.exe')
 Copy-Item "$work/output/SOURCE-SHA256.json" $dest
+Copy-Item "$work/output/Rovunet-Windows-0.2.5-preview.20-source.zip" $dest
+Copy-Item "$work/trust22-corresponding-source.zip" $dest
+Copy-Item "$work/source/engines/trust22-pins.json" $dest
 Copy-Item "$work/output/setup-sha256.json" $dest
-(Get-FileHash "$dest/Rovunet-Windows-0.2.5-preview.19-x64-Setup.exe").Hash | Set-Content "$dest/SHA256.txt"
+(Get-FileHash "$dest/Rovunet-Windows-0.2.5-preview.20-x64-Setup.exe").Hash | Set-Content "$dest/SHA256.txt"
