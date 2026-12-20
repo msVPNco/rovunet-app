@@ -30,6 +30,7 @@ fun CoreProfileEditor(
         "vmess" -> androidx.compose.ui.res.stringResource(app.slipnet.R.string.review03_vmess)
         "ss" -> androidx.compose.ui.res.stringResource(app.slipnet.R.string.review02_shadowsocks)
         "anytls" -> "AnyTLS"
+        "trusttunnel" -> "TrustTunnel"
         "tuic" -> "TUIC"
         "mierus" -> "Mieru"
         "wireguard" -> "WireGuard"
@@ -145,7 +146,7 @@ fun CoreProfileEditor(
                 } else if (form.kind == "ss") {
                     choices("method", app.slipnet.R.string.review02_ss_method,
                         listOf("2022-blake3-aes-128-gcm", "2022-blake3-aes-256-gcm", "2022-blake3-chacha20-poly1305", "aes-128-gcm", "aes-256-gcm", "chacha20-ietf-poly1305", "xchacha20-ietf-poly1305"))
-                } else if (form.kind in setOf("anytls", "tuic")) {
+                } else if (form.kind in setOf("anytls", "tuic", "trusttunnel")) {
                     field("sni", app.slipnet.R.string.rv_tls_server_name_sni_719c47)
                     field("alpn", app.slipnet.R.string.rv_alpn_optional_comma_separated_5969cd)
                     Text(androidx.compose.ui.res.stringResource(app.slipnet.R.string.rv_tls_certificate_verification_is_enabled_de2de3), style = MaterialTheme.typography.bodySmall)
@@ -168,3 +169,4 @@ fun CoreProfileEditor(
         }
     }
 }
+

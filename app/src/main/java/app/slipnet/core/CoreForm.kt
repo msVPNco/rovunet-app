@@ -15,7 +15,7 @@ data class CoreForm(val kind: String, val fields: Map<String, String>) {
         return when {
             host.isBlank() || host.any { it.isWhitespace() || it in "/?#@" } -> FieldIssue.SERVER_ADDRESS
             this["port"].toIntOrNull() !in 1..65535 -> FieldIssue.SERVER_PORT
-            this["auth"].isBlank() -> FieldIssue.AUTH_REQUIRED
+            this["auth"].isBlank() || (kind == "trusttunnel" && this["username"].isBlank()) -> FieldIssue.AUTH_REQUIRED
             else -> null
         }
     }
@@ -63,6 +63,13 @@ data class CoreForm(val kind: String, val fields: Map<String, String>) {
             CoreLink.parse(link)
             return link
         }
+        if (kind == "trusttunnel") {
+            val query = fields.filterKeys { it !in setOf("server", "port", "auth", "username") }
+                .filterValues { it.isNotBlank() }.entries.joinToString("&") { enc(it.key) + "=" + enc(it.value) }
+            val link = "trusttunnel://${enc(this["username"])}:${enc(this["auth"])}@${if (':' in host) "[$host]" else host}:${this["port"]}?$query#${enc(name)}"
+            CoreLink.parse(link)
+            return link
+        }
         val q = fields.filterKeys { it !in setOf("server", "port", "auth") }.toMutableMap()
         if (kind == "vless") {
             if (q["type"] != "tcp" && q["type"] != "raw") q.remove("flow")
@@ -84,6 +91,7 @@ data class CoreForm(val kind: String, val fields: Map<String, String>) {
     companion object {
         fun fresh(mode: String) = when (mode) {
             "anytls", "tuic" -> CoreForm(mode, mapOf("port" to "443"))
+            "trusttunnel" -> CoreForm(mode, mapOf("port" to "443", "quic" to "false"))
             "mierus" -> CoreForm(mode, mapOf("port" to "443", "protocol" to "TCP"))
             "wireguard" -> CoreForm(mode, mapOf("mtu" to "1420", "allowedips" to "0.0.0.0/0", "persistentkeepalive" to "25"))
             "hysteria2" -> CoreForm(mode, mapOf("port" to "443"))
@@ -114,7 +122,7 @@ data class CoreForm(val kind: String, val fields: Map<String, String>) {
             fields["server"] = uri.host.removeSurrounding("[", "]")
             fields["port"] = (if (uri.port < 0) 443 else uri.port).toString()
             fields["auth"] = dec(uri.rawUserInfo)
-            if (uri.scheme.equals("mierus", ignoreCase = true)) {
+            if (uri.scheme.equals("mierus", ignoreCase = true) || uri.scheme.equals("trusttunnel", ignoreCase = true)) {
                 val credentials = uri.rawUserInfo.split(':', limit = 2).map(::dec)
                 fields["username"] = credentials[0]; fields["auth"] = credentials[1]
                 fields["port"] = parsed.outbound.getJSONObject("settings").getInt("port").toString()
@@ -132,3 +140,4 @@ data class CoreForm(val kind: String, val fields: Map<String, String>) {
         }
     }
 }
+

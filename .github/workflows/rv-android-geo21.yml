@@ -2,7 +2,7 @@ name: Android country filter and scoped paths
 
 on:
   push:
-    branches: [rv-android-geo21-test]
+    branches: [rv-android-geo21-test, rv-android-modern22-test]
 
 permissions:
   contents: read
@@ -87,3 +87,4 @@ jobs:
             ${{ runner.temp }}/status-emulator.log
           if-no-files-found: warn
           retention-days: 5
+

@@ -121,14 +121,14 @@ func stopFixtureChild(t *testing.T, cmd *exec.Cmd) {
 }
 func TestSupplementalEncryptedRelayAndShutdown(t *testing.T) {
 	cert, key := testCertificate(t)
-	for _, mode := range []string{"anytls", "tuic", "mieru-tcp", "mieru-udp"} {
+	for _, mode := range []string{"anytls", "tuic", "mieru-tcp", "mieru-udp", "trusttunnel", "trusttunnel-quic"} {
 		t.Run(mode, func(t *testing.T) {
 			port := freePort(t)
 			local := freePort(t)
 			kind := mode
 			if strings.HasPrefix(mode, "mieru") {
-				kind = "mieru"
-			}
+    kind = "mieru"
+   } else if strings.HasPrefix(mode,"trusttunnel"){kind="trusttunnel"}
 			user := "00000000-0000-4000-8000-000000000001"
 			pass := "synthetic-password"
 			listener := map[string]any{"name": "peer", "type": kind, "listen": "127.0.0.1", "port": port, "users": map[string]string{user: pass}}
@@ -150,8 +150,15 @@ func TestSupplementalEncryptedRelayAndShutdown(t *testing.T) {
 				listener["private-key"] = string(keyPEM)
 				proxy["sni"] = "localhost"
 				proxy["skip-cert-verify"] = false
-				if kind == "tuic" {
-					proxy["uuid"] = user
+				if kind == "trusttunnel" {
+     quic := mode == "trusttunnel-quic"
+     network := "tcp";if quic {network = "udp"}
+     listener["network"]=[]string{network}
+     listener["users"]=[]map[string]string{{"username":user,"password":pass}}
+     proxy["username"]=user;proxy["quic"]=quic
+     link=fmt.Sprintf("trusttunnel://%s:%s@127.0.0.1:%d?sni=localhost&quic=%t",user,pass,port,quic)
+    } else if kind == "tuic" {
+     proxy["uuid"] = user
 					listener["alpn"] = []string{"h3"}
 					proxy["alpn"] = []string{"h3"}
 					link = fmt.Sprintf("tuic://%s:%s@127.0.0.1:%d?sni=localhost&alpn=h3", user, pass, port)
@@ -244,3 +251,4 @@ func TestSupplementalEncryptedRelayAndShutdown(t *testing.T) {
 		})
 	}
 }
+

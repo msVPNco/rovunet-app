@@ -8,7 +8,7 @@ import java.util.UUID
 
 /** Explicit URI subsets only. Never pass arbitrary provider YAML to the auxiliary process. */
 internal object SupplementalCore {
-    val schemes = setOf("anytls", "tuic", "mierus")
+    val schemes = setOf("anytls", "tuic", "mierus", "trusttunnel")
     fun handles(text: String) = text.substringBefore("://").lowercase() in schemes
     fun parse(text: String): CoreLink.Parsed {
         val uri = URI(text)
@@ -48,6 +48,17 @@ internal object SupplementalCore {
             }
         }
         when (scheme) {
+            "trusttunnel" -> {
+                only("sni", "peer", "alpn", "quic", "insecure", "allowInsecure", "allow_insecure")
+                val credentials = uri.rawUserInfo.split(':', limit = 2).map(::decode)
+                require(credentials.size == 2 && credentials.all { it.isNotBlank() && it.length <= 512 && it.none(Char::isISOControl) })
+                val quic = q["quic"]?.lowercase() ?: "false"
+                require(quic in setOf("true", "false")) { "UNSUPPORTED_OPTION" }
+                val tlsName = out.getString("sni")
+                require(tlsName.length <= 253 && tlsName.none { it.isWhitespace() || it.isISOControl() || it in "/?#@" })
+                q["alpn"]?.let { require(it == if (quic == "true") "h3" else "h2") { "UNSUPPORTED_OPTION" } }
+                out.put("username", credentials[0]).put("password", credentials[1]).put("quic", quic == "true")
+            }
             "anytls" -> {
                 only("sni", "peer", "alpn", "fp", "insecure", "allowInsecure", "allow_insecure", "idle-session-check-interval", "idle-session-timeout", "min-idle-session")
                 out.put("password", auth)
@@ -84,3 +95,4 @@ internal object SupplementalCore {
         return CoreLink.Parsed(name, host, JSONObject().put("protocol", type).put("settings", out))
     }
 }
+

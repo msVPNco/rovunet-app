@@ -8,6 +8,8 @@ class Alpha19MaintenanceTest {
     private val id = "00000000-0000-4000-8000-000000000001"
     @Test fun newProtocolUrisPreserveRuntimeAcrossManualEdits() {
         val links = listOf(
+            "trusttunnel://user%3Aname:secret%3Avalue@example.invalid:443?sni=tls.example.invalid&quic=false#Fixture",
+            "trusttunnel://user:secret%2Bvalue@example.invalid:8443?sni=tls.example.invalid&quic=true&alpn=h3#Fixture",
             "anytls://secret%2Bvalue@example.invalid:443?sni=tls.example.invalid&idle-session-timeout=30&min-idle-session=0",
             "tuic://$id:secret%3Avalue@example.invalid:8443?sni=tls.example.invalid&alpn=h3&congestion_control=bbr&udp_relay_mode=native&reduce_rtt=0",
             "mierus://user:secret%3Avalue@example.invalid?profile=fixture&port=9000&protocol=TCP&multiplexing=MULTIPLEXING_LOW",
@@ -31,6 +33,13 @@ class Alpha19MaintenanceTest {
     }
     @Test fun incompatibleAndUnverifiedOptionsAreRejected() {
         for (link in listOf(
+            "trusttunnel://user@host.invalid:443",
+            "trusttunnel://user:@host.invalid:443",
+            "trusttunnel://user:p@host.invalid:443?quic=true&alpn=h2",
+            "trusttunnel://user:p@host.invalid:443?quic=true&quic=false",
+            "trusttunnel://user:p@host.invalid:443?quic=unknown",
+            "trusttunnel://user:p@host.invalid:443?allowInsecure=true",
+            "trusttunnel://user:p@host.invalid:443?external-controller=evil",
             "anytls://p@example.invalid?insecure=1",
             "anytls://p@example.invalid?plugin=script",
             "anytls://p@example.invalid?min-idle-session=1000",
@@ -64,3 +73,4 @@ class Alpha19MaintenanceTest {
         assertEquals("amneziawg",CoreLink.parse(wg.encode("AWG")).outbound.getString("protocol"))
     }
 }
+

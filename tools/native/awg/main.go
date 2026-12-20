@@ -166,7 +166,7 @@ func main() {
 
 func supportedProtocol(protocol string) bool {
 	switch protocol {
-	case "amneziawg", "anytls", "tuic", "mieru":
+	case "amneziawg", "anytls", "tuic", "mieru", "trusttunnel":
 		return true
 	}
 	return false
@@ -181,8 +181,15 @@ func validProxy(protocol string, proxy map[string]any) bool {
 	allowed := map[string]bool{"name": true, "type": true, "server": true, "port": true, "udp": true, "password": true}
 	var extra []string
 	switch protocol {
-	case "anytls":
-		extra = []string{"sni", "alpn", "skip-cert-verify", "client-fingerprint", "idle-session-check-interval", "idle-session-timeout", "min-idle-session"}
+	case "trusttunnel":
+  extra = []string{"sni", "alpn", "skip-cert-verify", "username", "quic"}
+  username, uok := proxy["username"].(string)
+  password, pok := proxy["password"].(string)
+  sni, sok := proxy["sni"].(string)
+  _, qok := proxy["quic"].(bool)
+  if !uok || !pok || !sok || !qok || strings.TrimSpace(username)=="" || strings.TrimSpace(password)=="" || strings.TrimSpace(sni)=="" || len(username)>512 || len(password)>512 || len(sni)>253 || proxy["udp"]!=true {return false}
+ case "anytls":
+  extra = []string{"sni", "alpn", "skip-cert-verify", "client-fingerprint", "idle-session-check-interval", "idle-session-timeout", "min-idle-session"}
 	case "tuic":
 		extra = []string{"sni", "alpn", "skip-cert-verify", "uuid", "congestion-controller", "udp-relay-mode", "reduce-rtt", "heartbeat-interval"}
 	case "mieru":
@@ -203,3 +210,4 @@ func validProxy(protocol string, proxy map[string]any) bool {
 	}
 	return true
 }
+

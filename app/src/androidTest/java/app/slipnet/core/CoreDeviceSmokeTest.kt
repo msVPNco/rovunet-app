@@ -52,6 +52,8 @@ class CoreDeviceSmokeTest {
         val binary = File(context.applicationInfo.nativeLibraryDir, "libveyra_xray.so")
         val launcher = File(context.applicationInfo.nativeLibraryDir, "libveyra_core_launcher.so")
         val links = listOf(
+            "trusttunnel://fixture:synthetic@127.0.0.1:12345?sni=example.invalid&quic=false",
+            "trusttunnel://fixture:synthetic@127.0.0.1:12345?sni=example.invalid&quic=true",
             "anytls://synthetic@127.0.0.1:12345?sni=example.invalid",
             "tuic://00000000-0000-4000-8000-000000000001:synthetic@127.0.0.1:12345?sni=example.invalid",
             "mierus://fixture:synthetic@127.0.0.1?profile=fixture&port=12345&protocol=TCP",
@@ -176,3 +178,4 @@ class CoreDeviceSmokeTest {
     }
 
 }
+
