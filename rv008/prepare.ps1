@@ -13,6 +13,8 @@ python rv008/apply.py "$work/source"
 if ($LASTEXITCODE) {throw 'Exact source patch failed'}
 python rv008/check-source.py "$work/source"
 if ($LASTEXITCODE) {throw 'Source hash validation failed'}
+python rv008/speed18.py "$work/source"
+if ($LASTEXITCODE) {throw 'Preview18 exact overlay validation failed'}
 # Fetch the complete, unmodified upstream Aether release, including licenses.
 Fetch-Pinned 'https://github.com/CluvexStudio/Aether/releases/download/v2.5.0/aether-windows-x86_64.zip' "$work/aether.zip" '5e1200abf0c4ad0ed26677d4af8622b08aa4adb8005abd9bd28ed1e03102ed0e'
 Expand-Archive "$work/aether.zip" -DestinationPath "$work/aether"

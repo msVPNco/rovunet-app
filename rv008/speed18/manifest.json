@@ -1,0 +1,32 @@
+[
+  {
+    "path": "Directory.Build.props",
+    "old": "1585891668a98d0814fb6b7c55123eecf74831cc19ffd04f85147fa18d3dcb45",
+    "new": "f9d4f245874244af44b8f337faecce9f94e939da817e7d6a58e16be306abc59d"
+  },
+  {
+    "path": "src/Rovunet.Desktop/InlineCollectionTest.cs",
+    "old": "34cdabc93fde7a8afab35602ce4ec2b2fed4d2520289768b9a2f7892cf45f6c1",
+    "new": "dfdb106972f5d4c8c2629086c487869f74a1d06e8812f0268787fc9928f3976f"
+  },
+  {
+    "path": "src/Rovunet.Desktop/QuickPing29.cs",
+    "old": "4ded8d28e3e641cd1332f587a97cd321f2221bc61ff008ed20183a8a671a4022",
+    "new": "62f230079d0afd562405454102c6980a3d92ec76d9846efdbb439ab943da1160"
+  },
+  {
+    "path": "src/Rovunet.Desktop/App.xaml.cs",
+    "old": "8ed764271ab181f976a38633dc473d9c07171b55f1efc3ac90ec27e06b7446f0",
+    "new": "bd7601fc4339505c14b5fbe3e9ab6303a6331532ba6e2999ff4f30b00d627556"
+  },
+  {
+    "path": "src/Rovunet.Desktop/SharedProbe18.cs",
+    "old": null,
+    "new": "14b89048d28e678e69eade49015512b74bf4b95bbc47a675ef76a30a2c906dbd"
+  },
+  {
+    "path": "src/Rovunet.Desktop/UiBatchProof18.cs",
+    "old": null,
+    "new": "cab4f17f1b44195ebd7bfe6d5aca96e2afcca6a8373d813865d4152a679268f9"
+  }
+]
