@@ -15,5 +15,8 @@ fun main() {
  check(ProfileDuplicates.plan(listOf(v,v.copy(id=9,sshHost="192.0.2.2",resolvers=listOf(DnsResolver("192.0.2.53"))))).size==1)
  check(ProfileDuplicates.plan(listOf(p,p.copy(id=8,resolvers=listOf(DnsResolver("192.0.2.53"))))).isEmpty())
  check(ProfileDuplicates.withinImport(kinds+duplicate).size==4)
+ val taggedVless = v.copy(countryCode = "PL")
+ check(ProfileDuplicates.withinImport(listOf(taggedVless, v.copy(id = 9))) == listOf(taggedVless))
+ check(ProfileDuplicates.withinImport(listOf(taggedVless, v.copy(id = 9, vlessWsPath = "/other"))).size == 2)
  println("PASS four cores on one host retained; full-field equality, collection isolation, protected records and import dedup")
 }

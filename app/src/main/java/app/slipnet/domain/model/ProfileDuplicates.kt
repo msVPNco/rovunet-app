@@ -23,7 +23,9 @@ object ProfileDuplicates {
     /** Only called within a proposed collection; metadata from its native members wins. */
     fun withinImport(profiles: List<ServerProfile>): List<ServerProfile> {
         val seen = mutableSetOf<ServerProfile>()
-        return profiles.filter { p -> p.needsCredentials || seen.add(key(p).copy(collectionId="")) }
+        return profiles.filter { profile ->
+            profile.needsCredentials || seen.add(key(profile).copy(collectionId = "", countryCode = ""))
+        }
     }
     /**
      * Profiles of an import that are not already in the app. A profile counts as present when every
