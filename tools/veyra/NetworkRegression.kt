@@ -33,10 +33,14 @@ fun main() {
  val ctx=SSLContext.getInstance("TLS").apply{init(km.keyManagers,null,null)}
  val ssl=ctx.serverSocketFactory.createServerSocket(0) as SSLServerSocket
  thread(isDaemon=true){while(!ssl.isClosed)runCatching { val s=ssl.accept() as SSLSocket;thread(isDaemon=true){runCatching{s.use{it.startHandshake()}}} }}
- TlsSocketFactory("localhost",1000).createSocket("127.0.0.1",ssl.localPort).close()
- check(TransportTrust.request.value == null)
- TlsSocketFactory("localhost",1000).createSocket("127.0.0.1",ssl.localPort).close()
- check(TransportTrust.request.value == null) { "Certificate enrollment prompted" }
+ val privateTls = TlsSocketFactory("localhost", 1000)
+ check(runCatching { privateTls.createSocket("127.0.0.1", ssl.localPort).close() }.isFailure)
+ check(TransportTrust.request.value == null) { "Automatic connection requested private certificate approval" }
+ TransportTrust.allowPrompt = true
+ approve { privateTls.createSocket("127.0.0.1", ssl.localPort).close() }
+ TransportTrust.allowPrompt = false
+ privateTls.createSocket("127.0.0.1", ssl.localPort).close()
+ check(TransportTrust.request.value == null) { "An approved certificate prompted again" }
  check(runCatching { TlsSocketFactory("wrong.invalid",1000).createSocket("127.0.0.1",ssl.localPort) }.isFailure)
  TransportTrust.allowPrompt=false
  ssl.close()
