@@ -155,7 +155,10 @@ class CardInteractionDeviceTest {
         } }
         fun color(tag: String): androidx.compose.ui.graphics.Color {
             val layouts = mutableListOf<TextLayoutResult>()
-            compose.onNodeWithTag(tag, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val target = hasTestTag(tag)
+            val textLayout = SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)
+            compose.onNode((target or hasAnyAncestor(target)) and textLayout, useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
             return layouts.single().layoutInput.style.color
         }
         for (theme in listOf(DarkMode.LIGHT, DarkMode.DARK, DarkMode.AMOLED)) {

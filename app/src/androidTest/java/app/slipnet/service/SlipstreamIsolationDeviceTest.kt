@@ -71,10 +71,22 @@ class SlipstreamIsolationDeviceTest {
         val previousOwner = TunnelOperations.owner
         assertFalse(app.slipnet.tunnel.SlipstreamBridge.isClientRunning())
         app.slipnet.tunnel.SlipstreamBridge.proxyOnlyMode = true
-        val profile = app.slipnet.domain.model.ServerProfile(name = "Isolated synthetic probe", domain = "example.invalid")
+        val encoded = requireNotNull(InstrumentationRegistry.getArguments().getString("slipstreamFixture"))
+        val fixture = org.json.JSONObject(String(android.util.Base64.decode(encoded, android.util.Base64.DEFAULT), Charsets.UTF_8))
+        val profile = app.slipnet.domain.model.ServerProfile(
+            name = "Isolated synthetic probe",
+            domain = "example.invalid",
+            slipstreamCertificate = fixture.getString("certificate")
+        )
+        SlipstreamProbePool.use(context) { client ->
+            val port = java.net.ServerSocket(0).use { it.localPort }
+            assertTrue(client.start(profile.copy(slipstreamCertificate = ""), "127.0.0.1", 9, port).isFailure)
+        }
+        val certificatePath = app.slipnet.tunnel.SlipstreamCertificate.materialize(context, profile.slipstreamCertificate, profile.domain)
         val livePort = java.net.ServerSocket(0).use { it.localPort }
         app.slipnet.tunnel.SlipstreamBridge.startClient(profile.domain,
-            listOf(app.slipnet.tunnel.ResolverConfig("127.0.0.1", 9, false)), tcpListenPort = livePort).getOrThrow()
+            listOf(app.slipnet.tunnel.ResolverConfig("127.0.0.1", 9, false)),
+            tcpListenPort = livePort, certificatePath = certificatePath).getOrThrow()
         val jobs = (0..3).map { async(Dispatchers.IO) {
             SlipstreamProbePool.use(context) { client ->
                 pids.add(client.processId())
