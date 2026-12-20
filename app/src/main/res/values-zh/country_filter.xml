@@ -1,0 +1,6 @@
+<resources>
+    <string name="country_filter_label">国家：%1$s</string>
+    <string name="country_all">所有国家</string>
+    <string name="country_unknown">未知国家</string>
+    <string name="country_no_paths">没有匹配此国家的线路</string>
+</resources>

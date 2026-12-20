@@ -44,8 +44,8 @@ class SmartConnectionController @Inject constructor(
     fun cancel() { generation++; job?.cancel(); job = null; _status.value = Status() }
     fun clearResults() { _results.value = emptyMap() }
     private fun physicalNetwork(): String? = network?.let(PhysicalNetworkRoute::snapshot)
-    private suspend fun members(key: String) = repository.getAllProfiles().first().filter {
-        ProfileCollections.key(it) == key && !it.needsCredentials && !it.isExpired &&
+    private suspend fun members(key: String, country: String?) = repository.getAllProfiles().first().filter {
+        ProfileCollections.key(it) == key && CountryTag.matches(it.name, country) && !it.needsCredentials && !it.isExpired &&
             (it.boundDeviceId.isEmpty() || it.boundDeviceId == connection.getDeviceId()) && it.tunnelType != TunnelType.DOH
     }.sortedByDescending { it.lastConnectedAt }
     private fun record(profile: ServerProfile, value: Long?) {
@@ -77,7 +77,7 @@ class SmartConnectionController @Inject constructor(
         } finally { if (!ready) withContext(NonCancellable) { disconnectOwned(id) } }
     }
 
-    fun start(key: String, replaceCurrent: Boolean = false) {
+    fun start(key: String, replaceCurrent: Boolean = false, country: String? = null) {
         val selectedMode = mode(key)
         if (selectedMode == SmartPathPolicy.Mode.MANUAL || (!replaceCurrent && !connection.connectionState.value.isDisconnected)) return
         cancel()
@@ -93,7 +93,7 @@ class SmartConnectionController @Inject constructor(
                     ensureActive()
                 }
                 var current: ServerProfile? = null
-                val list = members(key)
+                val list = members(key, country)
                 val offset = (cursor[key] ?: 0).coerceAtMost((list.size - 1).coerceAtLeast(0))
                 val candidates = (list.drop(offset) + list.take(offset)).take(SmartPathPolicy.MAX_CANDIDATES)
                 cursor[key] = if (list.isEmpty()) 0 else (offset + candidates.size) % list.size
@@ -102,7 +102,7 @@ class SmartConnectionController @Inject constructor(
                     if (owner != generation) return@launch
                     if (physicalNetwork() == null) { _status.value = Status(message = R.string.alpha17_offline); return@launch }
                     _status.value = Status(true, R.string.alpha17_trying, index + 1, candidates.size)
-                    val profile = repository.getProfileById(candidate.id) ?: continue
+                    val profile = repository.getProfileById(candidate.id)?.takeIf { CountryTag.matches(it.name, country) } ?: continue
                     ownedSession = establish(profile)
                     if (ownedSession == 0L) continue
                     val stamp = physicalNetwork()
@@ -133,7 +133,7 @@ class SmartConnectionController @Inject constructor(
                         if (sample == null || !sample.health.unstable) { continue }
                         if (selectedMode == SmartPathPolicy.Mode.FAILOVER && sample.health.failed < 3) continue
                     }
-                    val options = if (!ProbeBypass.allows(ownedSession)) emptyList() else members(key).filter {
+                    val options = if (!ProbeBypass.allows(ownedSession)) emptyList() else members(key, country).filter {
                         it.id != active.id && probe.supports(it) && SmartPathPolicy.independentCandidatesCompatible(active, it)
                     }
                     val start = (cursor[key] ?: 0).coerceAtMost((options.size - 1).coerceAtLeast(0))
@@ -187,7 +187,7 @@ class SmartConnectionController @Inject constructor(
                         established = false
                         disconnectOwned(ownedSession); ownedSession = 0
                         var recovered: ServerProfile? = null
-                        for (candidate in members(key).filter { it.id != active.id }.take(SmartPathPolicy.MAX_CANDIDATES)) {
+                        for (candidate in members(key, country).filter { it.id != active.id }.take(SmartPathPolicy.MAX_CANDIDATES)) {
                             ensureActive()
                             if (owner != generation) break
                             ownedSession = establish(candidate)

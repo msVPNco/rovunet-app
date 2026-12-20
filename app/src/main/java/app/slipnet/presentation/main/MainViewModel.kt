@@ -119,6 +119,7 @@ data class MainUiState(
     val collectionConnect: Boolean = false,
     val collectionProgress: String = "",
     val selectedCollection: String? = null,
+    val countryFilter: String? = null,
     val manualProfileId: Long? = null,
     val sortByHttps: Boolean = false,
     val sortByReliability: Boolean = false,
@@ -309,10 +310,10 @@ class MainViewModel @Inject constructor(
     fun connectCollection(profile: ServerProfile) {
         if (_uiState.value.isPingRunning || _uiState.value.collectionPrompt) return
         selectCollection(profile)
-        val members = _uiState.value.profiles.filter { ProfileCollections.key(it) == ProfileCollections.key(profile) }
+        val members = visibleProfiles().filter { ProfileCollections.key(it) == ProfileCollections.key(profile) }
         if (automaticMode(profile) == app.slipnet.domain.model.SmartPathPolicy.Mode.MANUAL)
             preferredProfile(members)?.let { connect(it) }
-        else smartConnections.start(ProfileCollections.key(profile), replaceCurrent = true)
+        else smartConnections.start(ProfileCollections.key(profile), replaceCurrent = true, country = _uiState.value.countryFilter)
     }
     fun addFreeTor() { viewModelScope.launch {
         val name = app.slipnet.presentation.theme.RovunetStrings.localizedContext(appContext).getString(app.slipnet.R.string.alpha17_free_tor)
@@ -593,7 +594,7 @@ class MainViewModel @Inject constructor(
         if (profile == null && _uiState.value.manualProfileId == null) {
             selectedMembers().firstOrNull()?.let { selected ->
                 if (automaticMode(selected) != app.slipnet.domain.model.SmartPathPolicy.Mode.MANUAL) {
-                    smartConnections.start(ProfileCollections.key(selected), replaceCurrent = connectionManager.connectionState.value is ConnectionState.Connected)
+                    smartConnections.start(ProfileCollections.key(selected), replaceCurrent = connectionManager.connectionState.value is ConnectionState.Connected, country = _uiState.value.countryFilter)
                     return
                 }
             }
@@ -731,6 +732,15 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    fun setCountryFilter(country: String?) {
+        val state = _uiState.value
+        if (state.isPingRunning || state.collectionPrompt || state.smartStatus.running) return
+        _uiState.value = state.copy(countryFilter = country)
+    }
+
+    private fun visibleProfiles(state: MainUiState = _uiState.value): List<ServerProfile> =
+        app.slipnet.domain.model.CountryTag.filter(state.profiles, state.countryFilter) { it.name }
+
     fun preferredProfile(collection: List<ServerProfile>): ServerProfile? {
         val first = collection.firstOrNull() ?: return null
         val id = ConnectionChoice.rememberedPath(ProfileCollections.key(first), manualChoices, collection)
@@ -742,7 +752,7 @@ class MainViewModel @Inject constructor(
     fun selectCollection(profile: ServerProfile) {
         if (_uiState.value.isPingRunning || _uiState.value.collectionPrompt) return
         val key = ProfileCollections.key(profile)
-        val members = _uiState.value.profiles.filter { ProfileCollections.key(it) == key }
+        val members = visibleProfiles().filter { ProfileCollections.key(it) == key }
         if (members.isEmpty()) return
         val remembered = ConnectionChoice.rememberedPath(key, manualChoices, members)
         _uiState.value = _uiState.value.copy(selectedCollection = key, manualProfileId = remembered)
@@ -1238,7 +1248,7 @@ class MainViewModel @Inject constructor(
         val state = _uiState.value
         val key = state.selectedCollection ?: state.activeProfile?.let { ProfileCollections.key(it) }
             ?: state.profiles.firstOrNull()?.let { ProfileCollections.key(it) }
-        return state.profiles.filter { ProfileCollections.key(it) == key }
+        return visibleProfiles(state).filter { ProfileCollections.key(it) == key }
     }
 
     fun pingAllProfiles() { runCollection(connectAfter = false) }
@@ -1246,7 +1256,7 @@ class MainViewModel @Inject constructor(
     fun pingCollection(profile: ServerProfile, detailed: Boolean = false) {
         if (_uiState.value.isPingRunning || _uiState.value.collectionPrompt) return
         val key = ProfileCollections.key(profile)
-        val manual = ConnectionChoice.rememberedPath(key, manualChoices, _uiState.value.profiles)
+        val manual = ConnectionChoice.rememberedPath(key, manualChoices, visibleProfiles())
         _uiState.value = _uiState.value.copy(selectedCollection = key, manualProfileId = manual)
         runCollection(connectAfter = false, detailed = detailed)
     }
@@ -1340,7 +1350,7 @@ class MainViewModel @Inject constructor(
         val members = selected.filter { !it.needsCredentials && !it.isExpired && it.tunnelType.isAvailable() }
         if (members.isEmpty()) { _uiState.value = _uiState.value.copy(error = "Select a collection with an available, unexpired profile"); return }
         val ordered = ProfileCollections.ordered(members.filter { ProfileCollections.isDns(it) == dnsOnly }, _uiState.value.pingResults)
-        val batchKey = ProfileCollections.key(members.first()) + ":" + dnsOnly
+        val batchKey = ProfileCollections.key(members.first()) + ":" + dnsOnly + ":" + (_uiState.value.countryFilter ?: "*")
         val offset = (testBatchOffsets[batchKey] ?: 0).coerceAtMost((ordered.size - 1).coerceAtLeast(0))
         val candidates = (ordered.drop(offset) + ordered.take(offset)).take(50)
         val originalResults = _uiState.value.pingResults

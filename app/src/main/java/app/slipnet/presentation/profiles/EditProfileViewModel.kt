@@ -1400,13 +1400,14 @@ class EditProfileViewModel @Inject constructor(
                     _uiState.value = _uiState.value.copy(isSaving = false, error = editorMessage(message))
                     return@launch
                 }
-                val raw = form.encode(state.name.trim())
-                val parsed = app.slipnet.core.CoreLink.parse(raw)
                 val previous = state.profileId?.let { getProfileByIdUseCase(it) }
+                val name = if (state.coreAsCopy) state.name.trim() else app.slipnet.domain.model.CountryTag.preservePanel(previous?.name.orEmpty(), state.name.trim())
+                val raw = form.encode(name)
+                val parsed = app.slipnet.core.CoreLink.parse(raw)
                 require(previous?.isLocked != true) { "Unlock this profile before editing" }
                 val base = if (state.coreAsCopy) ServerProfile(name = state.name.trim())
                     else previous ?: ServerProfile(name = state.name.trim())
-                val profile = base.copy(name = state.name.trim(), domain = parsed.host,
+                val profile = base.copy(name = name, domain = parsed.host,
                     tunnelType = TunnelType.XRAY, coreLink = raw, updatedAt = System.currentTimeMillis())
                 val savedId = saveProfileUseCase(profile)
                 if (previous == null || state.coreAsCopy) setActiveProfileUseCase(savedId)
@@ -1710,7 +1711,7 @@ class EditProfileViewModel @Inject constructor(
                     tcpListenHost = existing?.tcpListenHost ?: "127.0.0.1",
                     tcpListenPort = existing?.tcpListenPort ?: 1080,
                     id = state.profileId ?: 0,
-                    name = state.name.trim(),
+                    name = app.slipnet.domain.model.CountryTag.preservePanel(existing?.name.orEmpty(), state.name.trim()),
                     domain = state.domain.trim(),
                     resolvers = resolversList,
                     authoritativeMode = state.authoritativeMode,

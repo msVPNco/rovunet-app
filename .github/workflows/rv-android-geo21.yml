@@ -1,0 +1,89 @@
+name: Android country filter and scoped paths
+
+on:
+  push:
+    branches: [rv-android-geo21-test]
+
+permissions:
+  contents: read
+
+jobs:
+  status-room:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      ANDROID_SERIAL: emulator-5554
+      IMAGE: system-images;android-30;google_apis;x86_64
+    steps:
+      - name: Check out tested PR head
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Prepare official SDK and JVM tools
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
+          echo "ANDROID_USER_HOME=$RUNNER_TEMP/rovunet-status-android" >> "$GITHUB_ENV"
+          echo "ANDROID_AVD_HOME=$RUNNER_TEMP/rovunet-status-android/avd" >> "$GITHUB_ENV"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platform-tools' 'platforms;android-36' 'build-tools;35.0.0' 'build-tools;36.0.0' 'ndk;29.0.14206865' emulator "$IMAGE"
+      - name: Reuse verified Gradle inputs
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/wrapper
+            ~/.gradle/verified-inputs
+            ~/.gradle/verified-maven
+          key: gradle-verified-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'tools/veyra/prepare-gradle.py') }}
+      - name: Prepare pinned bindings and released native input for Room-only tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/veyra/prepare-gradle.py
+          python3 tools/veyra/prepare-native.py --bindings-only
+          gh api repos/msVPNco/rovunet-app/releases/assets/742632542 -H 'Accept: application/octet-stream' > "$RUNNER_TEMP/alpha20-public.apk"
+          python3 - <<'PY'
+          import hashlib,os,pathlib,zipfile
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])/'alpha20-public.apk'
+          assert hashlib.sha256(p.read_bytes()).hexdigest()=='930687063ffd7109cddff9ec798d988d1c2f129a806a8f861ff2da55d5d82d12'
+          with zipfile.ZipFile(p) as z:
+              for n in z.namelist():
+                  if n.startswith('lib/') and n.endswith('.so') and not any(x in n for x in ['libandroidx.graphics.path','libdatastore_shared_counter']):
+                      parts=pathlib.PurePosixPath(n).parts
+                      assert len(parts)==3 and parts[1] in {'arm64-v8a','armeabi-v7a','x86_64'}
+                      out=pathlib.Path('app/src/main/jniLibs')/parts[1]/parts[2]
+                      out.parent.mkdir(parents=True,exist_ok=True);out.write_bytes(z.read(n))
+          print('Pinned released native input reused for isolated Room tests; no native rebuild or traffic acceptance.')
+          PY
+      - name: Compile app and run country/domain unit tests
+        run: |
+          bash gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx6g -Dfile.encoding=UTF-8" :app:testFullDebugUnitTest :app:assembleFullDebug :app:assembleFullDebugAndroidTest -ProvunetVerifiedBuildInputs=true -PveyraPrebuiltNative=true -ProvunetDeviceCandidate=true --stacktrace
+      - name: Exercise country filter on accelerated Android
+        run: |
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          mkdir -p "$ANDROID_USER_HOME" "$ANDROID_AVD_HOME"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name rovunet-status-ci --path "$ANDROID_AVD_HOME/rovunet-status-ci.avd" --package "$IMAGE" --device pixel <<< no
+          "$ANDROID_HOME/emulator/emulator" -avd rovunet-status-ci -accel on -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/status-emulator.log" 2>&1 &
+          emulator_pid=$!
+          trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
+          timeout 360 bash -c 'until [[ $(adb -s "$ANDROID_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d "\r") == 1 ]]; do sleep 2; done' || { tail -60 "$RUNNER_TEMP/status-emulator.log"; exit 1; }
+          adb -s "$ANDROID_SERIAL" shell wm dismiss-keyguard
+          adb -s "$ANDROID_SERIAL" install -r app/build/outputs/apk/full/debug/*-full-debug-universal.apk
+          adb -s "$ANDROID_SERIAL" install -r app/build/outputs/apk/androidTest/full/debug/*-androidTest.apk
+          adb -s "$ANDROID_SERIAL" shell am instrument -w -r -e class app.slipnet.presentation.main.CountryFilterDeviceTest app.veyra.client.candidate.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/country-device.txt"
+          grep -Eq 'OK \(1 tests?\)' "$RUNNER_TEMP/country-device.txt"
+          ! grep -Eq 'FAILURES|INSTRUMENTATION_FAILED|Process crashed' "$RUNNER_TEMP/country-device.txt"
+      - name: Retain actual country test results
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: android-country-test-results
+          path: |
+            app/build/test-results/testFullDebugUnitTest/
+            ${{ runner.temp }}/country-device.txt
+            ${{ runner.temp }}/status-emulator.log
+          if-no-files-found: warn
+          retention-days: 5

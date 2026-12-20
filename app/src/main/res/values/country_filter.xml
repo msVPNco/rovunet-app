@@ -1,0 +1,6 @@
+<resources>
+    <string name="country_filter_label">Country: %1$s</string>
+    <string name="country_all">All countries</string>
+    <string name="country_unknown">Unknown country</string>
+    <string name="country_no_paths">No paths match this country</string>
+</resources>

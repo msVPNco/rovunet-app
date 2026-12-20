@@ -274,7 +274,17 @@ class SubscriptionRepository @Inject constructor(
             val local = row?.let(mapper::toDomain)
             // A locally edited/locked row is retained in full, never silently overwritten.
             if (local != null && (local.needsCredentials || local.collectionId != preview.source.id || local.isLocked || digest(local) != saved?.getString("digest"))) {
-                if (local.collectionId == preview.source.id) db.profileDao().updateMembership(local.id, local.collectionId, resolvedName)
+                if (local.collectionId == preview.source.id) {
+                    // Country metadata may change independently from a local alias or edited endpoint.
+                    val tag = app.slipnet.domain.model.CountryTag
+                    val hadPanelTag = saved?.optBoolean("panelCountry", false) == true
+                    val hasPanelTag = tag.panelCountry(remote.name).isNotEmpty()
+                    val nextName = if (hasPanelTag || hadPanelTag) tag.updatePanelName(local.name, remote.name) else local.name
+                    if (!local.needsCredentials && !local.isLocked && nextName != local.name)
+                        db.profileDao().updateProfile(mapper.toEntity(local.copy(name = nextName, collectionName = resolvedName)))
+                    else db.profileDao().updateMembership(local.id, local.collectionId, resolvedName)
+                    saved?.put("panelCountry", hasPanelTag)
+                }
                 members.put(saved)
             } else {
                 val profile = remote.copy(id = row?.id ?: 0, collectionId = preview.source.id,
@@ -290,7 +300,8 @@ class SubscriptionRepository @Inject constructor(
                         } else db.profileDao().updateProfile(mapper.toEntity(profile))
                         row.id
                     }
-                members.put(JSONObject().put("key", key).put("id", id).put("digest", newDigest))
+                members.put(JSONObject().put("key", key).put("id", id).put("digest", newDigest)
+                    .put("panelCountry", app.slipnet.domain.model.CountryTag.panelCountry(profile.name).isNotEmpty()))
             }
         }
         val incoming = preview.profiles.map { it.first }.toSet()

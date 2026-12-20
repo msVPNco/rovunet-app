@@ -155,6 +155,7 @@ import app.slipnet.presentation.common.components.AboutDialogContent
 import app.slipnet.presentation.common.components.ProfileListItem
 import app.slipnet.presentation.theme.rv
 import app.slipnet.domain.model.ProfileCollections
+import app.slipnet.domain.model.CountryTag
 import app.slipnet.domain.model.ConnectionChoice.CardTap
 import app.slipnet.presentation.common.components.QrCodeDialog
 import app.slipnet.presentation.common.icons.TorIcon
@@ -954,7 +955,17 @@ private fun MainScreenContent(
                                         uiState.dataPathState, uiState.dataPathNoticeUntilElapsedMs, android.os.SystemClock.elapsedRealtime())) item(key = "data-path-check") {
                                     DataPathCheckCard(uiState.dataPathState)
                                 }
-                                uiState.profiles.groupBy { ProfileCollections.key(it) }.values.forEach { collection ->
+                                item(key = "country-filter") {
+                                    CountryFilterControl(uiState.profiles, uiState.countryFilter,
+                                        enabled = !uiState.isPingRunning && !uiState.collectionPrompt && !uiState.smartStatus.running,
+                                        onSelect = viewModel::setCountryFilter)
+                                }
+                                val visible = CountryTag.filter(uiState.profiles, uiState.countryFilter) { it.name }
+                                if (visible.isEmpty()) item(key = "no-country-paths") {
+                                    Text(androidx.compose.ui.res.stringResource(app.slipnet.R.string.country_no_paths),
+                                        modifier = Modifier.padding(16.dp))
+                                }
+                                visible.groupBy { ProfileCollections.key(it) }.values.forEach { collection ->
                                     val representative = collection.first()
                                     val collectionKey = ProfileCollections.key(representative)
                                     val selected = collectionKey == uiState.selectedCollection
