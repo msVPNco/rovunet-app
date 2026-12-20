@@ -1,4 +1,4 @@
-name: Rovunet Windows RV-WIN-012
+name: Rovunet Windows RV-WIN-013
 on:
   push:
     branches: [rv-win-008-test]
@@ -29,13 +29,18 @@ jobs:
         run: ./rv008/pages.ps1
       - name: Install pinned NSIS
         run: choco install nsis --version=3.09 --allow-downgrade --yes --no-progress
-      - name: Build candidate
+      - name: Build candidate with official public Rovunet Free
+        env:
+          ROVUNET_FREE_PUBLIC_JSON: ${{ secrets.ROVUNET_FREE_PUBLIC_JSON }}
         run: ./rv008/package.ps1
+      - name: Actual Preview.11 to Preview.17 in-place upgrade
+        continue-on-error: true
+        run: ./rv008/upgrade.ps1
       - name: Candidate unsigned installer
         if: always() && hashFiles('work8/candidate/SHA256.txt') != ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: RV-WIN-012-unsigned-x64
+          name: RV-WIN-013-unsigned-x64
           path: work8/candidate/
           retention-days: 7
           if-no-files-found: error
@@ -64,7 +69,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: RV-WIN-012-reports
+          name: RV-WIN-013-reports
           path: |
             work8/reports/**/*.json
             work8/reports/**/*.error
@@ -81,7 +86,7 @@ jobs:
         run: |
           $ErrorActionPreference='Stop'
           $r='work8/reports'
-          foreach($name in @('setup-preview/result.json','setup-exercise/result.json','free-live.json')){
+          foreach($name in @('setup-preview/result.json','setup-exercise/result.json','free-live.json','upgrade17.json','public-free-live17.json')){
             $j=Get-Content "$r/$name" -Raw | ConvertFrom-Json
             if($j.passed -ne $true){throw "$name failed"}
           }
@@ -91,6 +96,8 @@ jobs:
           if(!$design.passed -or !$design.realWebView2 -or @($design.checks.PSObject.Properties|Where-Object {$_.Value -ne $true}).Count){throw 'Installed design checks failed'}
           if(!(Test-Path "$r/installed-design12/en-dark-1120.png") -or !(Test-Path "$r/installed-design12/en-dark-480.png")){throw 'Missing installed screenshots'}
           if(!(Test-Path 'work8/candidate/SHA256.txt')){throw 'No installer'}
+          $free=Get-Content "$r/public-free-build.json" -Raw|ConvertFrom-Json
+          if(!$free.enabled){throw 'Public Free not included'}
           foreach($name in @('free-udp11.json','free-tun11.json')){
             $j=Get-Content "$r/$name" -Raw | ConvertFrom-Json
             if($j.passed -ne $true){throw "$name did not pass"}

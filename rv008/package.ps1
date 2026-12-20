@@ -12,16 +12,30 @@ if($proc.ExitCode -ne 0){throw "Previous installer code $($proc.ExitCode)"}
 foreach($entry in (Get-ChildItem "$target/engines")){
   if($entry.Name -ne 'aether'){Copy-Item -LiteralPath $entry.FullName -Destination "$work/engines" -Recurse -Force}
 }
-# Do not leave the test registration from baseline in place.
-$proc=Start-Process "$target/Uninstall.exe" -ArgumentList '/S' -PassThru
-if(!$proc.WaitForExit(120000) -or $proc.ExitCode -ne 0){throw 'Baseline uninstall failed'}
-Start-Sleep -Seconds 4
-$nsis=Join-Path ${env:ProgramFiles(x86)} 'NSIS/makensis.exe'
-& "$work/source/scripts/package-windows.ps1" -Dotnet (Get-Command dotnet).Source -MakeNsis $nsis -EngineDirectory "$work/engines" -OutputDirectory "$work/output" -SourceRevision $env:GITHUB_SHA
+# Keep the real .11 installation intact for the in-place upgrade test.
+# Use the known, public, hash-pinned baseline's distributable trust metadata.
+# An owner-provisioned CI secret can instead supply a rotated public catalog key.
+$trustDir=New-Item -ItemType Directory "$work/trust-tool"
+Copy-Item rv008/Trust.cs,rv008/Trust.csproj $trustDir
+$trust=Join-Path $env:RUNNER_TEMP ("rovunet-public-free-"+[guid]::NewGuid().ToString("N")+".json")
+try{
+  if($env:ROVUNET_FREE_PUBLIC_JSON){
+    [IO.File]::WriteAllText($trust,$env:ROVUNET_FREE_PUBLIC_JSON)
+    Remove-Item Env:ROVUNET_FREE_PUBLIC_JSON
+    $origin='owner-provisioned'
+  }else{
+    dotnet run --project "$trustDir/Trust.csproj" -c Release -- "$target/Rovunet.dll" $trust
+    if($LASTEXITCODE){throw 'Public Free trust could not be recovered from the official release.'}
+    $origin='sha-pinned-public-preview11'
+  }
+  $nsis=Join-Path ${env:ProgramFiles(x86)} 'NSIS/makensis.exe'
+  & "$work/source/scripts/package-windows.ps1" -Dotnet (Get-Command dotnet).Source -MakeNsis $nsis -EngineDirectory "$work/engines" -OutputDirectory "$work/output" -SourceRevision $env:GITHUB_SHA -PublicFree -FreeSecretsPath $trust
+  @{enabled=$true;origin=$origin;baselineHash=(Get-FileHash $baseline).Hash}|ConvertTo-Json|Set-Content "$work/reports/public-free-build.json"
+}finally{Remove-Item -LiteralPath $trust -Force -ErrorAction SilentlyContinue}
 $setup="$work/output/setup/Rovunet.Setup.exe"
 if(!(Test-Path $setup)){throw 'Installer missing'}
 $dest=New-Item -ItemType Directory "$work/candidate"
-Copy-Item $setup (Join-Path $dest 'Rovunet-Windows-0.2.5-preview.16-x64-Setup.exe')
+Copy-Item $setup (Join-Path $dest 'Rovunet-Windows-0.2.5-preview.17-x64-Setup.exe')
 Copy-Item "$work/output/SOURCE-SHA256.json" $dest
 Copy-Item "$work/output/setup-sha256.json" $dest
-(Get-FileHash "$dest/Rovunet-Windows-0.2.5-preview.16-x64-Setup.exe").Hash | Set-Content "$dest/SHA256.txt"
+(Get-FileHash "$dest/Rovunet-Windows-0.2.5-preview.17-x64-Setup.exe").Hash | Set-Content "$dest/SHA256.txt"

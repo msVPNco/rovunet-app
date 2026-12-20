@@ -16,6 +16,9 @@ try{
     Write-Host "Installed design test exit=$($p.ExitCode)"
     (Get-FileHash "$target/HtmlShell/app.css").Hash | Set-Content "$design/installed-css-sha256.txt"
     if((Get-FileHash "$target/HtmlShell/app.css").Hash -ne (Get-FileHash "$work/source/src/Rovunet.Desktop/HtmlShell/app.css").Hash){throw 'Installed CSS differs from reviewed source'}
+    $p=Start-Process "$target/Rovunet.exe" -ArgumentList @('--ui-free-catalog17',('"'+"$folder/public-free-live17.json"+'"')) -PassThru
+    if(!$p.WaitForExit(600000)){$p.Kill($true);throw 'Official free catalog test timeout'}
+    Write-Host "Official Free live test exit=$($p.ExitCode)"
     $service=Get-Service RovunetNetwork -ErrorAction SilentlyContinue
     if(!$service -or $service.Status -ne 'Running'){
         $p=Start-Process "$target/Rovunet.NetworkBroker.exe" -ArgumentList '--install-service' -PassThru
