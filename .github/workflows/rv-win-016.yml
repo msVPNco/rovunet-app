@@ -3,6 +3,9 @@ on:
   push:
     branches: [rv-win-016-test]
     paths: ['rv008/**', '.github/workflows/rv-win-016.yml']
+concurrency:
+  group: rovunet-windows-rv016-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
