@@ -33,9 +33,6 @@ jobs:
         env:
           ROVUNET_FREE_PUBLIC_JSON: ${{ secrets.ROVUNET_FREE_PUBLIC_JSON }}
         run: ./rv008/package.ps1
-      - name: Real Windows speed and accuracy comparison (80 same-path profiles)
-        continue-on-error: true
-        run: ./rv008/benchmark18.ps1
       - name: Actual Preview.11 to Preview.18 in-place upgrade
         continue-on-error: true
         run: ./rv008/upgrade.ps1
@@ -68,6 +65,10 @@ jobs:
       - name: Installed design, real TUN and UDP (disposable runner)
         continue-on-error: true
         run: ./rv008/network11.ps1
+      - name: Real Windows speed and accuracy comparison (80 same-path profiles)
+        timeout-minutes: 30
+        continue-on-error: true
+        run: ./rv008/benchmark18.ps1
       - name: Reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
