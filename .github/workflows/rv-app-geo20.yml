@@ -1,0 +1,47 @@
+name: Rovunet Windows panel country compatibility
+on:
+  push:
+    branches: [rv-app-geo20-test]
+    paths: ['rv008/geo20/**', '.github/workflows/rv-app-geo20.yml']
+permissions:
+  contents: read
+jobs:
+  country:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: rv008
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          dotnet-version: '10.0.403'
+      - name: Materialize exact Preview19 source and apply checked country patch
+        run: |
+          ./rv008/prepare.ps1
+          python rv008/geo20/apply.py work8/source
+          if($LASTEXITCODE){throw 'Country overlay validation failed'}
+      - name: Compile and run domain and catalog regressions including country names
+        run: ./rv008/build.ps1
+      - name: Actual WPF and WebView2 suites
+        run: ./rv008/pages.ps1
+      - name: Reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: RV-APP-GEO20-reports
+          path: |
+            work8/reports/**/*.json
+            work8/reports/**/*.error
+            !work8/reports/**/webview-data/**
+            !work8/reports/**/private-fixture/**
+            !work8/reports/**/store/**
+          retention-days: 7
+      - name: Require actual UI pass
+        run: |
+          $pages=Get-Content 'work8/reports/pages.json' -Raw | ConvertFrom-Json
+          if(@($pages).Count -ne 6 -or @($pages|Where-Object {$_.passed -ne $true}).Count){throw 'UI suites failed'}
