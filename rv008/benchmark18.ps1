@@ -18,6 +18,7 @@ try{
   dotnet build rv008/speed18/diag/Proof.csproj -c Release -p:CandidateRoot="$target" -o "$work/engine-proof"
   if($LASTEXITCODE){throw 'Diagnostic build failed'}
   Copy-Item "$work/engine-proof/RovunetBatchDiagnostic18.*" -Destination $target
+  Copy-Item "$target/Rovunet.runtimeconfig.json" "$target/RovunetBatchDiagnostic18.runtimeconfig.json" -Force
   try{
     & "$target/RovunetBatchDiagnostic18.exe" "$work/reports/engine18.json"
     if($LASTEXITCODE){Write-Warning 'Controlled engine proof failed; report retained for final gate'}

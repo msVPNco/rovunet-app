@@ -29,7 +29,7 @@ public sealed partial class MainWindow
                 checks[name+"_complete"]=result.Completed==count&&!result.Cancelled&&result.Error.Length==0;
                 checks[name+"_real_https"]=result.Passed>0;
                 if(!legacy)checks["shared_core_used"]=result.SharedCores>0;
-                if(previous==null)previous=verified;else agreement=members.Count(p=>previous.Contains(p.Id)==verified.Contains(p.Id));
+                if(previous==null)previous=verified;else {agreement=members.Count(p=>previous.Contains(p.Id)==verified.Contains(p.Id));checks["all_previously_verified_recovered"]=previous.IsSubsetOf(verified);}
                 samples.Add(new{name,ms=watch.Elapsed.TotalMilliseconds,firstVerifiedMs=result.FirstPassMs,verified=result.Passed,completed=result.Completed,result.SharedCores,result.LegacyProbes,result.SequentialRetries});
             }
             checks["system_proxy_unchanged"]=new WinInetProxy().Read()==before;
@@ -39,8 +39,8 @@ public sealed partial class MainWindow
             if(currentCollection is{Running:true}){CancelCollectionTest();try{await collectionTask!.WaitAsync(TimeSpan.FromSeconds(20));}catch{checks["cleanup"]=false;}}
             benchmarkLegacy18=benchmarkActual18=false;networkFixtureMode=false;storeSaveFixture28=null;
         }
-        // Public egress may fluctuate between rounds. Report observed agreement;
-        // strict accuracy acceptance is based on the deterministic mixed TLS proof.
+        // Report observed agreement; additionally require the candidate to recover
+        // all preceding positive samples on this real network round.
         bool passed=checks.Count>=7&&checks.Values.All(x=>x);
         File.WriteAllText(report,JsonSerializer.Serialize(new{passed,checks,count,agreement,samples,error,scope="signed Rovunet Free / real remote TLS / same catalog and destination, no raw links or credentials"},new JsonSerializerOptions{WriteIndented=true}));
         return passed;

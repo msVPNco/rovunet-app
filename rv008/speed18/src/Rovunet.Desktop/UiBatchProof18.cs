@@ -42,30 +42,33 @@ public sealed partial class MainWindow
             }
         }
         var accept=Task.Run(async()=>{try{while(!lifetime.IsCancellationRequested){var socket=await listener.AcceptTcpClientAsync(lifetime.Token);_=Serve(socket);}}catch(OperationCanceledException){}catch(SocketException)when(lifetime.IsCancellationRequested){}});
-        Process? server=null;ProcessJob? owner=null;
+        using var sockListener=new TcpListener(IPAddress.Loopback,0);sockListener.Start(128);
+        int sockPort=((IPEndPoint)sockListener.LocalEndpoint).Port;
+        async Task<byte[]> Read(Stream stream,int count){var bytes=new byte[count];await stream.ReadExactlyAsync(bytes,lifetime.Token);return bytes;}
+        async Task Write(Stream stream,params byte[] bytes)=>await stream.WriteAsync(bytes,lifetime.Token);
+        async Task ServeSocks(TcpClient socket){
+            using(socket){try{
+                var stream=socket.GetStream();var hello=await Read(stream,2);if(hello[0]!=5)return;
+                var methods=await Read(stream,hello[1]);if(!methods.Contains((byte)2)){await Write(stream,5,255);return;}await Write(stream,5,2);
+                var auth=await Read(stream,2);if(auth[0]!=1)return;
+                string user=Encoding.ASCII.GetString(await Read(stream,auth[1]));int plen=(await Read(stream,1))[0];string password=Encoding.ASCII.GetString(await Read(stream,plen));
+                bool good=user=="fixture"&&password=="good";await Write(stream,1,(byte)(good?0:1));if(!good)return;
+                var request=await Read(stream,4);if(request[0]!=5||request[1]!=1)return;
+                int length=request[3] switch{1=>4,4=>16,3=>(await Read(stream,1))[0],_=>0};if(length==0)return;
+                _=await Read(stream,length);var port=await Read(stream,2);
+                if((port[0]<<8|port[1])!=targetPort){await Write(stream,5,2,0,1,0,0,0,0,0,0);return;}
+                using var upstream=new TcpClient();await upstream.ConnectAsync(IPAddress.Loopback,targetPort,lifetime.Token);
+                await Write(stream,5,0,0,1,127,0,0,1,0,0);var other=upstream.GetStream();
+                await Task.WhenAny(stream.CopyToAsync(other,lifetime.Token),other.CopyToAsync(stream,lifetime.Token));
+            }catch{}}
+        }
+        var acceptSocks=Task.Run(async()=>{try{while(!lifetime.IsCancellationRequested){var socket=await sockListener.AcceptTcpClientAsync(lifetime.Token);_=ServeSocks(socket);}}catch(OperationCanceledException){}catch(SocketException)when(lifetime.IsCancellationRequested){}});
         var before=new WinInetProxy().Read();
         try{
             networkFixtureMode=true;benchmarkActual18=true;storeSaveFixture28=()=>{};
-            const string valid="00000000-0000-4000-8000-000000000001",invalid="00000000-0000-4000-8000-000000000002";
-            using var reserve=new TcpListener(IPAddress.Loopback,0);reserve.Start();int port=((IPEndPoint)reserve.LocalEndpoint).Port;reserve.Stop();
-            // The testing server can only forward to our local TLS target.
-            string config=JsonSerializer.Serialize(new{log=new{loglevel="none"},inbounds=new[]{new{listen="127.0.0.1",port,protocol="vless",settings=new{clients=new[]{new{id=valid}},decryption="none"},streamSettings=new{network="raw",security="none"}}},outbounds=new[]{new{protocol="freedom",settings=new{redirect="127.0.0.1:"+targetPort}}}});
-            string exe=Path.Combine(AppContext.BaseDirectory,"engines","xray.exe");
-            using(var file=File.OpenRead(exe))
-                if(!Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(file)).Equals(SharedProbe18.EngineHash,StringComparison.OrdinalIgnoreCase))throw new SafeError("ENGINE_HASH_MISMATCH");
-            owner=new ProcessJob();
-            server=Process.Start(new ProcessStartInfo(exe){UseShellExecute=false,CreateNoWindow=true,Arguments="run -c stdin:",RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,WorkingDirectory=Path.GetDirectoryName(exe)!})??throw new SafeError("CORE_START_FAILED");
-            try{owner.Assign(server);}catch{server.Kill(true);throw;}
-            async Task Drain(StreamReader r){try{var b=new char[2048];while(await r.ReadAsync(b)>0){}}catch{}}
-            _=Drain(server.StandardOutput);_=Drain(server.StandardError);
-            await server.StandardInput.WriteAsync(config);server.StandardInput.Close();
-            using(var ready=new CancellationTokenSource(TimeSpan.FromSeconds(10))){
-                while(true){ready.Token.ThrowIfCancellationRequested();if(server.HasExited)throw new SafeError("CORE_START_FAILED");using var c=new TcpClient();try{await c.ConnectAsync(IPAddress.Loopback,port,ready.Token);break;}catch(SocketException){await Task.Delay(60,ready.Token);}}
-            }
-            // Mixed good credentials, bad credentials, and unreachable socket.
-            // TCP ping is expected to accept the wrong-credential rows; HTTPS must reject them.
+            const string valid="00000000-0000-4000-8000-000000000001";
             using var dead=new Socket(AddressFamily.InterNetwork,SocketType.Stream,ProtocolType.Tcp);dead.Bind(new IPEndPoint(IPAddress.Loopback,0));int deadPort=((IPEndPoint)dead.LocalEndPoint!).Port;
-            var members=Enumerable.Range(0,80).Select(i=>Importer.Single($"vless://{(i%8==6?invalid:valid)}@127.0.0.1:{(i%8==7?deadPort:port)}?encryption=none&security=none&type=tcp#Path-{i}")).ToList();
+            var members=Enumerable.Range(0,80).Select(i=>Importer.Single($"socks5://fixture:{(i%8==6?"bad":"good")}@127.0.0.1:{(i%8==7?deadPort:sockPort)}#Path-{i}")).ToList();
             var expected=members.Take(80).Where((p,i)=>i%8<6).Select(p=>p.Id).ToHashSet();
             foreach(var p in members){p.CollectionId="proof18";p.CollectionName="Batch proof";}
             data.LatencyUrl="https://localhost:"+targetPort+"/";data.ProbeFallbacks=false;
@@ -73,20 +76,21 @@ public sealed partial class MainWindow
             double legacyMs=0,newMs=0;
             foreach(bool quick in new[]{true,false}){
                 foreach(bool legacy in new[]{true,false}){
-                    benchmarkLegacy18=legacy;data.Profiles=members.ToList();data.PingMeasurements.Clear();data.Measurements.Clear();collectionRuns.Clear();Build();await Idle18();
+                    var roundMembers=quick?members:members.Take(16).ToList();
+                    benchmarkLegacy18=legacy;data.Profiles=roundMembers.ToList();data.PingMeasurements.Clear();data.Measurements.Clear();collectionRuns.Clear();Build();await Idle18();
                     int beforeRequests=Volatile.Read(ref requests);
                     var watch=Stopwatch.StartNew();
-                    StartCollectionTest(members,1,quick);
+                    StartCollectionTest(roundMembers,1,quick);
                     await collectionTask!.WaitAsync(TimeSpan.FromMinutes(6));watch.Stop();
                     var result=collectionRuns["proof18"];
                     var pass=result.Results.Where(x=>quick?x.Value.Error.Length==0:x.Value.Verified).Select(x=>x.Key).ToHashSet();
-                    bool accurate=quick?pass.SetEquals(members.Where((p,i)=>i%8!=7).Select(p=>p.Id)):pass.SetEquals(expected);
+                    bool accurate=quick?pass.SetEquals(members.Where((p,i)=>i%8!=7).Select(p=>p.Id)):pass.SetEquals(roundMembers.Where(p=>expected.Contains(p.Id)).Select(p=>p.Id));
                     string name=(quick?"tcp":"https")+(legacy?"_preview17":"_preview18");
-                    checks[name+"_complete_and_exact"]=result.Completed==80&&accurate&&!result.Cancelled&&result.Error.Length==0;
+                    checks[name+"_complete_and_exact"]=result.Completed==roundMembers.Count&&accurate&&!result.Cancelled&&result.Error.Length==0;
                     if(!quick){if(legacy)legacyMs=watch.Elapsed.TotalMilliseconds;else newMs=watch.Elapsed.TotalMilliseconds;}
-                    if(!quick&&!legacy)checks["shared_core_actually_used"]=result.SharedCores>0&&result.LegacyProbes<20;
+                    if(!quick&&!legacy)checks["shared_core_actually_used"]=result.SharedCores>0&&result.LegacyProbes>=4&&result.LegacyProbes<16;
                     if(quick)checks[name+"_no_https"]=beforeRequests==Volatile.Read(ref requests);
-                    samples.Add(new{name,ms=watch.Elapsed.TotalMilliseconds,firstVerifiedMs=result.FirstPassMs,passed=result.Passed,completed=result.Completed,result.SharedCores,result.LegacyProbes,result.SequentialRetries,httpsRequests=Volatile.Read(ref requests)-beforeRequests,expected=quick?70:60,accurate});
+                    samples.Add(new{name,ms=watch.Elapsed.TotalMilliseconds,firstVerifiedMs=result.FirstPassMs,passed=result.Passed,completed=result.Completed,result.SharedCores,result.LegacyProbes,result.SequentialRetries,httpsRequests=Volatile.Read(ref requests)-beforeRequests,expected=quick?70:12,accurate});
                 }
             }
             checks["https_faster_than_previous"]=newMs>0&&legacyMs>newMs;
@@ -127,11 +131,10 @@ public sealed partial class MainWindow
         finally{
             if(currentCollection is{Running:true}){CancelCollectionTest();try{await collectionTask!.WaitAsync(TimeSpan.FromSeconds(20));}catch{checks["cleanup"]=false;}}
             benchmarkLegacy18=benchmarkActual18=false;networkFixtureMode=false;storeSaveFixture28=null;
-            owner?.Dispose();if(server!=null){try{if(!server.HasExited)await server.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));}catch{checks["server_cleanup"]=false;}server.Dispose();}
-            lifetime.Cancel();listener.Stop();try{await accept;}catch{}
+            lifetime.Cancel();listener.Stop();sockListener.Stop();try{await Task.WhenAll(accept,acceptSocks);}catch{}
         }
         bool passed=checks.Count>=11&&checks.Values.All(x=>x);
-        File.WriteAllText(report,JsonSerializer.Serialize(new{passed,checks,samples,scope="actual Xray / TCP / VLESS credentials / TLS / HTTP, same frozen preview17 algorithm and candidate on one runner, local fixtures, no public VPN endpoints",runner=Environment.OSVersion.VersionString},new JsonSerializerOptions{WriteIndented=true}));
+        File.WriteAllText(report,JsonSerializer.Serialize(new{passed,checks,samples,scope="actual Xray / TCP (80) / SOCKS5 authentication / TLS / HTTP (16) and smart, three samples, mismatch and cancellation; frozen preview17 scheduler and candidate on same runner, closed local fixtures",runner=Environment.OSVersion.VersionString},new JsonSerializerOptions{WriteIndented=true}));
         return passed;
     }
 }

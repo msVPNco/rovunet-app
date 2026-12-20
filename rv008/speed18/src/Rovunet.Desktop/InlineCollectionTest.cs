@@ -116,7 +116,7 @@ public sealed partial class MainWindow
                     }
                     if(token.IsCancellationRequested)return;
                     bool passed=success==attempts;
-                    if(!passed&&retryUnverified&&retry.Count<3){
+                    if(!passed&&(groupCore!=null||(retryUnverified&&retry.Count<3))){
                         retry.Add(p.Id);
                         job.Pending[p.Id]="GROUP_WAIT_DIRECT";
                         RefreshProgress();
@@ -162,9 +162,17 @@ public sealed partial class MainWindow
                     else await Task.WhenAll(batch.Select(p=>Test(p,attempts==1)));
                 }
                 }
-                // Retain the bounded retry policy; retries never precede an untested
-                // higher/lower ranked initial candidate or overlap other agents.
-                foreach(var p in plan.Direct.Where(p=>retry.Contains(p.Id))){
+                // Recheck every unconfirmed shared route with its independent
+                // Agent, after the fast pass. Max three concurrent isolated agents;
+                // baseline and serial-only fallback retain their original retry policy.
+                var retryMembers=plan.Direct.Where(p=>retry.Contains(p.Id)).ToArray();
+                if(shared){
+                    foreach(var batch in CollectionProbePlan.DirectBatches(retryMembers,SupportsParallelProbe,3)){
+                        if(token.IsCancellationRequested)break;
+                        job.SequentialRetries+=batch.Length;
+                        await Task.WhenAll(batch.Select(p=>Test(p)));
+                    }
+                }else foreach(var p in retryMembers){
                     if(token.IsCancellationRequested)break;
                     job.SequentialRetries++;
                     await Test(p);

@@ -52,6 +52,7 @@ public sealed partial class MainWindow
                     }
                 }finally{race.Cancel();try{await Task.WhenAll(tasks);}catch(OperationCanceledException){}}
                 if(winner!=null)return winner;
+                fallback.AddRange(group);
             }
         }
         // Separate helper checks are limited to avoid unexpectedly starting
