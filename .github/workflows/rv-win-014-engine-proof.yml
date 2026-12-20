@@ -9,7 +9,7 @@ permissions:
 jobs:
   engine:
     runs-on: windows-2025
-    timeout-minutes: 18
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -25,43 +25,20 @@ jobs:
           $ErrorActionPreference='Stop'
           New-Item -ItemType Directory proof | Out-Null
           $headers=@{Authorization='Bearer '+$env:GH_TOKEN;Accept='application/vnd.github+json'}
-          Invoke-WebRequest -Uri 'https://api.github.com/repos/msVPNco/rovunet-app/actions/artifacts/17360126730/zip' -Headers $headers -OutFile proof/candidate.zip
-          if((Get-FileHash proof/candidate.zip).Hash -ne '3d750ee7d3a30eb509c9e35b69ec3d0678979fd9740a61989510a5dc0a48f7c4'){throw 'Artifact hash mismatch'}
+          Invoke-WebRequest -Uri 'https://api.github.com/repos/msVPNco/rovunet-app/actions/artifacts/17362407004/zip' -Headers $headers -OutFile proof/candidate.zip
+          if((Get-FileHash proof/candidate.zip).Hash -ne '8471e75e45b48775f4df6c8a9bd79bab8f8dbd7145a296f5804451b64de9ab2b'){throw 'Artifact hash mismatch'}
           Expand-Archive proof/candidate.zip proof/candidate
           $setup=(Resolve-Path proof/candidate/Rovunet-Windows-0.2.5-preview.18-x64-Setup.exe).Path
-          if((Get-FileHash $setup).Hash -ne 'e062f261b84b4ef7924363519c9df0c6c309f232aea251f5849f04895870b63c'){throw 'Installer hash mismatch'}
+          if((Get-FileHash $setup).Hash -ne '7e8f5a6ed2197e90f4018b87ba5093bbbcedd3c976396f3d358eed0891ce9d58'){throw 'Installer hash mismatch'}
           $target=Join-Path $env:RUNNER_TEMP 'Rovunet-Proof18'
           $p=Start-Process $setup -ArgumentList @('--install-elevated',('"' + $target + '"'),'0','1') -PassThru
           if(!$p.WaitForExit(300000) -or $p.ExitCode -ne 0){throw 'Installer failed'}
-      - name: Test byte-exact installed engine with known valid and invalid SOCKS credentials
-        timeout-minutes: 12
-        run: |
-          $ErrorActionPreference='Stop'
-          $target=Join-Path $env:RUNNER_TEMP 'Rovunet-Proof18'
-          $before=(Get-FileHash "$target/Rovunet.dll").Hash
-          dotnet build diagnostics/rv-win-014/Proof.csproj -c Release -p:CandidateRoot="$target" -o proof/bin
-          if($LASTEXITCODE){throw 'Diagnostic build failed'}
-          Copy-Item proof/bin/RovunetBatchDiagnostic18.* -Destination $target
-          if((Get-FileHash "$target/Rovunet.dll").Hash -ne $before){throw 'Installed app changed'}
-          $pfx=Join-Path $env:RUNNER_TEMP 'fixture18.pfx'
-          $cer="$pfx.cer";$cert=$null
-          try{
-            $cert=New-SelfSignedCertificate -DnsName localhost -CertStoreLocation Cert:\LocalMachine\My -NotAfter (Get-Date).AddDays(1) -KeyExportPolicy Exportable -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256
-            Export-PfxCertificate -Cert $cert -FilePath $pfx -Password (ConvertTo-SecureString 'fixture-only' -AsPlainText -Force) | Out-Null
-            Export-Certificate -Cert $cert -FilePath $cer | Out-Null
-            Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
-            $env:ROVUNET_TEST_PFX=$pfx
-            $report=Join-Path $pwd 'proof/engine18.json'
-            & dotnet "$target/RovunetBatchDiagnostic18.dll" $report
-            if($LASTEXITCODE){throw 'Engine proof failed'}
-          }finally{
-            Remove-Item Env:ROVUNET_TEST_PFX -ErrorAction SilentlyContinue
-            if($cert){Remove-Item "Cert:\LocalMachine\Root\$($cert.Thumbprint)" -ErrorAction SilentlyContinue;Remove-Item "Cert:\LocalMachine\My\$($cert.Thumbprint)" -ErrorAction SilentlyContinue}
-            Remove-Item $pfx,$cer -Force -ErrorAction SilentlyContinue
-          }
+      - name: Exact installed engine, UI and 3 network comparison rounds
+        timeout-minutes: 29
+        run: ./diagnostics/rv-win-014/repeat.ps1
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
           name: RV-WIN-014-engine-proof
-          path: proof/engine18.json
+          path: proof/*.json
           retention-days: 7

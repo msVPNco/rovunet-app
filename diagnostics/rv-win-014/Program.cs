@@ -15,7 +15,7 @@ using Rovunet.Platform;
 
 var checks=new Dictionary<string,bool>();var samples=new List<object>();string stage="setup",error="";
 var report=args[0];
-void Save(bool passed)=>File.WriteAllText(report,JsonSerializer.Serialize(new{passed,checks,samples,stage,error,scope="exact installed Preview.18 binary; original Preview.17 Agent-per-profile execution versus its real shared Xray engine; credential-controlled localhost SOCKS5 and trusted TLS 204 fixture"},new JsonSerializerOptions{WriteIndented=true}));
+void Save(bool passed)=>File.WriteAllText(report,JsonSerializer.Serialize(new{passed,checks,samples,stage,error,scope="exact installed Preview.18 binary; shared Xray engine only, credential-controlled localhost SOCKS5 and trusted TLS 204 fixture; paired legacy comparison is in the app UI proof"},new JsonSerializerOptions{WriteIndented=true}));
 using var lifetime=new CancellationTokenSource();
 using var tlsListener=new TcpListener(IPAddress.Loopback,0);tlsListener.Start(128);int tlsPort=((IPEndPoint)tlsListener.LocalEndpoint).Port;
 using var sockListener=new TcpListener(IPAddress.Loopback,0);sockListener.Start(128);int sockPort=((IPEndPoint)sockListener.LocalEndpoint).Port;
@@ -68,9 +68,8 @@ try{
  }
  var same=Profiles(16);
  stage="shared 16";var fast=await Test(same,false);samples.Add(new{name="preview18_shared16",fast.Ok,fast.Exact,fast.Ms,fast.CoreCount,fast.Errors,expected=12,count=16});checks["shared16_exact"]=fast.Exact==16&&fast.Ok==12&&fast.CoreCount==1;Save(false);
- stage="legacy 16";var legacy=await Test(same,true);samples.Add(new{name="preview17_legacy16",legacy.Ok,legacy.Exact,legacy.Ms,legacy.CoreCount,legacy.Errors,expected=12,count=16});checks["legacy16_exact"]=legacy.Exact==16&&legacy.Ok==12;checks["shared_faster"]=fast.Ms<legacy.Ms;Save(false);
  stage="shared 80";var big=await Test(Profiles(80),false);samples.Add(new{name="preview18_shared80",big.Ok,big.Exact,big.Ms,big.CoreCount,big.Errors,expected=60,count=80});checks["shared80_exact"]=big.Exact==80&&big.Ok==60&&big.CoreCount==5;
  checks["proxy_unchanged"]=before==new WinInetProxy().Read();stage="complete";
 }catch(Exception e){error=e is TargetInvocationException t&&t.InnerException!=null?t.InnerException.GetType().Name:e.GetType().Name;checks["exception"]=false;}
 finally{lifetime.Cancel();tlsListener.Stop();sockListener.Stop();try{await Task.WhenAll(a,b);}catch{}}
-bool passed=stage=="complete"&&checks.Count>=6&&checks.Values.All(x=>x);Save(passed);Console.WriteLine(File.ReadAllText(report));return passed?0:1;
+bool passed=stage=="complete"&&checks.Count>=4&&checks.Values.All(x=>x);Save(passed);Console.WriteLine(File.ReadAllText(report));return passed?0:1;
