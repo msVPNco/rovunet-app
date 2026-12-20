@@ -37,7 +37,12 @@ internal fun CountryFilterControl(profiles: List<ServerProfile>, country: String
             val options = listOf<String?>(null) + (counts.keys + listOfNotNull(country)).distinct()
                 .sortedWith(compareBy<String> { it.isEmpty() }.thenBy { CountryTag.display(it, locale) })
             for (option in options) DropdownMenuItem(
-                text = { Text("${if (option == country) "✓ " else ""}${label(option)} (${if (option == null) profiles.size else counts[option] ?: 0})") },
+                text = {
+                    val mark = if (option == country) "✓ " else ""
+                    val count = if (option == null) profiles.size else counts[option] ?: 0
+                    val optionText = stringResource(R.string.country_option_count, label(option), count)
+                    Text(mark + optionText)
+                },
                 onClick = { expanded = false; onSelect(option) },
                 modifier = Modifier.testTag("country-filter-${option ?: "all"}"))
         }
