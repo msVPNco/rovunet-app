@@ -57,7 +57,8 @@ class StatusCacheMigrationTest {
                 }
             }
             val interrupted = Room.databaseBuilder(context, SlipNetDatabase::class.java, name)
-                .addMigrations(interruptedMigration, SlipNetDatabase.MIGRATION_51_52).build()
+                .addMigrations(interruptedMigration, SlipNetDatabase.MIGRATION_51_52,
+                    SlipNetDatabase.MIGRATION_52_53, SlipNetDatabase.MIGRATION_53_54, SlipNetDatabase.MIGRATION_54_55).build()
             try { assertTrue(runCatching { interrupted.openHelper.writableDatabase }.isFailure) }
             finally { interrupted.close() }
             assertTrue("The failure must happen after the actual copy", copyReached)
@@ -72,7 +73,8 @@ class StatusCacheMigrationTest {
                 }
             }
             fun open() = Room.databaseBuilder(context, SlipNetDatabase::class.java, name)
-                .addMigrations(SlipNetDatabase.MIGRATION_50_51, SlipNetDatabase.MIGRATION_51_52).build()
+                .addMigrations(SlipNetDatabase.MIGRATION_50_51, SlipNetDatabase.MIGRATION_51_52,
+                    SlipNetDatabase.MIGRATION_52_53, SlipNetDatabase.MIGRATION_53_54, SlipNetDatabase.MIGRATION_54_55).build()
             var db = open()
             try {
                 val migrated = requireNotNull(db.privateAccountStatusDao().get("private", "fingerprint"))

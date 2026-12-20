@@ -42,7 +42,9 @@ class MarqueeDeviceTest {
         val bounds = long.getUnclippedBoundsInRoot()
         val rtlBounds = rtl.getUnclippedBoundsInRoot()
         val layouts = mutableListOf<TextLayoutResult>()
-        long.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        compose.onNode(hasAnyAncestor(hasTestTag("long")) and
+            SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
         assertEquals(1, layouts.single().lineCount)
         assertFalse(layouts.single().isLineEllipsized(0))
         val beforeLong = long.captureToImage().asAndroidBitmap()

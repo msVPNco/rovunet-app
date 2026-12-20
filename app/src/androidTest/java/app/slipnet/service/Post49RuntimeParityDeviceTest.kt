@@ -29,10 +29,17 @@ class Post49RuntimeParityDeviceTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         check(BuildConfig.PRIVATE_CANDIDATE)
-        val mode = InstrumentationRegistry.getArguments().getString("parityMode") ?: error("Missing diagnostic mode")
+        val args = InstrumentationRegistry.getArguments()
+        val mode = args.getString("parityMode") ?: error("Missing diagnostic mode")
         require(mode in setOf("tuic", "wireguard", "mierutcp", "mieruudp", "slipssh", "slipsocks"))
         val input = File(context.filesDir, "private-test-source.url")
-        check(input.isFile)
+        val synthetic = args.getString("paritySynthetic") == "true"
+        check(input.isFile || synthetic && mode == "wireguard")
+        val syntheticLink = if (synthetic) {
+            val encoded = requireNotNull(args.getString("udpProtocolFixture"))
+            JSONObject(String(android.util.Base64.decode(encoded, android.util.Base64.DEFAULT), Charsets.UTF_8))
+                .getJSONArray("links").getString(0)
+        } else null
         val receipt = JSONObject().put("mode", mode).put("versionCode", BuildConfig.VERSION_CODE)
             .put("scope", "Isolated emulator protocol observation; no owner pin/store enrollment")
             .put("functionalPassed", false)
@@ -53,7 +60,15 @@ class Post49RuntimeParityDeviceTest {
                     }
                     val model = requireNotNull(vm)
                     withTimeout(30000) { model.uiState.first { !it.isLoading } }
-                    val preview = model.subscriptionRepository.prepare("Private parity diagnostic", input.readText().trim())
+                    val preview = if (syntheticLink == null) {
+                        model.subscriptionRepository.prepare("Private parity diagnostic", input.readText().trim())
+                    } else {
+                        val document = JSONObject().put("version", 1).put("name", "Synthetic parity fixture")
+                            .put("items", org.json.JSONArray().put(JSONObject().put("id", "wireguard").put("link", syntheticLink)))
+                        model.subscriptionRepository.prepareDocument("Synthetic parity fixture",
+                            "https://fixture.invalid/sub/00000000000000000000000000000000.json",
+                            null, false, document.toString())
+                    }
                     receipt.put("sourceProfiles", preview.profiles.size).put("unsupported", preview.unsupported)
                     val profiles = preview.profiles.map { it.second }.filter { profile -> when (mode) {
                         "tuic", "wireguard" -> profile.tunnelType == TunnelType.XRAY && runCatching { CoreLink.parse(profile.coreLink).outbound.optString("protocol") == mode }.getOrDefault(false)
@@ -85,6 +100,8 @@ class Post49RuntimeParityDeviceTest {
                             receipt.put("protocolHandshake", false).put("handshakeFailureType", failure.javaClass.simpleName)
                                 .put("typedHandshakeFailure", Regex("\\(([a-z:-]{1,80})\\)").find(failure.message.orEmpty())?.groupValues?.get(1) ?: "unclassified")
                         }
+                        // This loopback peer only permits the handshake; the private diagnostic also measures HTTPS.
+                        if (synthetic) return@use
                         // Manual data-plane testing is independent of the quick probe outcome.
                         stage = "owned-core-start"
                         ConnectionDiagnostics.begin(900051, "XRAY")
@@ -200,6 +217,7 @@ class Post49RuntimeParityDeviceTest {
         } finally { input.delete(); File(context.filesDir, "private-expected-hostkeys.json").delete(); output.writeText(receipt.toString(2)) }
         // This asserts diagnostic completion; functionalPassed/protocolHandshake remain separate evidence.
         assertTrue(receipt.getBoolean("observationCompleted"))
+        if (synthetic) assertTrue("Real loopback WireGuard handshake required", receipt.optBoolean("protocolHandshake"))
         assertTrue("Source/profile preparation failed; this is not protocol evidence", receipt.optInt("sourceProfiles") > 0 && receipt.optInt("matchingProfiles") == 1)
     }
 }

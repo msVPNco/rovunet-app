@@ -80,7 +80,9 @@ class ConnectionColorsDeviceTest {
         compose.setContent { SlipstreamTheme(darkMode = DarkMode.DARK) { AccountStatusSummary(view) } }
         val node = compose.onNodeWithTag("account-entitlement")
         node.assertIsDisplayed()
-        val text = node.fetchSemanticsNode().config[SemanticsProperties.Text].joinToString { it.text }
+        val textNode = compose.onNode(hasAnyAncestor(hasTestTag("account-entitlement")) and
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true)
+        val text = textNode.fetchSemanticsNode().config[SemanticsProperties.Text].joinToString { it.text }
             .map { it.digitToIntOrNull()?.digitToChar() ?: it }.joinToString("")
         assertTrue(text, text.contains("25") && text.contains("24"))
         assertFalse(view.trustworthy)

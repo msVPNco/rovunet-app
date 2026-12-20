@@ -178,8 +178,10 @@ class SubscriptionDeviceTest {
             assertTrue(again.legacyKeys.isEmpty()); assertEquals(0, again.removed)
             repository.apply(again)
             assertEquals(current.map { it.id }.toSet(), db.profileDao().getAllProfiles().first().filter { it.collectionId == sourceId }.map { it.id }.toSet())
-            assertTrue(runCatching { repository.prepareDocument(initial.source.name, address, sourceId, false,
-                first + "\n" + second + "\n" + "vless://$uuid@example.invalid:443?type=xhttp&security=none&encryption=unknown") }.isFailure)
+            val unsupported = repository.prepareDocument(initial.source.name, address, sourceId, false,
+                first + "\n" + second + "\n" + "vless://$uuid@example.invalid:443?type=xhttp&security=none&encryption=unknown")
+            assertEquals(1, unsupported.unsupported)
+            assertEquals("REVIEW_REQUIRED", runCatching { repository.apply(unsupported) }.exceptionOrNull()?.message)
             assertEquals(2, db.profileDao().getAllProfiles().first().count { it.collectionId == sourceId })
         } finally {
             repository.detach(sourceId)

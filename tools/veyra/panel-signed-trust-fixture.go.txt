@@ -1,0 +1,101 @@
+package handlers
+
+import (
+	"crypto/x509"
+	"encoding/base64"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strconv"
+	"testing"
+
+	"github.com/msVPNco/rovunet-panel/internal/config"
+	"github.com/msVPNco/rovunet-panel/internal/coreinstall"
+	"github.com/msVPNco/rovunet-panel/internal/coreplan"
+)
+
+// TestAndroidSignedTrustFixture exports two real panel trust revisions and
+// two real feed versions for the Android HTTPS and restart regressions.
+func TestAndroidSignedTrustFixture(t *testing.T) {
+	destination := os.Getenv("ROVUNET_ANDROID_SIGNED_TRUST_FIXTURE")
+	if destination == "" {
+		t.Fatal("missing Android trust fixture destination")
+	}
+	cfg := fixture16(t)
+	_, certPath, _ := trustFixture25(t)
+	cfg.Tunnels = append(cfg.Tunnels, config.TunnelConfig{
+		Tag: "slipstream-socks", Transport: config.TransportSlipstream,
+		Backend: config.BackendSOCKS, Domain: "socks.example.test", Enabled: true,
+		Slipstream: &config.SlipstreamConfig{Cert: certPath},
+	})
+	ok16(t, cfg.Save())
+	ok16(t, InitializeV2Authority(cfg))
+	cfg, err := config.LoadFrom(cfg.Path())
+	ok16(t, err)
+	user := cfg.Users[0]
+
+	for _, spec := range []struct {
+		id, protocol string
+		port         int
+	}{{"wireguard", "wireguard", 51820}, {"managed-tuic", "tuic", 33446}, {"managed-ss2022", "ss2022", 28445}} {
+		subscriptionCoreFixture(t, spec.id, coreplan.Options{
+			Protocol: spec.protocol, Host: cfg.PublicAddress, Port: spec.port, Cert: "cert", Key: "key",
+		}, user)
+	}
+	oldFeed, err := buildFeed(cfg, user)
+	ok16(t, err)
+
+	server := httptest.NewTLSServer(SubscriptionMetadataHandler(ResolveV2FromConfig(cfg.Path(), nil, "")))
+	defer server.Close()
+	anchor, err := TrustEnrollment(cfg, server.URL)
+	ok16(t, err)
+	target := server.URL + "/v2/sub/" + user.SubToken + ".trust.json"
+	capture := func() map[string]string {
+		t.Helper()
+		response, err := server.Client().Get(target)
+		ok16(t, err)
+		defer response.Body.Close()
+		if response.StatusCode != http.StatusOK {
+			t.Fatalf("panel trust fixture HTTP %d", response.StatusCode)
+		}
+		body, err := io.ReadAll(response.Body)
+		ok16(t, err)
+		envelope := response.Header.Get("Rovunet-Trust-Envelope")
+		signature := response.Header.Get("Rovunet-Trust-Signature")
+		if envelope == "" || signature == "" {
+			t.Fatal("panel returned unsigned trust fixture")
+		}
+		return map[string]string{"body": base64.StdEncoding.EncodeToString(body), "envelope": envelope, "signature": signature}
+	}
+	first := capture()
+	ok16(t, os.Remove(certPath))
+	second := capture()
+
+	for _, id := range []string{"wireguard", "managed-tuic"} {
+		ok16(t, os.Rename(filepath.Join(coreinstall.Root, id), filepath.Join(t.TempDir(), id)))
+	}
+	subscriptionCoreFixture(t, "ss2022-aes128", coreplan.Options{Protocol: "ss2022-aes128", Host: cfg.PublicAddress, Port: 51820}, user)
+	subscriptionCoreFixture(t, "ss-aead-chacha20", coreplan.Options{Protocol: "ss-aead-chacha20", Host: cfg.PublicAddress, Port: 33446}, user)
+	newFeed, err := buildFeed(cfg, user)
+	ok16(t, err)
+	origin, err := url.Parse(server.URL)
+	ok16(t, err)
+	port, err := strconv.Atoi(origin.Port())
+	ok16(t, err)
+	tlsKey, err := x509.MarshalPKCS8PrivateKey(server.TLS.Certificates[0].PrivateKey)
+	ok16(t, err)
+	proof, err := json.Marshal(map[string]any{
+		"anchor": json.RawMessage(anchor), "feed": server.URL + "/v2/sub/" + user.SubToken + ".json",
+		"account": user.AccountID, "period": user.PeriodID,
+		"host": origin.Hostname(), "port": port,
+		"certificate":  base64.StdEncoding.EncodeToString(server.Certificate().Raw),
+		"tls_test_key": base64.StdEncoding.EncodeToString(tlsKey),
+		"first":        first, "second": second, "old_feed": json.RawMessage(oldFeed), "new_feed": json.RawMessage(newFeed),
+	})
+	ok16(t, err)
+	ok16(t, os.WriteFile(destination, proof, 0600))
+}

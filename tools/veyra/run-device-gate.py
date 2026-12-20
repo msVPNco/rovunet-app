@@ -16,7 +16,13 @@ from udp_protocol_fixture import udp_protocol_fixture
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "app.veyra.client.candidate"
-REQUIRED = {
+SIGNED_TRUST = "app.slipnet.data.subscription.SignedSubscriptionTrustDeviceTest"
+RESTART_TESTS = ("storesTrustBeforeProcessRestart", "rejectsOldTrustAfterProcessRestart")
+RESTART_REQUIRED = {(SIGNED_TRUST, method) for method in RESTART_TESTS}
+REQUIRED = RESTART_REQUIRED | {
+    (SIGNED_TRUST, "receivesRealPanelSignatureOverHttpsAndRejectsInvalidRefreshes"),
+    (SIGNED_TRUST, "reviewedPanelRefreshReplacesThePathsInTheSameAndroidCollection"),
+    ("app.slipnet.service.Post49RuntimeParityDeviceTest", "observeIsolatedProtocolStages"),
     ("app.slipnet.data.subscription.RovunetFreeCatalogDeviceTest", "signedCatalogRefreshKeepsIdentityAndRejectsUntrustedUpdates"),
     ("app.slipnet.presentation.main.RovunetFreeCatalogUiDeviceTest", "dedicatedCardOpensTrustedCatalogSetup"),
     ("app.slipnet.data.subscription.PublicFetchTransportDeviceTest", "officialFallbackKeepsTheSameDirectOrAuthenticatedProxyTransport"),
@@ -222,6 +228,22 @@ def main():
             raise RuntimeError(f"Could not install {apk.name}")
     adb("shell", "cmd", "appops", "set", PACKAGE, "ACTIVATE_VPN", "allow")
     adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/app.slipnet.presentation.MainActivity")
+    adb("shell", "run-as", PACKAGE, "mkdir", "-p", "files")
+    fixture = Path(os.environ["ROVUNET_ANDROID_SIGNED_TRUST_FIXTURE"])
+    if not fixture.is_file() or not 0 < fixture.stat().st_size <= 1024 * 1024:
+        raise ValueError("Missing or invalid real panel signed fixture")
+    with fixture.open("rb") as source:
+        subprocess.run(["adb", "-s", serial, "exec-in", "run-as", PACKAGE, "tee",
+                        "files/panel-signed-trust-fixture.json"],
+                       stdin=source, stdout=subprocess.DEVNULL, check=True, timeout=30)
+    for method in RESTART_TESTS:
+        adb("shell", "am", "force-stop", PACKAGE)
+        restarted = adb("shell", "am", "instrument", "-w", "-r",
+                        "-e", "class", f"{SIGNED_TRUST}#{method}", "-e", "trustRun", "code71-ci",
+                        f"{PACKAGE}.test/androidx.test.runner.AndroidJUnitRunner", timeout=180)
+        print(restarted, flush=True)
+        verified_tests(restarted, {(SIGNED_TRUST, method)})
+
     with public_transport_fixture(adb), ssh_fixture(adb), soar_fixture() as soar_peers, slipstream_fixture(ROOT) as slipstream_peer, udp_protocol_fixture(ROOT) as udp_peers:
         focused_classes = {"app.slipnet.core.ProtocolHandshakeDeviceTest",
                            "app.slipnet.presentation.CardInteractionDeviceTest",
@@ -235,13 +257,18 @@ def main():
         result = adb("shell", "am", "instrument", "-w", "-r", "-e", "testVpnMtu", "true",
                      # Explicit live-network fixtures have separate local receipts.
                      # Exclude them rather than count missing-input assumptions as passes.
-                     "-e", "notClass", "app.slipnet.service.OwnerSourceNetworkDeviceTest,app.slipnet.data.subscription.PublicFeedNetworkDeviceTest",
+                     "-e", "notClass", ",".join([
+                         "app.slipnet.service.OwnerSourceNetworkDeviceTest",
+                         "app.slipnet.data.subscription.PublicFeedNetworkDeviceTest",
+                         *(f"{SIGNED_TRUST}#{method}" for method in RESTART_TESTS),
+                     ]),
+                     "-e", "parityMode", "wireguard", "-e", "paritySynthetic", "true",
                      "-e", "sshFixturePort", "39222", "-e", "tlsFixturePort", "39223",
                      "-e", "soarFixture", soar_peers, "-e", "slipstreamFixture", slipstream_peer,
                      "-e", "udpProtocolFixture", udp_peers,
                      f"{PACKAGE}.test/androidx.test.runner.AndroidJUnitRunner", timeout=900)
     print(result, flush=True)
-    print(f"PASS: {len(verified_tests(result))} device tests, including VPN traffic across UIDs.")
+    print(f"PASS: {len(verified_tests(result, REQUIRED - RESTART_REQUIRED))} device tests, including VPN traffic across UIDs.")
 
     # Synthetic scanner screenshot: no real profile, address or credential data.
     previews = ROOT / "tools/veyra/device-results"

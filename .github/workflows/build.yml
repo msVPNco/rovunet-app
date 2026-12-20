@@ -91,4 +91,5 @@ jobs:
     uses: ./.github/workflows/android-device.yml
     secrets:
       ROVUNET_FREE_PUBLIC_JSON: ${{ secrets.ROVUNET_FREE_PUBLIC_JSON }}
+      PANEL_REPO_TOKEN: ${{ secrets.PANEL_REPO_TOKEN }}
 

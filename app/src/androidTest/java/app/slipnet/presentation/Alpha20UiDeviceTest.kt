@@ -60,7 +60,8 @@ class Alpha20UiDeviceTest {
             compose.runOnIdle { language = lang; theme = mode }
             compose.waitForIdle()
             val results = mutableListOf<TextLayoutResult>()
-            compose.onNodeWithTag("profile-test-result-9901", useUnmergedTree = true)
+            compose.onNode(hasAnyAncestor(hasTestTag("profile-test-result-9901")) and
+                SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
                 .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
             assertEquals(errorColor, results.single().layoutInput.style.color)
             assertEquals(1, results.single().lineCount)

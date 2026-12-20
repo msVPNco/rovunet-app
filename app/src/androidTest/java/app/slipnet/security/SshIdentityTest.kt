@@ -68,7 +68,7 @@ class SshIdentityTest {
                 for ((index, profile) in profiles.withIndex()) {
                     val session = connect(profile, prompt = true)
                     assertTrue(session > 0)
-                    var decisions = 0
+                    val decisions = mutableListOf<String>()
                     withTimeout(45_000) {
                         while (manager.connectionState.value !is ConnectionState.Connected) {
                             val state = manager.connectionState.value
@@ -77,14 +77,14 @@ class SshIdentityTest {
                                 // Exercise time waiting for a human rather than approving in the callback itself.
                                 delay(250)
                                 TransportTrust.answer(request, true)
-                                decisions++
+                                decisions += request.endpoint.substringBefore(' ').trim()
                                 withTimeout(5_000) { TransportTrust.request.first { it !== request } }
                             }
                             delay(20)
                         }
                     }
-                    // TLS certificate enrollment is automatic; only the SSH host key asks.
-                    assertEquals(1, decisions)
+                    // TLS and SSH prove different identities, and each requires explicit approval.
+                    assertEquals(if (index == 0) listOf("SSH") else listOf("TLS", "SSH"), decisions)
                     assertEquals(profile.id, (manager.connectionState.value as ConnectionState.Connected).profile.id)
                     stop(session)
                     val repeat = connect(profile, prompt = true)

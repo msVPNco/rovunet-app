@@ -5,6 +5,8 @@ on:
     secrets:
       ROVUNET_FREE_PUBLIC_JSON:
         required: false
+      PANEL_REPO_TOKEN:
+        required: false
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,6 +36,19 @@ jobs:
         with:
           go-version: '1.26.x'
           cache: false
+      - name: Check out the signed trust fixture's panel implementation
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: msVPNco/rovunet-panel
+          ref: 38ebce3eeff9b92ed84379489c72902d3118c598
+          path: panel-signed-trust
+          token: ${{ secrets.PANEL_REPO_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Validate the real panel signed test fixture
+        run: |
+          cp tools/veyra/panel-signed-trust-fixture.go.txt panel-signed-trust/internal/handlers/android_signed_trust_fixture_test.go
+          cd panel-signed-trust
+          ROVUNET_ANDROID_SIGNED_TRUST_FIXTURE="$RUNNER_TEMP/panel-signed-trust-fixture.json" go test ./internal/handlers -run '^TestAndroidSignedTrustFixture$' -count=1
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -65,7 +80,10 @@ jobs:
           bash gradlew -Dorg.gradle.jvmargs="-Xmx6g -Dfile.encoding=UTF-8" --max-workers=2 :app:assembleFullRelease :app:assembleFullReleaseAndroidTest -ProvunetVerifiedBuildInputs=true -PveyraPrebuiltNative=true -ProvunetDeviceCandidate=true -ProvunetMinifiedBindingTests=true --stacktrace
           cp app/build/outputs/apk/full/release/*-full-release-universal.apk "$RUNNER_TEMP/Rovunet-minified-private.apk"
       - name: Verify instrumented VPN and scanner behaviour
+        env:
+          ROVUNET_ANDROID_SIGNED_TRUST_FIXTURE: ${{ runner.temp }}/panel-signed-trust-fixture.json
         run: |
+          (cd panel-signed-trust && go test ./internal/handlers -run '^TestAndroidSignedTrustFixture$' -count=1)
           test -c /dev/kvm
           sudo chgrp "$(id -gn)" /dev/kvm
           sudo chmod g+rw /dev/kvm
