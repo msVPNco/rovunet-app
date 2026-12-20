@@ -28,7 +28,7 @@ try{
   $checks.inPlaceInstallerSucceeded=$p.ExitCode -eq 0
   if(!$checks.inPlaceInstallerSucceeded){throw "Upgrade exit $($p.ExitCode)"}
   $oldProc.Refresh();$checks.previousGuiExited=$oldProc.HasExited
-  $checks.newVersion=(Get-Item "$target/Rovunet.dll").VersionInfo.ProductVersion.StartsWith('0.2.5-preview.18')
+  $checks.newVersion=(Get-Item "$target/Rovunet.dll").VersionInfo.ProductVersion.StartsWith('0.2.5-preview.19')
   $checks.unrelatedFilePreserved=(Get-Content $sentinel -Raw) -eq 'preserve unrelated file'
   $bytes=[Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($store),$null,[Security.Cryptography.DataProtectionScope]::CurrentUser)
   $decoded=[Text.Encoding]::UTF8.GetString($bytes)|ConvertFrom-Json
@@ -36,7 +36,7 @@ try{
   $checks.newAssemblyMatchesPayload=(Get-FileHash "$target/Rovunet.dll").Hash -eq (Get-FileHash "$work/output/payload/Rovunet.dll").Hash
 }finally{
   $passed=$checks.Count -eq 7 -and (@($checks.GetEnumerator()|Where-Object {$_.Value -ne $true}).Count -eq 0)
-  @{passed=$passed;checks=$checks;from=$old;to='0.2.5-preview.18';runnerOS=(Get-CimInstance Win32_OperatingSystem).Caption}|ConvertTo-Json -Depth 4|Set-Content "$work/reports/upgrade17.json"
+  @{passed=$passed;checks=$checks;from=$old;to='0.2.5-preview.19';runnerOS=(Get-CimInstance Win32_OperatingSystem).Caption}|ConvertTo-Json -Depth 4|Set-Content "$work/reports/upgrade17.json"
   # Remove only CI-created files before the next test installation.
   Remove-Item -LiteralPath $sentinel -ErrorAction SilentlyContinue
   if(Test-Path $store){Remove-Item -LiteralPath $store -Force}

@@ -1,0 +1,108 @@
+name: Rovunet Windows RV-WIN-015
+on:
+  push:
+    branches: [rv-win-015-test]
+    paths: ['rv008/**', '.github/workflows/rv-win-015.yml']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: rv008
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          dotnet-version: '10.0.403'
+      - name: Verify source and fetch Aether
+        run: ./rv008/prepare.ps1
+      - name: Compile and run core tests
+        run: ./rv008/build.ps1
+      - name: Native WPF and WebView2 suites
+        continue-on-error: true
+        run: ./rv008/pages.ps1
+      - name: Install pinned NSIS
+        run: choco install nsis --version=3.09 --allow-downgrade --yes --no-progress
+      - name: Build candidate with official public Rovunet Free
+        env:
+          ROVUNET_FREE_PUBLIC_JSON: ${{ secrets.ROVUNET_FREE_PUBLIC_JSON }}
+        run: ./rv008/package.ps1
+      - name: Actual Preview.11 to Preview.19 in-place upgrade
+        continue-on-error: true
+        run: ./rv008/upgrade.ps1
+      - name: Candidate unsigned installer
+        if: always() && hashFiles('work8/candidate/SHA256.txt') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: RV-WIN-015-unsigned-x64
+          path: work8/candidate/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Exercise installer
+        continue-on-error: true
+        run: ./rv008/exercise.ps1
+      - name: Free routes HTTPS (no system proxy)
+        continue-on-error: true
+        run: |
+          & ./work8/output/payload/Rovunet.WindowsSmoke.exe --free08 "$pwd/work8/reports/free-live.json"
+          if ($LASTEXITCODE) {throw 'One or more free routes failed'}
+      - name: UDP real data verification
+        continue-on-error: true
+        run: |
+          & ./work8/output/payload/Rovunet.WindowsSmoke.exe --free-udp11 "$pwd/work8/reports/free-udp11.json"
+          if ($LASTEXITCODE) {throw 'UDP payload test failed'}
+      - name: Real egress in all 12 countries (both Psiphon modes)
+        continue-on-error: true
+        run: |
+          & ./work8/output/payload/Rovunet.WindowsSmoke.exe --free-regions11 "$pwd/work8/reports/free-regions11.json"
+          if ($LASTEXITCODE) {throw 'Country test failed'}
+      - name: Installed design, real TUN and UDP (disposable runner)
+        continue-on-error: true
+        run: ./rv008/network11.ps1
+      - name: Reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: RV-WIN-015-reports
+          path: |
+            work8/reports/**/*.json
+            work8/reports/**/*.error
+            work8/reports/**/*.png
+            work8/reports/**/installed-css-sha256.txt
+            !work8/reports/**/webview-data/**
+            !work8/reports/**/private-fixture/**
+            !work8/reports/**/store/**
+            !work8/reports/**/transaction-source/**
+            !work8/reports/**/transaction-target/**
+          retention-days: 7
+      - name: Require actual test results (not continue-on-error)
+        if: always()
+        run: |
+          $ErrorActionPreference='Stop'
+          $r='work8/reports'
+          foreach($name in @('setup-preview/result.json','setup-exercise/result.json','free-live.json','upgrade17.json','public-free-live17.json')){
+            $j=Get-Content "$r/$name" -Raw | ConvertFrom-Json
+            if($j.passed -ne $true){throw "$name failed"}
+          }
+          $pages=Get-Content "$r/pages.json" -Raw | ConvertFrom-Json
+          if(@($pages).Count -ne 6 -or @($pages|Where-Object {$_.passed -ne $true}).Count){throw 'UI suites failed'}
+          $design=Get-Content "$r/installed-design12/result.json" -Raw | ConvertFrom-Json
+          if(!$design.passed -or !$design.realWebView2 -or @($design.checks.PSObject.Properties|Where-Object {$_.Value -ne $true}).Count){throw 'Installed design checks failed'}
+          if(!(Test-Path "$r/installed-design12/en-dark-1120.png") -or !(Test-Path "$r/installed-design12/en-dark-480.png")){throw 'Missing installed screenshots'}
+          if(!(Test-Path 'work8/candidate/SHA256.txt')){throw 'No installer'}
+          $free=Get-Content "$r/public-free-build.json" -Raw|ConvertFrom-Json
+          if(!$free.enabled){throw 'Public Free not included'}
+          foreach($name in @('free-udp11.json','free-tun11.json')){
+            $j=Get-Content "$r/$name" -Raw | ConvertFrom-Json
+            if($j.passed -ne $true){throw "$name did not pass"}
+          }
+          $j=Get-Content "$r/free-regions11.json" -Raw | ConvertFrom-Json
+          if(@($j.checks).Count -ne 24 -or @($j.checks|Where-Object {$_.passed -ne $true}).Count){throw 'One or more country results not verified'}
+          $cleanup=Get-Content "$r/free-tun-cleanup11.json" -Raw|ConvertFrom-Json
+          if(!$cleanup.serviceRemoved -or !$cleanup.adapterInactive){throw 'Cleanup incomplete'}
