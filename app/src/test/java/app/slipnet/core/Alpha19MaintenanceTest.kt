@@ -8,6 +8,8 @@ class Alpha19MaintenanceTest {
     private val id = "00000000-0000-4000-8000-000000000001"
     @Test fun newProtocolUrisPreserveRuntimeAcrossManualEdits() {
         val links = listOf(
+            "trusttunnel://user%3Aname:secret%3Avalue@example.invalid:443?sni=tls.example.invalid&quic=false#Fixture",
+            "trusttunnel://user:secret%2Bvalue@example.invalid:8443?sni=tls.example.invalid&quic=true&alpn=h3#Fixture",
             "anytls://secret%2Bvalue@example.invalid:443?sni=tls.example.invalid&idle-session-timeout=30&min-idle-session=0",
             "tuic://$id:secret%3Avalue@example.invalid:8443?sni=tls.example.invalid&alpn=h3&congestion_control=bbr&udp_relay_mode=native&reduce_rtt=0",
             "mierus://user:secret%3Avalue@example.invalid?profile=fixture&port=9000&protocol=TCP&multiplexing=MULTIPLEXING_LOW",
@@ -29,8 +31,30 @@ class Alpha19MaintenanceTest {
             assertTrue(CoreLink.runtime(link, 12345, "local", "secret").contains("\"auth\":\"password\""))
         }
     }
+    @Test fun trustTunnelHonorsCountryAndProbeTransport() {
+        val h2 = "trusttunnel://user:fixture@example.invalid:443?sni=example.invalid&quic=false#%F0%9F%87%A9%F0%9F%87%AA%20Germany"
+        val h3 = h2.replace("quic=false", "quic=true")
+        val imported = app.slipnet.data.export.ConfigImporter().parseAndImport(h3, "synthetic-device") as app.slipnet.data.export.ImportResult.Success
+        val profile = imported.profiles.single()
+        assertEquals("DE", profile.countryCode)
+        assertTrue(ProfileCollections.isUdp(profile))
+        assertNull(ProfileCollections.coreTcpTarget(profile))
+        val tcp = profile.copy(coreLink = h2)
+        assertFalse(ProfileCollections.isUdp(tcp))
+        assertEquals("example.invalid" to 443, ProfileCollections.coreTcpTarget(tcp))
+        // No standalone proof exists for TrustTunnel; a UDP listener or TCP ping
+        // may not be promoted to a successful authenticated HTTP/3 handshake.
+        assertFalse(ProtocolHandshake.supports(h3))
+    }
     @Test fun incompatibleAndUnverifiedOptionsAreRejected() {
         for (link in listOf(
+            "trusttunnel://user@host.invalid:443",
+            "trusttunnel://user:@host.invalid:443",
+            "trusttunnel://user:p@host.invalid:443?quic=true&alpn=h2",
+            "trusttunnel://user:p@host.invalid:443?quic=true&quic=false",
+            "trusttunnel://user:p@host.invalid:443?quic=unknown",
+            "trusttunnel://user:p@host.invalid:443?allowInsecure=true",
+            "trusttunnel://user:p@host.invalid:443?external-controller=evil",
             "anytls://p@example.invalid?insecure=1",
             "anytls://p@example.invalid?plugin=script",
             "anytls://p@example.invalid?min-idle-session=1000",
@@ -64,3 +88,4 @@ class Alpha19MaintenanceTest {
         assertEquals("amneziawg",CoreLink.parse(wg.encode("AWG")).outbound.getString("protocol"))
     }
 }
+

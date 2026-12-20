@@ -18,6 +18,8 @@ object ProfileCollections {
     }
     fun isUdp(p: ServerProfile): Boolean = isWireguard(p) || p.tunnelType == TunnelType.XRAY &&
         (p.coreLink.substringBefore("://").lowercase() in setOf("hysteria2", "hy2", "tuic") ||
+            p.coreLink.trimStart().startsWith("trusttunnel://", true) && runCatching { app.slipnet.core.CoreLink.parse(p.coreLink).outbound.getJSONObject("settings").optBoolean("quic", false) }.getOrDefault(false) ||
+
             p.coreLink.trimStart().startsWith("mierus://", true) && runCatching { app.slipnet.core.CoreLink.parse(p.coreLink).outbound.getJSONObject("settings").optString("transport") == "UDP" }.getOrDefault(false) ||
             p.coreLink.trimStart().startsWith("vless://", true) && runCatching { java.net.URI(p.coreLink.trim().substringBefore('#')).rawQuery.orEmpty().split('&').any {
                 val pair = it.split('=', limit = 2)
@@ -71,3 +73,4 @@ object ProfileCollections {
             .ifBlank { profiles.firstOrNull()?.name ?: "Collection" }.take(120)
     }
 }
+

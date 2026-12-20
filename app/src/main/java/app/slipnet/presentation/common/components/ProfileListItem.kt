@@ -113,6 +113,7 @@ fun ProfileListItem(
                     style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr), color = colors.onSurfaceVariant)
                 val protocolLabel = if (profile.tunnelType == TunnelType.XRAY) when (profile.coreLink.substringBefore("://").lowercase()) {
                     "anytls" -> "AnyTLS"
+                    "trusttunnel" -> "TrustTunnel"
                     "tuic" -> "TUIC"
                     "mierus" -> "Mieru"
                     "ss" -> stringResource(R.string.review02_shadowsocks)

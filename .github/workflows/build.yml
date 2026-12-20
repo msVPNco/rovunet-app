@@ -1,0 +1,85 @@
+name: APK Build
+
+on:
+  push:
+    branches: [rv-android-code71-modern22-test]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  OPENSSL_VERSION: "3.0.15"
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      KOTLIN_JARS: ${{ github.workspace }}/../ci/kotlin
+      XRAY: ${{ github.workspace }}/../ci/xray
+      CORE_LAUNCHER: ${{ github.workspace }}/../ci/core-launcher
+      TLS_TARGET: ${{ github.workspace }}/../ci/tls-target
+      TEST_TLS_STORE: ${{ github.workspace }}/../ci/probe.p12
+      ROVUNET_PANEL_TEXT_FIXTURE: ${{ github.workspace }}/../ci/panel-text.txt
+      ROVUNET_ANDROID_FIXTURE: ${{ github.workspace }}/../ci/panel-fixture.txt
+      CORE_TEST_JAR: ${{ github.workspace }}/../ci/tests.jar
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify device-result gate
+        run: python3 tools/veyra/check-device-gate.py
+      - name: Reject new unsafe Kotlin constructs
+        run: python3 tools/quality/check-kotlin-safety.py
+      - name: Native packet shutdown and cancellation regressions
+        run: |
+          make -C app/src/main/cpp/hev-socks5-tunnel-src -j2 bin/libhev-socks5-tunnel.so
+          python3 tools/native/check-hev-cancellation.py
+          python3 tools/native/test-hev-stop.py
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+      - name: Read versioned manager revision
+        id: manager-ref
+        run: |
+          ref=$(cat tools/veyra/MANAGER_REF)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "value=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/../ci/kotlin
+          key: kotlin-${{ runner.os }}-${{ hashFiles('tools/veyra/jars.sha256') }}
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: xray-${{ runner.os }}-${{ hashFiles('tools/veyra/prepare-jvm-ci.sh') }}
+      - uses: actions/checkout@v4
+        with:
+          repository: msVPNco/rovunet-panel
+          ref: ${{ steps.manager-ref.outputs.value }}
+          path: panel-contract
+          # Needed while rovunet-panel is private: a fine-grained token with
+          # read access to it, stored as the PANEL_REPO_TOKEN secret.
+          token: ${{ secrets.PANEL_REPO_TOKEN || github.token }}
+      - name: Prepare pinned core and JVM tooling
+        run: tools/veyra/prepare-jvm-ci.sh
+      - name: Generate actual Go exporter fixture and validate coreplan
+        working-directory: panel-contract
+        run: go test ./internal/clientcfg ./internal/coreplan ./internal/handlers -count=1
+      - name: JVM, TLS, lifecycle and contract tests
+        run: tools/veyra/run-jvm-tests.sh
+      - name: Actual modern panel to Android contract
+        run: python3 tools/veyra/test-modern-panel-contract.py
+      - name: Loopback integration
+        run: |
+          python3 -m pip install cryptography==46.0.3
+          python3 tools/veyra/integration.py
+          ROVUNET_AWG_HOST="$(dirname "$XRAY")/awg" ROVUNET_REQUIRE_KOTLIN=true python3 tools/native/build-awg.py
+
+  android-device:
+    uses: ./.github/workflows/android-device.yml
+

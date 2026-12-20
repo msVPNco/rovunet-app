@@ -21,8 +21,8 @@ require(!minifiedBindingTests || deviceCandidate) { "Minified binding instrument
 // Prepare a non-installable Release artifact for an offline signer; never a debug-signed public APK.
 val unsignedPublication = providers.gradleProperty("rovunetUnsignedPublication").orNull == "true"
 require(!(unsignedPublication && deviceCandidate)) { "Unsigned publication and private-candidate modes are separate" }
-val appVersionName = if (deviceCandidate) "0.3.0-alpha23.6-candidate68" else "0.3.0-alpha23.8"
-val appVersionCode = if (deviceCandidate) 68 else 70
+val appVersionName = if (deviceCandidate) "0.3.0-alpha23.9-candidate71" else "0.3.0-alpha23.9"
+val appVersionCode = 71
 // Free v2 is a compiled-in feature of this build, not a property of candidate mode: the
 // production-package artifact must be able to fetch the official catalog too.
 val freePreviewEnabled = deviceCandidate ||
@@ -508,7 +508,7 @@ val verifyVeyraCore by tasks.registering {
         fun digest(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes)
             .joinToString("") { "%02x".format(it.toInt() and 255) }
         val probeInputs = listOf("tools/native/awg/probe.go", "tools/native/handshake/certificates.go",
-            "tools/native/handshake/postproof_mihomo.go", "tools/native/patch-mihomo-tls.py")
+            "tools/native/handshake/postproof_mihomo.go", "tools/native/patch-mihomo-tls.py", "tools/native/awg/main.go")
             .map { digest(rootProject.file(it).readText().replace("\r\n", "\n").toByteArray(Charsets.UTF_8)) }
         val quicInputs = listOf("tools/native/patch-xray-certificates.py", "tools/native/quic/verify_connection.go",
             "tools/native/handshake/certificates.go", "tools/native/handshake/postproof_xray.go")
@@ -531,7 +531,7 @@ val verifyVeyraCore by tasks.registering {
                 "HY2 Salamander requires a rebuilt AWG probe and source receipt for $abi; frozen code48 native bytes cannot be reused"
             }
             val lines = receipt.readLines()
-            check(lines == listOf("probe-mapping-v3-postproof") + probeInputs +
+            check(lines == listOf("probe-mapping-v4-trusttunnel") + probeInputs +
                 listOf(digest(helper.readBytes()), "3f27ef39f8c96bbfbc8b0b9bb10f5c9ef60149d8")) {
                 "AWG probe source/binary mismatch for $abi; rebuild with tools/native/build-awg.py before packaging"
             }
@@ -539,3 +539,4 @@ val verifyVeyraCore by tasks.registering {
     }
 }
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders") }.configureEach { dependsOn(verifyVeyraCore) }
+
