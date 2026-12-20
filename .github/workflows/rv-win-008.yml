@@ -1,4 +1,4 @@
-name: Rovunet Windows RV-WIN-009
+name: Rovunet Windows RV-WIN-010
 on:
   push:
     branches: [rv-win-008-test]
@@ -35,7 +35,7 @@ jobs:
         if: always() && hashFiles('work8/candidate/SHA256.txt') != ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: RV-WIN-009-unsigned-x64
+          name: RV-WIN-010-unsigned-x64
           path: work8/candidate/
           retention-days: 7
           if-no-files-found: error
@@ -51,6 +51,26 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: RV-WIN-009-reports
-          path: work8/reports/
+          name: RV-WIN-010-reports
+          path: |
+            work8/reports/**/*.json
+            work8/reports/**/*.error
+            work8/reports/**/*.png
+            !work8/reports/**/webview-data/**
+            !work8/reports/**/private-fixture/**
+            !work8/reports/**/store/**
+            !work8/reports/**/transaction-source/**
+            !work8/reports/**/transaction-target/**
           retention-days: 7
+      - name: Require actual test results (not continue-on-error)
+        if: always()
+        run: |
+          $ErrorActionPreference='Stop'
+          $r='work8/reports'
+          foreach($name in @('setup-preview/result.json','setup-exercise/result.json','free-live.json')){
+            $j=Get-Content "$r/$name" -Raw | ConvertFrom-Json
+            if($j.passed -ne $true){throw "$name failed"}
+          }
+          $pages=Get-Content "$r/pages.json" -Raw | ConvertFrom-Json
+          if(@($pages).Count -ne 7 -or @($pages|Where-Object {$_.passed -ne $true}).Count){throw 'UI suites failed'}
+          if(!(Test-Path 'work8/candidate/SHA256.txt')){throw 'No installer'}
