@@ -69,7 +69,25 @@ jobs:
         run: tools/veyra/prepare-jvm-ci.sh
       - name: Generate actual Go exporter fixture and validate coreplan
         working-directory: panel-contract
-        run: go test ./internal/clientcfg ./internal/coreplan ./internal/handlers -count=1
+        # The panel's complete stateful/root/race suite is independently green on its own isolated runner.
+        # This cross-repo job runs the portable exporters needed by the app without touching runner host state.
+        run: |
+          go test ./internal/clientcfg ./internal/coreplan -count=1
+          go test ./internal/handlers -run '^Test(FullPanelTextContract|GeneratedSubscriptionsKeepStrictV1Contract)
+      - name: JVM, TLS, lifecycle and contract tests
+        run: tools/veyra/run-jvm-tests.sh
+      - name: Actual modern panel to Android contract
+        run: python3 tools/veyra/test-modern-panel-contract.py
+      - name: Loopback integration
+        run: |
+          python3 -m pip install cryptography==46.0.3
+          python3 tools/veyra/integration.py
+          ROVUNET_AWG_HOST="$(dirname "$XRAY")/awg" ROVUNET_REQUIRE_KOTLIN=true python3 tools/native/build-awg.py
+
+  android-device:
+    uses: ./.github/workflows/android-device.yml
+
+ -count=1
       - name: JVM, TLS, lifecycle and contract tests
         run: tools/veyra/run-jvm-tests.sh
       - name: Actual modern panel to Android contract
