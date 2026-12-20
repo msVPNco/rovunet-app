@@ -6,3 +6,5 @@ The snapshot lacks build tooling. Restored Android-only CI/native/veyra/quality 
 The prior code47 branch was an isolated proof on the old main history, not an update to code70. It is not a distributable upgrade. This branch is based directly on the published Android commit. The user-facing screen layout is unchanged; only the existing protocol label and editor routing apply to the new protocol.
 
 TrustTunnel H2/H3: panel-specific URI, per-account username/password, TLS verification, explicitly parsed QUIC selector, and existing native isolated engine. H3 is classified as UDP; until a standalone authenticated handshake test is available, a fast TCP probe cannot certify it. Full proxy relay is exercised by native TCP/UDP loopback tests and Android device endpoint startup/cleanup.
+
+Restored the git mode of 31 vendored HEV symlinks after comparing each blob SHA with the prior source tree; no native contents changed. The restored JVM runner includes the code70 country, fast-probe and summary tests.
