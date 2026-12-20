@@ -72,8 +72,11 @@ func TestAndroidSignedTrustFixture(t *testing.T) {
 		return map[string]string{"body": base64.StdEncoding.EncodeToString(body), "envelope": envelope, "signature": signature}
 	}
 	first := capture()
-	ok16(t, os.Remove(certPath))
+	slipstream := &cfg.Tunnels[len(cfg.Tunnels)-1]
+	slipstream.Enabled = false
+	ok16(t, cfg.Save())
 	second := capture()
+	slipstream.Enabled = true
 
 	for _, id := range []string{"wireguard", "managed-tuic"} {
 		ok16(t, os.Rename(filepath.Join(coreinstall.Root, id), filepath.Join(t.TempDir(), id)))
