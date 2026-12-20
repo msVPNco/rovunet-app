@@ -19,9 +19,18 @@ if($Installed){
 $pin='3f27ef39f8c96bbfbc8b0b9bb10f5c9ef60149d8'
 git clone --filter=blob:none --no-checkout https://github.com/MetaCubeX/mihomo.git $src
 if($LASTEXITCODE){throw 'Mihomo checkout failed'}
+git -C $src config core.autocrlf false
+if($LASTEXITCODE){throw 'Git line ending config failed'}
 git -C $src checkout --detach $pin
 if($LASTEXITCODE -or (git -C $src rev-parse HEAD) -ne $pin){throw 'Mihomo source pin mismatch'}
-git -C $src apply "$work/source/native-patches/mihomo/6780eeeb.patch"
+# Git's /dev/null sentinel must not carry a CR character from the archived Windows patch.
+$rawPatch=[IO.File]::ReadAllText("$work/source/native-patches/mihomo/6780eeeb.patch")
+$normalizedPatch="$work/trust22-upstream.patch"
+$normalized=$rawPatch.Replace("`r`n","`n").Replace("diff --git a/adapter/inbound/util_test.go b/adapter/inbound/util_test.go`n--- /dev/null","diff --git a/adapter/inbound/util_test.go b/adapter/inbound/util_test.go`nnew file mode 100644`n--- /dev/null")
+[IO.File]::WriteAllText($normalizedPatch,$normalized,[Text.UTF8Encoding]::new($false))
+git -C $src apply --check $normalizedPatch
+if($LASTEXITCODE){throw 'Exact SOCKS fix preflight failed'}
+git -C $src apply $normalizedPatch
 if($LASTEXITCODE){throw 'Exact SOCKS fix failed'}
 Copy-Item "$work/source/native/trust22" "$src/cmd/rovunet-trust" -Recurse
 $env:CGO_ENABLED='0'
