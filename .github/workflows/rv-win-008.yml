@@ -1,4 +1,4 @@
-name: Rovunet Windows RV-WIN-010
+name: Rovunet Windows RV-WIN-011
 on:
   push:
     branches: [rv-win-008-test]
@@ -35,7 +35,7 @@ jobs:
         if: always() && hashFiles('work8/candidate/SHA256.txt') != ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: RV-WIN-010-unsigned-x64
+          name: RV-WIN-011-unsigned-x64
           path: work8/candidate/
           retention-days: 7
           if-no-files-found: error
@@ -47,11 +47,24 @@ jobs:
         run: |
           & ./work8/output/payload/Rovunet.WindowsSmoke.exe --free08 "$pwd/work8/reports/free-live.json"
           if ($LASTEXITCODE) {throw 'One or more free routes failed'}
+      - name: UDP real data verification
+        continue-on-error: true
+        run: |
+          & ./work8/output/payload/Rovunet.WindowsSmoke.exe --free-udp11 "$pwd/work8/reports/free-udp11.json"
+          if ($LASTEXITCODE) {throw 'UDP payload test failed'}
+      - name: Real egress in all 12 countries (both Psiphon modes)
+        continue-on-error: true
+        run: |
+          & ./work8/output/payload/Rovunet.WindowsSmoke.exe --free-regions11 "$pwd/work8/reports/free-regions11.json"
+          if ($LASTEXITCODE) {throw 'Country test failed'}
+      - name: Real installed TUN and UDP (disposable runner)
+        continue-on-error: true
+        run: ./rv008/network11.ps1
       - name: Reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: RV-WIN-010-reports
+          name: RV-WIN-011-reports
           path: |
             work8/reports/**/*.json
             work8/reports/**/*.error
@@ -74,3 +87,11 @@ jobs:
           $pages=Get-Content "$r/pages.json" -Raw | ConvertFrom-Json
           if(@($pages).Count -ne 7 -or @($pages|Where-Object {$_.passed -ne $true}).Count){throw 'UI suites failed'}
           if(!(Test-Path 'work8/candidate/SHA256.txt')){throw 'No installer'}
+          foreach($name in @('free-udp11.json','free-tun11.json')){
+            $j=Get-Content "$r/$name" -Raw | ConvertFrom-Json
+            if($j.passed -ne $true){throw "$name did not pass"}
+          }
+          $j=Get-Content "$r/free-regions11.json" -Raw | ConvertFrom-Json
+          if(@($j.checks).Count -ne 24 -or @($j.checks|Where-Object {$_.passed -ne $true}).Count){throw 'One or more country results not verified'}
+          $cleanup=Get-Content "$r/free-tun-cleanup11.json" -Raw|ConvertFrom-Json
+          if(!$cleanup.serviceRemoved -or !$cleanup.adapterInactive){throw 'Cleanup incomplete'}
