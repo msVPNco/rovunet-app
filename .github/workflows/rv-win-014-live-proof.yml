@@ -1,0 +1,44 @@
+name: Rovunet Windows RV-WIN-014 exact installer live proof
+on:
+  push:
+    branches: [rv-win-014-test]
+    paths: ['.github/workflows/rv-win-014-live-proof.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  live:
+    runs-on: windows-2025
+    timeout-minutes: 18
+    steps:
+      - name: Download exact previously tested installer
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference='Stop'
+          New-Item -ItemType Directory proof | Out-Null
+          $headers=@{Authorization='Bearer '+$env:GH_TOKEN;Accept='application/vnd.github+json'}
+          Invoke-WebRequest -Uri 'https://api.github.com/repos/msVPNco/rovunet-app/actions/artifacts/17360126730/zip' -Headers $headers -OutFile proof/candidate.zip
+          if((Get-FileHash proof/candidate.zip).Hash -ne '3d750ee7d3a30eb509c9e35b69ec3d0678979fd9740a61989510a5dc0a48f7c4'){throw 'Artifact hash mismatch'}
+          Expand-Archive proof/candidate.zip proof/candidate
+          $setup=(Resolve-Path proof/candidate/Rovunet-Windows-0.2.5-preview.18-x64-Setup.exe).Path
+          if((Get-FileHash $setup).Hash -ne 'e062f261b84b4ef7924363519c9df0c6c309f232aea251f5849f04895870b63c'){throw 'Installer hash mismatch'}
+          $target=Join-Path $env:RUNNER_TEMP 'Rovunet-Proof18'
+          $p=Start-Process $setup -ArgumentList @('--install-elevated',('"' + $target + '"'),'0','1') -PassThru
+          if(!$p.WaitForExit(300000) -or $p.ExitCode -ne 0){throw 'Installer failed'}
+      - name: Real paired signed catalog HTTPS
+        run: |
+          $ErrorActionPreference='Stop'
+          $target=Join-Path $env:RUNNER_TEMP 'Rovunet-Proof18'
+          $report=Join-Path $pwd 'proof/speed18-live.json'
+          $proc=Start-Process "$target/Rovunet.exe" -ArgumentList @('--ui-batch-live18',('"' + $report + '"')) -PassThru
+          if(!$proc.WaitForExit(720000)){$proc.Kill($true);throw 'Live proof timeout'}
+          if(Test-Path $report){Get-Content $report}
+          if($proc.ExitCode -ne 0){throw 'Live proof failed'}
+          if(!(Get-Content $report -Raw|ConvertFrom-Json).passed){throw 'Live report did not pass'}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: RV-WIN-014-live-proof
+          path: proof/speed18-live.json*
+          retention-days: 7
