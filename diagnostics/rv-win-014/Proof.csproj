@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0-windows</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><UseWPF>true</UseWPF><AssemblyName>RovunetBatchDiagnostic18</AssemblyName></PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Rovunet"><HintPath>$(CandidateRoot)/Rovunet.dll</HintPath></Reference>
+    <Reference Include="Rovunet.Core"><HintPath>$(CandidateRoot)/Rovunet.Core.dll</HintPath></Reference>
+    <Reference Include="Rovunet.Platform"><HintPath>$(CandidateRoot)/Rovunet.Platform.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>
