@@ -42,12 +42,12 @@ public partial class App : Application
             var reviewWindow=new MainWindow(new(){UseSystemProxy=false,IncludeExperimental=true},true);
             MainWindow=reviewWindow;reviewWindow.Show();bool ok=await reviewWindow.RunReview09(inputRoot,outputPath);reviewWindow.Close();Shutdown(ok?0:1);return;
         }
-        if(e.Args is ["--ui-batch-proof18",var batchReport]){
+        if(e.Args is ["--ui-batch-proof18" or "--ui-batch-live18",var batchReport]){
             if(!Path.IsPathFullyQualified(batchReport)||File.Exists(batchReport)){Shutdown(12);return;}
-            var window=new MainWindow(new(){UseSystemProxy=false,IncludeExperimental=true},true);
-            MainWindow=window;window.Show();
-            try{bool ok=await window.RunBatchProof18(batchReport);window.Close();Shutdown(ok?0:1);}
-            catch{window.Close();Shutdown(1);}
+            var batchWindow18=new MainWindow(new(){UseSystemProxy=false,IncludeExperimental=true},true);
+            MainWindow=batchWindow18;batchWindow18.Show();
+            try{bool ok=e.Args[0]=="--ui-batch-live18"?await batchWindow18.RunBatchLive18(batchReport):await batchWindow18.RunBatchProof18(batchReport);batchWindow18.Close();Shutdown(ok?0:1);}
+            catch{batchWindow18.Close();Shutdown(1);}
             return;
         }
         if(e.Args is ["--ui-probe-benchmark" or "--ui-probe-benchmark-live",var benchmarkReport]) {

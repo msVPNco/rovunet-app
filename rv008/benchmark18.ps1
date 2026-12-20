@@ -24,3 +24,9 @@ try{
   }
   Remove-Item $pfx,$cer -Force -ErrorAction SilentlyContinue
 }
+$live="$work/reports/speed18-live.json"
+$proc=Start-Process "$work/output/payload/Rovunet.exe" -ArgumentList @('--ui-batch-live18',('"'+$live+'"')) -PassThru
+if(!$proc.WaitForExit(720000)){$proc.Kill($true);throw 'Live paired comparison timed out'}
+if($proc.ExitCode -ne 0){throw 'Live paired benchmark failed'}
+$r=Get-Content $live -Raw | ConvertFrom-Json
+if(!$r.passed -or @($r.samples).Count -ne 2){throw 'Live paired benchmark incomplete'}

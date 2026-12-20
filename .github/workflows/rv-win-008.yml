@@ -89,7 +89,7 @@ jobs:
         run: |
           $ErrorActionPreference='Stop'
           $r='work8/reports'
-          foreach($name in @('setup-preview/result.json','setup-exercise/result.json','free-live.json','upgrade17.json','public-free-live17.json','speed18-real.json')){
+          foreach($name in @('setup-preview/result.json','setup-exercise/result.json','free-live.json','upgrade17.json','public-free-live17.json','speed18-real.json','speed18-live.json')){
             $j=Get-Content "$r/$name" -Raw | ConvertFrom-Json
             if($j.passed -ne $true){throw "$name failed"}
           }

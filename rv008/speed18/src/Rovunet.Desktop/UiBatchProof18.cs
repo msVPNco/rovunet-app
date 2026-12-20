@@ -98,6 +98,7 @@ public sealed partial class MainWindow
             checks["accurate_three_tls_samples"]=collectionRuns["proof18"].Passed==6&&data.Profiles.All(p=>data.Measurements.TryGetValue(p.Id,out var m)&&m.Attempts==3&&m.Passes==3);
             // The same smart selector used by the one-click free collection
             // must pick a genuinely verified path, even with bad candidates first.
+            routeHints18.Clear();
             using(var smartDeadline=new CancellationTokenSource(TimeSpan.FromSeconds(30))){
                 var smartWatch=Stopwatch.StartNew();
                 var winner=await FindSmart18(members.Where((p,i)=>i%8>=6).Concat(members.Where((p,i)=>i%8<6)),data.LatencyUrl,smartDeadline.Token);

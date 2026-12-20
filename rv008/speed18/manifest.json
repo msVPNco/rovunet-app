@@ -17,7 +17,7 @@
   {
     "path": "src/Rovunet.Desktop/App.xaml.cs",
     "old": "8ed764271ab181f976a38633dc473d9c07171b55f1efc3ac90ec27e06b7446f0",
-    "new": "bd7601fc4339505c14b5fbe3e9ab6303a6331532ba6e2999ff4f30b00d627556"
+    "new": "5507c81af5258cfcc6204027db629e5670685afd5d3ac54529e78b65009b40b7"
   },
   {
     "path": "src/Rovunet.Desktop/SharedProbe18.cs",
@@ -27,7 +27,12 @@
   {
     "path": "src/Rovunet.Desktop/UiBatchProof18.cs",
     "old": null,
-    "new": "6b7c3e5b765d731800efe0e883b22abf1111268e436e945a30e9f2cdf90f25a7"
+    "new": "2a607659d83aab4ae821c05777e62fed80561621266e22208f4b0026bee0cad7"
+  },
+  {
+    "path": "src/Rovunet.Desktop/UiBatchLive18.cs",
+    "old": null,
+    "new": "278c9b1023a1f40b9bfadbef6946fc4cadafebf77148de330a7651687cd2894f"
   },
   {
     "path": "src/Rovunet.Desktop/SmartConnect18.cs",
