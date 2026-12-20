@@ -184,7 +184,7 @@ object UpdateChecker {
         val segments = minOf(4, (update.size / (8 * 1024 * 1024L)).toInt())
         val piece = (update.size + segments - 1) / segments
         val lock = kotlinx.coroutines.sync.Mutex()
-        var bytes = if (resume) (0 until segments).sumOf { checkpoint!!.offset(it) - it * piece } else 0L
+        var bytes = if (resume) (0 until segments).sumOf { requireNotNull(checkpoint).offset(it) - it * piece } else 0L
         var percent = -1
         if (bytes > 0) progress((bytes * 100 / update.size).toInt().coerceAtMost(99))
         suspend fun received(count: Int) = lock.withLock {
@@ -216,7 +216,7 @@ object UpdateChecker {
             }
         }
         suspend fun segment(index: Int, start: Long, last: Long, first: okhttp3.Response? = null) {
-            var offset = if (resume) checkpoint!!.offset(index) else start
+            var offset = if (resume) requireNotNull(checkpoint).offset(index) else start
             if (offset > last) return
             repeat(3) { attempt ->
                 suspend fun accept(response: okhttp3.Response) {
@@ -302,3 +302,4 @@ object UpdateChecker {
         check(expected.isNotEmpty() && signers(archive) == expected) { "APK signing identity mismatch" }
     }
 }
+

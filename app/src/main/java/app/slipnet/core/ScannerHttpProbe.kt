@@ -49,8 +49,8 @@ internal object ScannerHttpProbe {
                             0 -> Unit
                             2 -> {
                                 check(auth) { "Unexpected SOCKS authentication" }
-                                val user = username!!.toByteArray(Charsets.UTF_8)
-                                val pass = password!!.toByteArray(Charsets.UTF_8)
+                                val user = requireNotNull(username).toByteArray(Charsets.UTF_8)
+                                val pass = requireNotNull(password).toByteArray(Charsets.UTF_8)
                                 require(user.size in 1..255 && pass.size in 1..255)
                                 output.write(byteArrayOf(1, user.size.toByte()) + user + byteArrayOf(pass.size.toByte()) + pass); output.flush()
                                 check(input.readUnsignedByte() == 1 && input.readUnsignedByte() == 0) { "SOCKS authentication failed" }
@@ -95,3 +95,4 @@ internal object ScannerHttpProbe {
         }
     }
 }
+

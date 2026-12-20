@@ -35,7 +35,7 @@ object PingPresentation {
         }
         // Keep each method/network group together; never imply a TCP connect and
         // a protocol-auth handshake or HTTPS request are the same speed metric.
-        val ordered = passed.groupBy { comparison(success(it)!!.cohort!!) }.values.flatMap { group ->
+        val ordered = passed.groupBy { comparison(requireNotNull(requireNotNull(success(it)).cohort)) }.values.flatMap { group ->
             group.sortedBy { (samples.getValue(it.id).result as PingResult.Success).latencyMs }
         }
         val passedIds = passed.map { it.id }.toSet()
@@ -44,3 +44,4 @@ object PingPresentation {
         return ordered + unknown + failed
     }
 }
+
