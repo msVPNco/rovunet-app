@@ -2,7 +2,7 @@ import app.slipnet.domain.model.*
 import app.slipnet.data.export.*
 
 fun main() {
-    val a = ServerProfile(id=1, name="Alice", domain="shared.cdn.example", collectionId="A", collectionName="سرور من — آلمان", tunnelType=TunnelType.SSH, sshUsername="alice", sshPassword="test-only")
+    val a = ServerProfile(id=1, name="Alice", domain="shared.cdn.example", collectionId="A", collectionName="ط³ط±ظˆط± ظ…ظ† â€” ط¢ظ„ظ…ط§ظ†", tunnelType=TunnelType.SSH, sshUsername="alice", sshPassword="test-only")
     val b = a.copy(id=2, collectionId="B")
     val dns = a.copy(id=3, tunnelType=TunnelType.DNSTT, dnsttPublicKey="ab".repeat(32), resolvers=listOf(DnsResolver("192.0.2.53")))
     check(ProfileCollections.members(listOf(a,b,dns), a).map { it.id } == listOf(1L,3L))
@@ -43,7 +43,7 @@ fun main() {
         check(result is ImportResult.Success) { result.toString() }
         val p = result.profiles.single()
         check(p.tunnelType == TunnelType.SOAR)
-        check(p.collectionName == "alice — 192.0.2.1")
+        check(p.collectionName == "alice â€” 192.0.2.1")
         check(p.collectionId.startsWith("panel:"))
         println("PASS real Go panel v32 output imported by Android parser")
     }
@@ -55,7 +55,18 @@ fun main() {
         val groups = CollectionInference.plan(result.profiles)
         check(groups.size == 2 && groups.all { it.profiles.size == 3 }) { groups.map { it.name to it.profiles.size }.toString() }
         check(groups.map { it.profiles.map { p -> p.importAccountHint }.toSet() }.toSet() == setOf(setOf("alice"),setOf("bob")))
-        check(groups.all { ProfileDuplicates.withinImport(it.profiles).size == 2 })
+        for (group in groups) {
+            val vless = group.profiles.filter { it.tunnelType == TunnelType.VLESS }
+            check(vless.size == 2)
+            val (native, standard) = vless.map { ProfileDuplicates.key(it).copy(collectionId = "") }
+            check(ProfileDuplicates.withinImport(group.profiles).size == 2) {
+                val differing = native.javaClass.declaredFields.filter { field ->
+                    !java.lang.reflect.Modifier.isStatic(field.modifiers) &&
+                        field.trySetAccessible() && field.get(native) != field.get(standard)
+                }.map { it.name }
+                "Equivalent VLESS imports differ in: ${differing.joinToString()}"
+            }
+        }
         println("PASS real panel import removes equivalent native/standard VLESS within each user's collection")
         println("PASS actual showUserConfigs full text: two users, each native Soar/VLESS + standard VLESS")
     }

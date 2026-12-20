@@ -25,6 +25,8 @@ RELEASE = "v0.3.0-alpha23.8-code70"
 ASSET = "Rovunet-v0.3.0-alpha23.8-full-release-arm64-v8a.apk"
 SHA256 = "7eb6a911bf1dead5c2ad12bc0b767d0000a80b9b56501267fe08abb8183f50d3"
 CERT = "1e40bd201489a8209043e346255772823d9d52ee21b468bdef2c152d239bc416"
+LEGACY_ADDRESS = ("https://raw.githubusercontent.com/msVPNco/rovunet-app/"
+                  "feature/free-v2-encrypted-single-configs/free/v2/catalog.json")
 ADDRESS = re.compile(r"https://raw\.githubusercontent\.com/msvpnco/[A-Za-z0-9_.-]+/(?:[A-Za-z0-9_-]+/)+catalog\.json", re.I)
 ID = re.compile(r"[0-9a-f]{32}")
 KEY_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
@@ -159,7 +161,9 @@ def candidates_from_previous(temp):
     fingerprints = re.findall(r"certificate SHA-256 digest:\s*([0-9a-f]+)", result.stdout, re.I)
     must(fingerprints == [CERT])
     strings = dex_strings(apk)
-    addresses = sorted(v for v in strings if ADDRESS.fullmatch(v))
+    # Code70 retains this retired URL for migration of existing saved sources.
+    # Its generation time must not give it precedence over the active source.
+    addresses = sorted(v for v in strings if ADDRESS.fullmatch(v) and v != LEGACY_ADDRESS)
     public, aes = [], []
     for value in strings:
         if not re.fullmatch(r"[A-Za-z0-9+/]{43}=?|[A-Za-z0-9+/]{59}=?", value):
@@ -182,6 +186,7 @@ def main():
     with tempfile.TemporaryDirectory() as temp:
         if owner:
             supplied = json.loads(owner)
+            must(supplied["catalog_address"] != LEGACY_ADDRESS)
             addresses = [supplied["catalog_address"]]
             public = [supplied["public_key_base64"]]
             aes = [supplied["aes_key_base64"]]

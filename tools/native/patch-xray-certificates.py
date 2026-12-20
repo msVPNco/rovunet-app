@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Apply the Android automatic-certificate overlay to the existing pinned core."""
 from pathlib import Path
-import hashlib, json, os, re, shutil, subprocess, sys
+import hashlib, json, os, re, shutil, subprocess, sys, time
 
 def write_receipt(binary, abi):
     root = Path(__file__).resolve().parents[2]
@@ -17,7 +17,17 @@ def write_receipt(binary, abi):
 def patch_quic(source, go, environment):
     version = 'v0.61.1-0.20260806010916-184d081eef3e'
     module = 'github.com/apernet/quic-go'
-    metadata = json.loads(subprocess.check_output([go, 'mod', 'download', '-json', module+'@'+version], cwd=source, env=environment))
+    command = [go, 'mod', 'download', '-json', module+'@'+version]
+    for attempt in range(3):
+        result = subprocess.run(command, cwd=source, env=environment, stdout=subprocess.PIPE, text=True)
+        metadata = json.loads(result.stdout) if result.stdout.strip() else {}
+        if result.returncode == 0:
+            break
+        error = metadata.get('Error', 'Go did not return module metadata')
+        print(f'{module}@{version} download failed: {error}', file=sys.stderr)
+        if attempt == 2 or 'SECURITY ERROR' in error:
+            result.check_returncode()
+        time.sleep(2 ** attempt)
     original = Path(metadata['Dir'])
     target = source / 'rovunet-quic-go'
     if not target.exists():

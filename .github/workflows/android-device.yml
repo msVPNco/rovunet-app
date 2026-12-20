@@ -30,6 +30,10 @@ jobs:
           echo "ANDROID_USER_HOME=$RUNNER_TEMP/rovunet-android" >> "$GITHUB_ENV"
           echo "ANDROID_AVD_HOME=$RUNNER_TEMP/rovunet-android/avd" >> "$GITHUB_ENV"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platform-tools' 'platforms;android-36' 'build-tools;35.0.0' 'build-tools;36.0.0' 'ndk;29.0.14206865' emulator "$IMAGE"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: false
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
