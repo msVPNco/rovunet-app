@@ -22,6 +22,10 @@ def patch_quic(source, go, environment):
     target = source / 'rovunet-quic-go'
     if not target.exists():
         shutil.copytree(original, target, copy_function=shutil.copyfile)
+    # Go module caches are read-only; only the private working copy is edited.
+    for directory, _, _ in os.walk(target):
+        path = Path(directory)
+        path.chmod(path.stat().st_mode | 0o700)
     adapter = target / 'internal/handshake/tls_conn_utls.go'
     text = adapter.read_text(encoding='utf-8')
     rejected = '\tif c.VerifyConnection != nil {\n\t\t// Takes a crypto/tls ConnectionState, which uTLS will never produce.\n\t\treturn nil, errors.New("quic: tls.Config.VerifyConnection is not supported with ChromeParrot")\n\t}\n'

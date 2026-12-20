@@ -5,6 +5,10 @@ on:
     branches: [rv-android-code71-modern22-test]
   workflow_dispatch:
 
+concurrency:
+  group: apk-build-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 

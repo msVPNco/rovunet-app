@@ -8,6 +8,10 @@ def patch(source, go=None, environment=None):
     metadata=json.loads(subprocess.check_output([go,'mod','download','-json',module+'@'+version],cwd=source,env=environment))
     target=source/'rovunet-tls'
     if not target.exists(): shutil.copytree(metadata['Dir'],target,copy_function=shutil.copyfile)
+    # Keep the module-cache input untouched; make the private copy writable.
+    for directory, _, _ in os.walk(target):
+        path = Path(directory)
+        path.chmod(path.stat().st_mode | 0o700)
     config=target/'common.go';text=config.read_text(encoding='utf-8')
     if 'RovunetPostHandshake func(ConnectionState) error' not in text:
         needle='VerifyConnection func(ConnectionState) error'

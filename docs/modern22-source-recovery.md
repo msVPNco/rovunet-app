@@ -8,3 +8,5 @@ The prior code47 branch was an isolated proof on the old main history, not an up
 TrustTunnel H2/H3: panel-specific URI, per-account username/password, TLS verification, explicitly parsed QUIC selector, and existing native isolated engine. H3 is classified as UDP; until a standalone authenticated handshake test is available, a fast TCP probe cannot certify it. Full proxy relay is exercised by native TCP/UDP loopback tests and Android device endpoint startup/cleanup.
 
 Restored the git mode of 31 vendored HEV symlinks after comparing each blob SHA with the prior source tree; no native contents changed. The restored JVM runner includes the code70 country, fast-probe and summary tests.
+
+The recovered Slipstream build script explicitly pins 60a5e38c7414b35e4c2fddf8d4d89a4341470c6a; restored that exact gitlink. The HEV symlinks and module Git links had been flattened/omitted by the earlier snapshot. The TLS patchers now make only copied module directories writable; certificate verification logic and module cache are unchanged. Rebuilt source receipts must match the modified patchers.
