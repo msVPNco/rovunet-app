@@ -95,6 +95,7 @@ public sealed partial class MainWindow
                 }
                 var retry=new HashSet<string>();
                 var elapsed=System.Diagnostics.Stopwatch.StartNew();
+                string network=NetworkKey18();
                 bool shared=!tcp&&!benchmarkLegacy18&&collectionProbeFixture==null&&!probeBenchmarkSequential;
                 async Task Test(Profile p,bool retryUnverified=false,SharedProbe18? groupCore=null){
                     if(token.IsCancellationRequested)return;job.Current=p.Name;job.Pending[p.Id]="GROUP_TESTING";RefreshProgress();
@@ -124,7 +125,7 @@ public sealed partial class MainWindow
                     last.Verified=!tcp&&passed;if(passed)last.ElapsedMs=total/attempts;
                     if(!tcp&&!passed&&success>0)last.Error="PROBE_PARTIAL";
                     job.Pending.Remove(p.Id);job.Results[p.Id]=last;job.Completed++;if(passed){job.Passed++;if(job.FirstPassMs<0)job.FirstPassMs=elapsed.ElapsedMilliseconds;}
-                    if(!tcp){measurements[p.Id]=last;data.Measurements[p.Id]=new(){Verified=last.Verified,ProbeFallbackUsed=last.ProbeFallbackUsed,ElapsedMs=last.ElapsedMs,Error=last.Error,Stage=last.ProbeStage,Attempts=completedAttempts,Passes=success,SampledAt=DateTimeOffset.UtcNow};liveMeasurements.Add(p.Id);}
+                    if(!tcp){measurements[p.Id]=last;data.Measurements[p.Id]=new(){Verified=last.Verified,ProbeFallbackUsed=last.ProbeFallbackUsed,ElapsedMs=last.ElapsedMs,Error=last.Error,Stage=last.ProbeStage,Attempts=completedAttempts,Passes=success,SampledAt=DateTimeOffset.UtcNow};liveMeasurements.Add(p.Id);if(last.Verified)RememberRoute18(p,network,url,last);}
                     RefreshProgress();
                 }
                 // Plain proxy paths have independent probe agents and ephemeral

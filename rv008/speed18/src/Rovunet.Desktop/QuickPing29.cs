@@ -36,6 +36,7 @@ public sealed partial class MainWindow
         using var stop=new CancellationTokenSource();testStop=stop;var token=stop.Token;RefreshCards();
         try{
             var progress = System.Diagnostics.Stopwatch.StartNew();
+            var elapsed=System.Diagnostics.Stopwatch.StartNew();
             void RefreshProgress()
             {
                 if (!probeBenchmarkBaseline && progress.ElapsedMilliseconds < 100) return;
@@ -54,7 +55,7 @@ public sealed partial class MainWindow
                 bool current=data.Profiles.Any(current=>current.Id==p.Id&&Importer.Fingerprint(current.Raw)==fingerprint);
                 if(!current){job.Pending[p.Id]="RESULT_STALE";RefreshProgress();return;}
                 if(reply.Error=="HANDSHAKE_ACTIVE_CONFLICT"){job.Pending[p.Id]=reply.Error;RefreshProgress();return;}
-                job.Results[p.Id]=reply;if(reply.Error.Length==0)job.Passed++;
+                job.Results[p.Id]=reply;if(reply.Error.Length==0){job.Passed++;if(job.FirstPassMs<0)job.FirstPassMs=elapsed.ElapsedMilliseconds;}
                 if(current){
                     data.PingMeasurements[p.Id]=new(){Mechanism=mechanism,Reachable=reply.Error.Length==0,ElapsedMs=reply.ElapsedMs,Error=reply.Error,ProfileFingerprint=fingerprint,SampledAt=DateTimeOffset.UtcNow};livePings29.Add(p.Id);
                 }

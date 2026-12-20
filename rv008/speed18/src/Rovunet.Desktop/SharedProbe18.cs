@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -22,7 +24,7 @@ internal sealed class SharedProbe18 : IAsyncDisposable
         if(!new[]{"vless://","vmess://","trojan://","ss://","socks5://"}.Any(s=>p.Raw.StartsWith(s,StringComparison.OrdinalIgnoreCase)))return false;
         try{
             var parsed=Importer.Single(p.Raw);
-            return parsed.CanConnect && (parsed.Protocol is "VLESS" or "VMess" or "Trojan" or "Shadowsocks" or "SOCKS5") && !TransportPlan.UsesHelper(parsed.Raw) && !TransportPlan.UsesNaive(parsed.Raw);
+            return parsed.CanConnect && (parsed.Protocol.StartsWith("VLESS ",StringComparison.Ordinal) || parsed.Protocol is "VMess" or "Trojan" or "Shadowsocks" or "SOCKS5") && !TransportPlan.UsesHelper(parsed.Raw) && !TransportPlan.UsesNaive(parsed.Raw);
         }catch(SafeError){return false;}
     }
     internal static async Task<SharedProbe18> Start(Profile[] profiles,CancellationToken stop)
@@ -64,6 +66,7 @@ internal sealed class SharedProbe18 : IAsyncDisposable
             using var start=CancellationTokenSource.CreateLinkedTokenSource(stop);start.CancelAfter(TimeSpan.FromSeconds(10));
             await owned.core.StandardInput.WriteAsync(json.AsMemory(),start.Token);owned.core.StandardInput.Close();
             await Task.WhenAll(owned.listeners.Values.Select(entry=>owned.WaitListener(entry.Port,start.Token)));
+            owned.RequireListenerOwners();
             return owned;
         }catch{await owned.DisposeAsync();throw;}
         finally{foreach(var r in reservations)r.Stop();}
@@ -78,6 +81,38 @@ internal sealed class SharedProbe18 : IAsyncDisposable
             try{await c.ConnectAsync(IPAddress.Loopback,port,stop);if(core.HasExited)throw new SafeError("CORE_START_FAILED");return;}
             catch(SocketException){await Task.Delay(50,stop);}
         }
+    }
+    [DllImport("iphlpapi.dll")] static extern uint GetExtendedTcpTable(IntPtr table,ref uint bytes,bool ordered,uint family,int kind,uint reserved);
+    // Verify that each reserved loopback port belongs to our pinned child,
+    // not another local process that could bind during the reservation handoff.
+    void RequireListenerOwners()
+    {
+        if(core==null||core.HasExited)throw new SafeError("CORE_START_FAILED");
+        for(int attempt=0;attempt<3;attempt++){
+            uint size=0;
+            if(GetExtendedTcpTable(IntPtr.Zero,ref size,false,2,3,0)!=122||size is <4 or >4194304)break;
+            IntPtr memory=Marshal.AllocHGlobal((int)size);
+            try{
+                uint status=GetExtendedTcpTable(memory,ref size,false,2,3,0);
+                if(status==122)continue;
+                if(status!=0)break;
+                int count=Marshal.ReadInt32(memory);
+                if(count<0||4L+count*24L>size)break;
+                var ports=listeners.Values.Select(x=>x.Port).ToHashSet();
+                for(int i=0;i<count;i++){
+                    var row=memory+4+i*24;
+                    uint address=(uint)Marshal.ReadInt32(row,4),rawPort=(uint)Marshal.ReadInt32(row,8);
+                    int port=BinaryPrimitives.ReverseEndianness((ushort)rawPort);
+                    if(address==0x0100007f&&ports.Contains(port)){
+                        if(Marshal.ReadInt32(row,20)!=core.Id)throw new SafeError("LOCAL_PROXY_PORT_BUSY");
+                        ports.Remove(port);
+                    }
+                }
+                if(ports.Count==0)return;
+                break;
+            }finally{Marshal.FreeHGlobal(memory);}
+        }
+        throw new SafeError("CORE_START_FAILED");
     }
     internal async Task<AgentReply> Probe(Profile p,string url,bool fallbacks,CancellationToken stop)
     {

@@ -96,8 +96,30 @@ public sealed partial class MainWindow
             benchmarkLegacy18=false;data.Profiles=members.Take(6).ToList();collectionRuns.Clear();Build();await Idle18();
             StartCollectionTest(data.Profiles,3,false);await collectionTask!.WaitAsync(TimeSpan.FromMinutes(2));
             checks["accurate_three_tls_samples"]=collectionRuns["proof18"].Passed==6&&data.Profiles.All(p=>data.Measurements.TryGetValue(p.Id,out var m)&&m.Attempts==3&&m.Passes==3);
+            // The same smart selector used by the one-click free collection
+            // must pick a genuinely verified path, even with bad candidates first.
+            using(var smartDeadline=new CancellationTokenSource(TimeSpan.FromSeconds(30))){
+                var smartWatch=Stopwatch.StartNew();
+                var winner=await FindSmart18(members.Where((p,i)=>i%8>=6).Concat(members.Where((p,i)=>i%8<6)),data.LatencyUrl,smartDeadline.Token);
+                checks["smart_selects_authenticated_path"]=winner!=null&&expected.Contains(winner.Id);
+                samples.Add(new{name="smart-preview18",ms=smartWatch.Elapsed.TotalMilliseconds,passed=winner!=null?1:0,expected=1,accurate=winner!=null&&expected.Contains(winner.Id)});
+            }
+            // Cancellation while several real sockets are blocked in a handshake.
+            using(var stall=new TcpListener(IPAddress.Loopback,0)){
+                stall.Start(32);int stallPort=((IPEndPoint)stall.LocalEndpoint).Port;
+                data.Profiles=Enumerable.Range(0,8).Select(i=>Importer.Single($"vless://{valid}@127.0.0.1:{stallPort}?encryption=none&security=none&type=tcp#Stall-{i}")).ToList();
+                foreach(var p in data.Profiles){p.CollectionId="proof18";p.CollectionName="Batch proof";}
+                data.SelectedId=data.Profiles[0].Id;collectionRuns.Clear();Build();await Idle18();
+                StartCollectionTest(data.Profiles,1,false);
+                var until=Stopwatch.StartNew();
+                while(collectionRuns["proof18"].SharedCores==0&&until.Elapsed<TimeSpan.FromSeconds(15))await Task.Delay(25);
+                bool started=collectionRuns["proof18"].SharedCores>0;
+                var cancelWatch=Stopwatch.StartNew();CancelCollectionTest();await collectionTask!.WaitAsync(TimeSpan.FromSeconds(5));cancelWatch.Stop();
+                checks["cancel_shared_real_socket"]=started&&collectionRuns["proof18"].Cancelled&&collectionRuns["proof18"].Passed==0;
+                samples.Add(new{name="cancel-preview18",ms=cancelWatch.Elapsed.TotalMilliseconds});
+            }
             // Direct TLS with a mismatched host must never turn green through the new engine.
-            benchmarkLegacy18=false;data.Profiles=members.Take(8).ToList();data.LatencyUrl="https://127.0.0.1:"+targetPort+"/";collectionRuns.Clear();Build();await Idle18();
+            benchmarkLegacy18=false;data.Profiles=members.Take(8).ToList();data.SelectedId=data.Profiles[0].Id;data.LatencyUrl="https://127.0.0.1:"+targetPort+"/";collectionRuns.Clear();Build();await Idle18();
             StartCollectionTest(data.Profiles,1,false);await collectionTask!.WaitAsync(TimeSpan.FromMinutes(2));
             checks["tls_name_mismatch_not_verified"]=collectionRuns["proof18"].Passed==0;
         }catch(Exception e){checks["exception"]=false;File.WriteAllText(report+".error",e.GetType().Name);}

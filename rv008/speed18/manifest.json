@@ -7,12 +7,12 @@
   {
     "path": "src/Rovunet.Desktop/InlineCollectionTest.cs",
     "old": "34cdabc93fde7a8afab35602ce4ec2b2fed4d2520289768b9a2f7892cf45f6c1",
-    "new": "dfdb106972f5d4c8c2629086c487869f74a1d06e8812f0268787fc9928f3976f"
+    "new": "0633a79bfdeeadef217fab0e77236b91ed6210a6d777d76069a53851989c4f54"
   },
   {
     "path": "src/Rovunet.Desktop/QuickPing29.cs",
     "old": "4ded8d28e3e641cd1332f587a97cd321f2221bc61ff008ed20183a8a671a4022",
-    "new": "62f230079d0afd562405454102c6980a3d92ec76d9846efdbb439ab943da1160"
+    "new": "c7dfe1fdabbcbf71454787fd70ed25ae63ca030536305c60ab8cf9503226c3a7"
   },
   {
     "path": "src/Rovunet.Desktop/App.xaml.cs",
@@ -22,11 +22,31 @@
   {
     "path": "src/Rovunet.Desktop/SharedProbe18.cs",
     "old": null,
-    "new": "14b89048d28e678e69eade49015512b74bf4b95bbc47a675ef76a30a2c906dbd"
+    "new": "08a06954b806e9d108c7dfa98e38fd16330477b9dce355f3c9c89df84181dc84"
   },
   {
     "path": "src/Rovunet.Desktop/UiBatchProof18.cs",
     "old": null,
-    "new": "cab4f17f1b44195ebd7bfe6d5aca96e2afcca6a8373d813865d4152a679268f9"
+    "new": "6b7c3e5b765d731800efe0e883b22abf1111268e436e945a30e9f2cdf90f25a7"
+  },
+  {
+    "path": "src/Rovunet.Desktop/SmartConnect18.cs",
+    "old": null,
+    "new": "a85caf89f8951a5367224e302e19b2fa7fd27294eb79ec89b19c7527a8e51c68"
+  },
+  {
+    "path": "src/Rovunet.Desktop/MenuPages.cs",
+    "old": "3c6bdf13f5c56386b0f51b4e15d9b68e465755c6600d971e720620f51236a381",
+    "new": "f265ac4df73ad4946b18226a6ac10878c07694d6e6a884431bb259a45e3f2a5c"
+  },
+  {
+    "path": "src/Rovunet.Desktop/SubscriptionUpdate20.cs",
+    "old": "2bedbee0d5185844fe144b4e92d358eef345c52bf55520830936a3fa62dd6f8e",
+    "new": "d542a8857b2fa3b76fb4318270e1a9134e838891c50458a76e04793696126f3e"
+  },
+  {
+    "path": "src/Rovunet.Desktop/CollectionRouting28.cs",
+    "old": "6adccb52d645f55d87d61c835e9755874c39f500a0d018260bfee5a9945143ec",
+    "new": "b763cdd95876a8fde2bde50a9c6224bfe05619c758d9d8ecda98802038da26ad"
   }
 ]

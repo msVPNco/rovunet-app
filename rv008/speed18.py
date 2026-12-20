@@ -8,6 +8,8 @@ for entry in entries:
     target=root/path
     assert (hashlib.sha256(target.read_bytes()).hexdigest() if target.exists() else None)==entry["old"],path
     content=(base/path).read_bytes()
+    if hashlib.sha256(content).hexdigest()!=entry["new"]:
+        content=content.replace(b"\r\n",b"\n")
     assert hashlib.sha256(content).hexdigest()==entry["new"],path
     target.parent.mkdir(parents=True,exist_ok=True)
     target.write_bytes(content)

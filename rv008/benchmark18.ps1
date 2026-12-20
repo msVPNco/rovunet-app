@@ -14,7 +14,7 @@ try{
   if(!$proc.WaitForExit(900000)){$proc.Kill($true);throw 'Batch proof timed out'}
   if($proc.ExitCode -ne 0){throw 'Real batch proof failed'}
   $r=Get-Content $report -Raw|ConvertFrom-Json
-  if(!$r.passed -or @($r.samples).Count -ne 4 -or @($r.checks.PSObject.Properties|Where-Object {$_.Value -ne $true}).Count){throw 'Batch proof assertions failed'}
+  if(!$r.passed -or @($r.samples).Count -ne 6 -or @($r.checks.PSObject.Properties|Where-Object {$_.Value -ne $true}).Count){throw 'Batch proof assertions failed'}
   foreach($sample in $r.samples){Write-Host "$($sample.name) $($sample.ms) ms $($sample.passed)/$($sample.completed) expected $($sample.expected)"}
 }finally{
   Remove-Item Env:ROVUNET_TEST_PFX -ErrorAction SilentlyContinue
