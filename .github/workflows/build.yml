@@ -81,6 +81,9 @@ jobs:
         run: go test ./internal/clientcfg ./internal/coreplan ./internal/handlers -count=1
       - name: JVM, TLS, lifecycle and contract tests
         run: tools/veyra/run-jvm-tests.sh
+      - name: Actual modern panel to Android contract
+        if: github.ref == 'refs/heads/rv-android-modern22-test'
+        run: python3 tools/veyra/test-modern-panel-contract.py
       - name: Loopback integration
         run: |
           python3 -m pip install cryptography==46.0.3
@@ -251,3 +254,4 @@ jobs:
           name: app-release
           path: release-apks/*.apk
           retention-days: 5
+
