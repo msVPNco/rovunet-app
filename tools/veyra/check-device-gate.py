@@ -1,11 +1,28 @@
 #!/usr/bin/env python3
 """Check that a successful-looking skipped/incomplete device run cannot pass CI."""
 from pathlib import Path
+import re
 import runpy
 
 gate = runpy.run_path(str(Path(__file__).with_name("run-device-gate.py")))
 verify = gate["verified_tests"]
 required = gate["REQUIRED"]
+
+# Detect stale selectors before building native code or booting an emulator.
+test_sources = gate["ROOT"] / "app" / "src"
+missing = []
+for classname, method in sorted(required):
+    name = classname.rsplit(".", 1)[-1]
+    sources = test_sources.rglob(f"{name}.kt")
+    package = classname.rsplit(".", 1)[0]
+    if not any(
+        re.search(rf"^package\s+{re.escape(package)}\s*$", text, re.MULTILINE)
+        and re.search(rf"@Test\s+fun\s+{re.escape(method)}\s*\(", text)
+        for text in (source.read_text(encoding="utf-8") for source in sources)
+    ):
+        missing.append((classname, method))
+assert not missing, f"Required device selectors missing from source: {missing}"
+
 mtu = ("app.slipnet.service.VpnMtuTest", "tunAndNativeForwarderAgreeAcrossIpv6Modes")
 assert mtu in required
 history = {
