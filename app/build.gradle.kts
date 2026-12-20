@@ -1,5 +1,6 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Properties
+import java.util.Base64
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.cert.X509Certificate
@@ -79,8 +80,8 @@ val freeCatalogAddress = providers.gradleProperty("rovunetFreeCatalogAddress")
     }).get()
 if (freePreviewEnabled && !deviceCandidate) {
     // Refuse to produce a supposedly Free-enabled public APK with missing trust inputs.
-    val aesSize = runCatching { java.util.Base64.getDecoder().decode(freeAesKeyBase64).size }.getOrDefault(0)
-    val pubSize = runCatching { java.util.Base64.getDecoder().decode(freeCatalogPublicKey).size }.getOrDefault(0)
+    val aesSize = runCatching { Base64.getDecoder().decode(freeAesKeyBase64).size }.getOrDefault(0)
+    val pubSize = runCatching { Base64.getDecoder().decode(freeCatalogPublicKey).size }.getOrDefault(0)
     require(aesSize == 32 && pubSize in listOf(32, 44) &&
         freeCatalogAddress.startsWith("https://raw.githubusercontent.com/msVPNco/", ignoreCase = true)) {
         "Rovunet Free public trust inputs are missing or invalid"
