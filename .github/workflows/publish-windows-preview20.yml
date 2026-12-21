@@ -1,0 +1,102 @@
+name: Publish tested Windows Preview 20
+on:
+  push:
+    branches: ['release-publish/windows-preview20']
+    paths: ['.github/workflows/publish-windows-preview20.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: publish-windows-preview20
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'msVPNco/rovunet-app'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE: e415af691a813b65d20aa312382e0c9f80bf8edc
+      RUN_ID: '50679606112'
+      ARTIFACT_ID: '17388596352'
+      ZIP_SHA256: b30189e47dc4bde4c00f51ae161611531ecaa398a4f4821a0063c5085ee26d57
+      TAG: windows-v0.2.5-preview.20
+    steps:
+      - name: Verify the exact successful workflow and artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          gh api "repos/$repo/actions/runs/$RUN_ID" | jq -e --arg sha "$SOURCE" '.head_sha == $sha and .conclusion == "success" and .head_branch == "rv-win-016-test"'
+          gh api "repos/$repo/actions/runs/$RUN_ID/jobs" | jq -e '[.jobs[] | select(.name == "windows" or .name == "panel-contract")] | length == 2 and all(.conclusion == "success")'
+          gh api "repos/$repo/actions/artifacts/$ARTIFACT_ID" | jq -e --arg sha "$SOURCE" --arg digest "sha256:$ZIP_SHA256" --argjson run "$RUN_ID" '.workflow_run.head_sha == $sha and .workflow_run.id == $run and .name == "RV-WIN-016-unsigned-x64" and .digest == $digest and .expired == false'
+          gh api "repos/$repo/actions/artifacts/$ARTIFACT_ID/zip" > candidate.zip
+          echo "$ZIP_SHA256  candidate.zip" | sha256sum --check
+      - name: Verify every deliverable and stage a draft before public exposure
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, pathlib, zipfile
+          expected = {
+            'Rovunet-Windows-0.2.5-preview.20-source.zip': 'fc55ca8c002360132821e7ea74b42c4571084b22ec5fe7b4ad81db8feef417d9',
+            'setup-sha256.json': '1045f90bd0251e617a826b63f138d66d85aa5e80a01336c6ef12d7449bb8f7c1',
+            'Rovunet-Windows-0.2.5-preview.20-x64-Setup.exe': 'ff32c67b26fe3db4de6a1dad7dc82cbd04e0fdf1c812a0d6ffecd276cd0707a5',
+            'SHA256.txt': 'ec708caded5586aec91d399e7d8b5ebd461c60957f2803ba851ff3ce2d94ff71',
+            'SOURCE-SHA256.json': '8cbd5cd4385848c544b1a17caccefedb7724cadc439d4243f5b1738fc8458411',
+            'trust22-corresponding-source.zip': 'ea3b698209fffee6c464d0ed668e183880db8cb641b9e5bd0c822b5f319545f6',
+            'trust22-pins.json': '45b305ecea7bfc4c27afc77960beaea79791210133c8a41e7668b4ca14afa851',
+          }
+          target = pathlib.Path('deliverables')
+          target.mkdir()
+          with zipfile.ZipFile('candidate.zip') as archive:
+              names = archive.namelist()
+              assert len(names) == len(expected) and set(names) == set(expected), names
+              archive.extractall(target)
+          for name, hexdigest in expected.items():
+              with (target/name).open('rb') as file:
+                  assert hashlib.file_digest(file, 'sha256').hexdigest() == hexdigest, name
+          installer = 'Rovunet-Windows-0.2.5-preview.20-x64-Setup.exe'
+          assert (target/'SHA256.txt').read_text().strip().lower() == expected[installer]
+          assert json.loads((target/'setup-sha256.json').read_text())['Hash'].lower() == expected[installer]
+          pathlib.Path('expected-assets.json').write_text(json.dumps(expected))
+          PY
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite." >&2; exit 1
+          fi
+          cat > notes.md <<'NOTES'
+          Windows x64 Preview 20, from the exact tested source and the unchanged installer from Actions run 50679606112.
+
+          - Installed-app UI, panel country contract, TrustTunnel HTTP/2 and HTTP/3, and Free catalog preservation and rollback tests passed.
+          - Verified official Rovunet Free catalog: 12 authenticated entries, one live HTTPS check; independent WARP and Psiphon HTTPS tests passed.
+          - Tested 24 country egress checks (12 countries in both Psiphon modes), real Windows TUN, and WARP DNS and non-DNS UDP. Psiphon modes explicitly reject raw UDP.
+          - Verified in-place upgrade from public Preview 11, including settings preservation. Windows Server 2025 runner; physical Windows 10/11 and kill switch not qualified in this run.
+          - The installer does not carry an Authenticode signature (same distribution model as public Preview 11). SHA-256: ff32c67b26fe3db4de6a1dad7dc82cbd04e0fdf1c812a0d6ffecd276cd0707a5.
+          - The separately scheduled Free catalog publisher currently needs its owner-managed signing configuration; this release does not change or rotate that upstream catalog.
+
+          Source and TrustTunnel corresponding source are attached. This is a Windows pre-release, not the Android Latest release.
+          NOTES
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE" --draft --prerelease --latest=false --title "Rovunet Windows 0.2.5 Preview 20" --notes-file notes.md deliverables/*
+      - name: Verify remote draft bytes and publish only the verified pre-release
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          id=$(gh api --paginate "repos/$repo/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id")
+          test "$id" -gt 0
+          gh api "repos/$repo/releases/$id" > remote.json
+          python3 - <<'PY'
+          import json, os, pathlib
+          remote = json.load(open('remote.json'))
+          expected = json.load(open('expected-assets.json'))
+          assert remote['draft'] and remote['prerelease'] and remote['tag_name'] == os.environ['TAG']
+          assert remote['target_commitish'] == os.environ['SOURCE'], remote['target_commitish']
+          assets = remote['assets']
+          assert len(assets) == len(expected) and {a['name'] for a in assets} == set(expected)
+          for a in assets:
+              assert a['state'] == 'uploaded' and a['size'] == (pathlib.Path('deliverables')/a['name']).stat().st_size
+              assert a['digest'] == 'sha256:' + expected[a['name']], a['name']
+          PY
+          gh release edit "$TAG" --repo "$repo" --draft=false --prerelease --latest=false
+          gh api "repos/$repo/releases/$id" | jq -e '.draft == false and .prerelease == true'
+          gh api "repos/$repo/git/ref/tags/$TAG" | jq -e --arg sha "$SOURCE" '.object.type == "commit" and .object.sha == $sha'
