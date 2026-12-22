@@ -43,7 +43,8 @@ public sealed partial class MainWindow
         RequireIdle();if(!OperatingSystem.IsMacOS())throw new SafeError("MACOS_REQUIRED");
         if(checkingTun)return;checkingTun=true;try{
         if(await SystemTunLease.InstalledAndReady()){message=L.Text("MAC_TUN_ALREADY");UpdateStatus();return;}
-        string package=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"..","Resources","Rovunet-TUN.pkg"));if(!File.Exists(package))throw new SafeError("MAC_TUN_HELPER_REQUIRED");
+        string executableDir=Path.GetDirectoryName(Environment.ProcessPath)??AppContext.BaseDirectory;
+        string package=Path.GetFullPath(Path.Combine(executableDir,"..","Resources","Rovunet-TUN.pkg"));if(!File.Exists(package))throw new SafeError("MAC_TUN_HELPER_REQUIRED");
         Process.Start(new ProcessStartInfo("/usr/bin/open"){UseShellExecute=false,ArgumentList={package}});message=L.Text("MAC_TUN_INSTALL_HINT");UpdateStatus();}finally{checkingTun=false;}
     }
 }

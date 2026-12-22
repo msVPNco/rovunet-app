@@ -125,8 +125,14 @@ jobs:
           managed="$app/Contents/Resources/runtime"
           mkdir -p "$managed"
           for entry in "$mac"/*; do
-            if [[ -f "$entry" ]] && file -b "$entry" | grep -q 'Mach-O'; then continue; fi
             name="$(basename "$entry")"
+            if [[ -f "$entry" ]] && file -b "$entry" | grep -q 'Mach-O'; then
+              # hostfxr follows the managed runtimeconfig's real directory; every native
+              # runtime library and apphost must also resolve from that directory.
+              ln -s "../../MacOS/$name" "$managed/$name"
+              test -e "$managed/$name"
+              continue
+            fi
             mv "$entry" "$managed/$name"
             ln -s "../Resources/runtime/$name" "$entry"
             test -e "$entry"
@@ -136,12 +142,14 @@ jobs:
           file "$mac/Rovunet" "$mac/engines/rovunet-trust" | tee "macos/artifacts/ci/$rid/architecture.txt"
           "$mac/engines/xray" version
           "$mac/Rovunet" --review-package-check | tee "macos/artifacts/ci/$rid/package-smoke.json"
+          "$mac/Rovunet.Agent" --review-package-check
           mkdir -p "macos/artifacts/review/$rid" "macos/artifacts/dmg-stage/$rid"
           ditto "$app" "macos/artifacts/dmg-stage/$rid/Rovunet.app"
           ln -s /Applications "macos/artifacts/dmg-stage/$rid/Applications"
           hdiutil create -volname "Rovunet Beta 34 Review" -srcfolder "macos/artifacts/dmg-stage/$rid" -ov -format UDZO "macos/artifacts/review/$rid/Rovunet-0.2.1-beta.34-$rid-review.dmg"
           codesign --verify --deep --strict "macos/artifacts/dmg-stage/$rid/Rovunet.app"
           "macos/artifacts/dmg-stage/$rid/Rovunet.app/Contents/MacOS/Rovunet" --review-package-check | tee "macos/artifacts/ci/$rid/staged-package-smoke.json"
+          "macos/artifacts/dmg-stage/$rid/Rovunet.app/Contents/MacOS/Rovunet.Agent" --review-package-check
           hdiutil verify "macos/artifacts/review/$rid/Rovunet-0.2.1-beta.34-$rid-review.dmg"
           cp "macos/artifacts/trust22-corresponding-source-$rid.zip" "macos/artifacts/review/$rid/"
           (cd "macos/artifacts/review/$rid"; shasum -a 256 *.dmg *.zip > SHA256SUMS.txt)
