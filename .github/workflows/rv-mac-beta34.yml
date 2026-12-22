@@ -107,7 +107,16 @@ jobs:
           ent="macos/packaging/Rovunet.entitlements"
           while IFS= read -r -d '' f; do
             if [[ "$f" != "$mac/Rovunet" && "$f" != "$mac/Rovunet.Agent" ]] && file -b "$f" | grep -q 'Mach-O'; then
-              codesign --force --timestamp=none --sign - "$f"
+              # Retain an already valid upstream signature (notably signed .NET ARM64 libraries).
+              # Only unsigned or modified Mach-O files require a fresh ad-hoc signature.
+              if ! codesign --verify --strict "$f" >/dev/null 2>&1; then
+                if codesign -d "$f" >/dev/null 2>&1; then
+                  codesign --remove-signature "$f"
+                fi
+                touch "$f"
+                codesign --force --timestamp=none --sign - "$f"
+              fi
+              codesign --verify --strict "$f"
             fi
           done < <(find "$mac" -type f -print0)
           bash macos/scripts/write-engine-manifest.sh "$mac/engines" "$rid"
@@ -126,11 +135,13 @@ jobs:
           codesign --verify --deep --strict "$app"
           file "$mac/Rovunet" "$mac/engines/rovunet-trust" | tee "macos/artifacts/ci/$rid/architecture.txt"
           "$mac/engines/xray" version
+          "$mac/Rovunet" --review-package-check | tee "macos/artifacts/ci/$rid/package-smoke.json"
           mkdir -p "macos/artifacts/review/$rid" "macos/artifacts/dmg-stage/$rid"
           ditto "$app" "macos/artifacts/dmg-stage/$rid/Rovunet.app"
           ln -s /Applications "macos/artifacts/dmg-stage/$rid/Applications"
           hdiutil create -volname "Rovunet Beta 34 Review" -srcfolder "macos/artifacts/dmg-stage/$rid" -ov -format UDZO "macos/artifacts/review/$rid/Rovunet-0.2.1-beta.34-$rid-review.dmg"
           codesign --verify --deep --strict "macos/artifacts/dmg-stage/$rid/Rovunet.app"
+          "macos/artifacts/dmg-stage/$rid/Rovunet.app/Contents/MacOS/Rovunet" --review-package-check | tee "macos/artifacts/ci/$rid/staged-package-smoke.json"
           hdiutil verify "macos/artifacts/review/$rid/Rovunet-0.2.1-beta.34-$rid-review.dmg"
           cp "macos/artifacts/trust22-corresponding-source-$rid.zip" "macos/artifacts/review/$rid/"
           (cd "macos/artifacts/review/$rid"; shasum -a 256 *.dmg *.zip > SHA256SUMS.txt)
