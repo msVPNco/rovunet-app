@@ -26,7 +26,10 @@ func TestEveryTransportEngineHasAnExactRule(t *testing.T) {
 }
 
 func TestEngineRulesUseThePackagedExecutablePath(t *testing.T) {
-	contents := t.TempDir()
+	contents, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	base := filepath.Join(contents, "MacOS")
 	packaged := filepath.Join(contents, "Resources", "runtime", "engines", "xray")
 	for _, dir := range []string{filepath.Dir(packaged), filepath.Join(base, "engines")} {

@@ -86,6 +86,10 @@ if(!$SkipNativeBuild){
     if($LASTEXITCODE -ne 0){throw 'TrustTunnel corresponding source archive failed'}
     $tunSource=Join-Path $MihomoSource 'cmd/rovunet-tun';New-Item -ItemType Directory -Path $tunSource -Force|Out-Null
     Copy-Item -LiteralPath (Get-ChildItem -LiteralPath (Join-Path $macRoot 'native/tun') -File).FullName -Destination $tunSource -Force
+    if([Runtime.InteropServices.RuntimeInformation]::IsOSPlatform([Runtime.InteropServices.OSPlatform]::OSX) -and (($Rid -eq 'osx-arm64' -and [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq 'Arm64') -or ($Rid -eq 'osx-x64' -and [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq 'X64'))){
+        & $Go test -C $MihomoSource -mod=readonly -tags with_gvisor '-ldflags=-checklinkname=0' -count=1 -run 'TestEngineRulesUseThePackagedExecutablePath|TestEveryTransportEngineHasAnExactRule' ./cmd/rovunet-tun
+        if($LASTEXITCODE -ne 0){throw 'TUN engine egress rule tests failed'}
+    }
     & $Go build -C $MihomoSource -mod=readonly -tags with_gvisor -buildvcs=false -trimpath '-ldflags=-s -w -checklinkname=0' -o (Join-Path $engineRoot 'rovunet-tun') ./cmd/rovunet-tun
     if($LASTEXITCODE -ne 0){throw 'TUN native client/service build failed'}
     & $Python (Join-Path $PSScriptRoot 'prepare-native-extensions.py') --rid $Rid --downloads $CacheRoot
