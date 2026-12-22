@@ -1,0 +1,11 @@
+<Project>
+  <!-- AppleDouble copies (._name) travel with the tree when it is moved between
+       macOS and a non-HFS volume. They are metadata, never source. This file is
+       imported after the SDK's default items, so the removals actually win. -->
+  <ItemGroup>
+    <Compile Remove="**/._*" />
+    <EmbeddedResource Remove="**/._*" />
+    <AvaloniaResource Remove="**/._*" />
+    <None Remove="**/._*" />
+  </ItemGroup>
+</Project>

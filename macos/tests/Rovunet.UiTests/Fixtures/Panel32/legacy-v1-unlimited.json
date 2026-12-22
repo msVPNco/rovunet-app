@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "server_id": "11111111111111111111111111111111",
+  "account_id": "22222222222222222222222222222222",
+  "period_id": "33333333333333333333333333333333",
+  "account_status": "active",
+  "expires_at": null,
+  "limit_bytes": null,
+  "used_bytes": null,
+  "metering_status": "not_metered",
+  "sampled_at": null,
+  "generated_at": "2026-11-14T00:00:00Z",
+  "revision": 1
+}

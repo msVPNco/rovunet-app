@@ -1,0 +1,49 @@
+تحویل به ایجنت بازبینی و یکپارچه‌سازی — Rovunet macOS 0.1.7.6
+
+مرز کار
+این تحویل محلی است؛ انتشار عمومی، merge یا تغییر GitHub مجوز ندارد. AGENTS.md و دستورهای macos را بخوانید. Windows/Android مرجع خواندنی‌اند. آرشیو پایه استخراج‌شده Git metadata ندارد؛ patch با مقایسه بایت‌ها با source.zip اصلی ساخته شده و هیچ فایل خارج macos تغییر نکرده است.
+
+نقاط اصلی کد در ریشه آرشیو rovunet-app/
+macos/src/Rovunet.Desktop/MainWindow.cs: ترتیب کارت، ابعاد، فلش، اطلاعات اتصال، ارسال pin و هشدار فعال، دیالوگ قابل اسکرول.
+macos/src/Rovunet.Desktop/Pages.cs و ImportPages.cs: پیش‌نمایش/بازخوانی، پذیرش، ذخیره/خانه، Update، تفکیک رد و تعدیل TLS.
+macos/src/Rovunet.Desktop/Collections.cs و AutomaticConnections.cs: منوها، فاز سریع/DNS، توقف، انتقال اعتماد همان پروفایل در تست/اتصال.
+macos/src/Rovunet.Desktop/PublicFeed.cs: سه منبع آماده، حذف مسدودسازی پترنیها، مسیر بازبینی TLS مهسا با حفظ رد اتمی ساختار خراب.
+macos/src/Rovunet.Desktop/TlsExceptions.cs: صفحه اثر انگشت، دریافت صرفاً برای بررسی، هشدار و تأیید/لغو هر کارت.
+macos/src/Rovunet.Platform/MacTlsPolicy.cs: نرمال‌سازی درخواست insecure به حالت verified، محدودیت موتور، pin دقیق، باطل‌شدن با تغییر محتوا، دریافت گواهی TCP بدون ارسال اعتبارنامه پروفایل.
+macos/src/Rovunet.Platform/CollectionTestPolicy.cs: سیاست دومرحله‌ای و لغو.
+macos/src/Rovunet.Platform/AppState.cs: TlsExceptions در فروشگاه رمزدار؛ کلید شناسه پروفایل و مقدار شامل هش محتوای پروفایل/هش گواهی.
+macos/src/Rovunet.Core/Wire.cs: فیلد اختیاری Mac-only به نام TlsCertificatePin. فریم/اعتبارسنجی موجود حفظ شده.
+macos/src/Rovunet.Agent/Program.cs و Runtime.cs، Platform/MacProtocols.cs: pin به runtime همان اتصال می‌رسد؛ allowInsecure=true ساخته نمی‌شود؛ HTTPS مقصد و دانلود اشتراک جدا می‌مانند.
+macos/src/Rovunet.Desktop/Locales/MacLocales/: متن‌های مخصوص مک برای هر ۱۶ زبان (fa, en, ru, zh-CN, ar, tr, my, ur, hi, bn, es, fr, pt, vi, id, th). منابع ۱۶ زبانهٔ Windows از درخت ویندوز داخل بسته embed می‌شوند و هر کلید MAC_* موجود در MacLocales آن‌ها را override می‌کند؛ تست UI هم‌خوانی کلید و placeholder هر زبان را با en.json بررسی می‌کند.
+
+Schema و انتقال بین اپ‌ها/پنل
+تأیید ناامن را با عضویت اشتراک یا نام کارت مدل نکنید؛ به شناسه و محتوای دقیق پروفایل و گواهی مشخص ببندید. تغییر سرور/کلید/گزینه/محتوا باید اعتماد قبلی را نامعتبر کند. تأیید را با export لینک به دستگاه دیگر منتقل نکنید. در نسخه فعلی Raw ذخیره‌شده بررسی عادی TLS دارد و pin در وضعیت رمزدار مک جداست.
+TLS پروکسی، HTTPS مقصد و HTTPS سایت سابسکرایب مستقل‌اند. گواهی مشاهده‌شده از شبکه به‌خودی‌خود trusted نیست. در موتور فاقد پشتیبانی، گزینه ظاهری ساختگی نسازید. Xray 26.10.31 allowInsecure را نمی‌پذیرد؛ pcs/pin مسیر واقعی است.
+CanConnect/موفقیت import یعنی قالب و موتور شناخته شده، نه اینترنت واقعی. Measurements قبلی یا تست محلی را موفقیت TUN و نتیجه تازه جا نزنید. قرارداد UI همراه این فایل معیار رفتار مشترک است.
+
+اعتبارسنجی
+SDK رسمی محلی استفاده‌شده: .NET 10.0.404؛ هدف net10.0 و Avalonia 12.1.6. خروجی‌های bin/obj جزو source archive نیستند. مسیر global.json و rollForward را هنگام ساخت با SDK خودتان بررسی کنید.
+برای شروع، پروژه UiTests و سایر هشت suite زیر macos/tests را Release بسازید. UiTests DLL یک مسیر خروجی تازه می‌گیرد. NetworkTests و DnsTests DLL ابتدا مسیر engines معتبر همان معماری و سپس مسیر خروجی تازه می‌گیرند. ProtocolTests ابتدا خروجی و سپس engines می‌گیرد. این تست‌ها از آرگومان مقصد شخصی/رمز استفاده نمی‌کنند.
+آمار نهایی: UI1647 + Domain123 + Updater56 + Proxy23 + Feed45 + Protocol106 + DNS21 + Network26 + Shared239 =2286، شکست صفر. Network26 نهایی جای Network25 اجرای قبل است؛ هر دو گزارش تاریخی موجودند.
+موتورهای بومی از بسته پایه دقیق بازاستفاده شدند. ۳۰ فایل موتور باید با شاهد پایه برابر بمانند؛ هر تغییر engine نیاز به تست واقعی جدید و زنجیره بسته/امضا دارد.
+بسته محلی از چهار DLL جدید Desktop/Platform/Core/Agent، metadata نسخه 0.1.7.6 و همان دارایی‌های native ساخته شد؛ منابع managed مهر و main با rcodesign 0.29.0 ad hoc امضا شد؛ Apple codesign deep/strict و verifier مستقل پاس شدند. productbuild پس از پایان pkgbuild و تطبیق payload اجرا/کنترل شد. Developer ID/notary در دسترس نیست.
+
+مدارک مهم
+evidence/final-tests.json: آمار نهایی.
+evidence/network-tls-final.json: انتقال واقعی با موتور و pin صحیح/غلط/حذف‌شده و مقصد HTTPS.
+evidence/native-matrix-0.1.7.4.jsonl: ۲۴ مسیر اولیه.
+evidence/native-matrix-0.1.7.6.jsonl: ۱۲ بازآزمایی نهایی، ۹ موفق و سه شکست.
+evidence/final-local-dns-check.json: چک کوتاه محلی Soar، HTTP200 اولیه اما timeout بدنه، route=en0.
+evidence/native-final-observations.json: حفظ داده، وضعیت منابع و محدودیت scope.
+evidence/performance-*.json: نمونه‌های کوتاه UI؛ برای مصرف کل/باتری کافی نیست.
+گزارش HTML مستقل تصاویر fixture چهارچوب UI را دارد؛ تصاویر شامل داده شخصی نیستند. هشدار فارسیِ گواهی هنوز ایراد شکست خط دارد و عمداً در شواهد نشان داده شده است.
+
+اولویت بازبینی
+۱. حافظه پس از بازسازی/واردسازی طولانی: حدود۱٫۴GiB و شروع تازه۲۰۴MiB؛ تفکیک heap/cache/marquee و کنترل‌های نگه‌داشته‌شده.
+۲. شکست واقعی WS/XHTTP/Trojan در TUN با وجود موفقیت داخلی؛ مقایسه همان مقصد از HTTP/SOCKS/TUN، بدون پین‌کردن خودکار سرور ناشناس.
+۳. لغو/هم‌زمانی draft و Update/تست/اتصال؛ وضعیت آماده/موفق/ناموفق بین دکمه و منو واحد بماند.
+۴. تطبیق اعتماد گواهی با هش exact profile، منقضی‌شدن روی تغییر، عدم انتقال به clone/export، و محدودیت موتور.
+۵. نسخه بعد: تأخیر ۷ ثانیه‌ای فعال، شکست خط هشدار، استثنای native Codex، انرژی بلندمدت و سناریوهای بازیابی باقی‌مانده.
+
+وضعیت نهایی سیستم
+هنگام پایان آزمون‌های عامل، برنامه قطع و route=en0 بود و preference قبلی برگشت. در کنترل بعدی تحویل، برنامه متصل و route=utun90 مشاهده شد؛ اتصال جاری دست‌نخورده باقی ماند. آزمون DNS طولانی متوقف شد تا Codex reconnect نشود. داده‌ها پس از restart همان بسته باز و بدون رمز مجدد مشاهده شدند. رمز مک در تحویل نیست.

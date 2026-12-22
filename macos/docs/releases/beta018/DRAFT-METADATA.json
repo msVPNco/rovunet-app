@@ -1,0 +1,20 @@
+{
+  "name": "Rovunet macOS 0.1.8 Beta",
+  "tag_name": "macos-v0.1.8-beta",
+  "draft": false,
+  "prerelease": true,
+  "make_latest": "false",
+  "bodyFile": "RELEASE-BODY.md",
+  "assetsDirectory": "assets",
+  "target_commitish": null,
+  "onlineDraftCreated": true,
+  "uploaded": true,
+  "published": true,
+  "hold": false,
+  "previousMacRelease": "macos-v0.1.7-beta",
+  "note": "Local preparation only. Do not submit publication. Local source snapshot commit is not a remote target.",
+  "url": "https://github.com/msVPNco/rovunet-app/releases/tag/macos-v0.1.8-beta",
+  "allFiveFilesPersistedAfterReload": true,
+  "bodyMatchedAfterReload": true,
+  "documentationCommit": "b0a6c601227957b961198bed2a5730ed09e5f0d0"
+}

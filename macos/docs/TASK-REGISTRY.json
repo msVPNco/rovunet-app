@@ -1,0 +1,592 @@
+{
+  "sourceBase": "562a3d71670ceb7de909146bf68116d5cc614496",
+  "previousReleaseSource": "9b2acee98d376a0c9edf50462c0698253dd3caa4",
+  "branch": "macos/next-0.1.7-beta-20261112",
+  "macRoot": "macos/",
+  "host": "Windows",
+  "ownerResumed": true,
+  "publicPublicationRequested": false,
+  "tasks": [
+    {
+      "id": "P0-01",
+      "title": "رمز تکراری، نصب و حفظ اطلاعات هنگام ارتقا",
+      "origin": "previous conversation and saved priorities",
+      "fullRequest": "P0-01 | رمز تکراری، نصب و حفظ اطلاعات هنگام ارتقا\nوضعیت: اصلاحات Keychain و جداسازی مجوزهای سیستم در کد موجود و روی میزبان آزموده شده‌اند؛ ماتریس کامل دستگاه واقعی برای همان بسته ثبت نشده است.\nکار نوبت بعد: روی نسخهٔ دقیقِ نصب‌شده، ارتقا از قبلی، دو چرخهٔ خروج کامل/بازکردن، رد مجوز، بازکردن صریح قفل و قفل بودن login Keychain بررسی شود. درخواست رمز مدیر برای نصب سرویس یا تغییر مجاز شبکه از دسترسی Keychain جدا ثبت شود.\nمعیار اتمام: اطلاعات قبلی باقی بمانند، برنامه خودکار وارد چرخهٔ درخواست رمز نشود، رد دسترسی به حذف یا جایگزینی کلید منجر نشود و هر درخواست مجوز علت روشن داشته باشد. اجازهٔ سیستم عامل را نمی‌توان در همهٔ وضعیت‌ها حذف‌شده فرض کرد.\nوابستگی: دسترسی به مک مقصد؛ ابتدا همان بستهٔ موجود قابل آزمون است.\n\n",
+      "status": "partial_native_gate",
+      "evidence": [
+        "Keychain/data path preserved; stale-writer and failed-load overwrite fixed; cache/tamper/oversize tests pass."
+      ],
+      "dependency": "Actual login-Keychain, installation and upgrade on target Mac.",
+      "acceptance": "preserve full original request above",
+      "nextStep": "Actual login-Keychain, installation and upgrade on target Mac.",
+      "priority": "P0"
+    },
+    {
+      "id": "P0-02",
+      "title": "TUN واقعی و بازگرداندن شبکه",
+      "origin": "previous conversation and saved priorities",
+      "fullRequest": "P0-02 | TUN واقعی و بازگرداندن شبکه\nوضعیت: سرویس و مسیر TUN پیاده شده‌اند؛ شواهد ترافیک Linux/loopback معادل آزمون Darwin نیست.\nکار نوبت بعد: عبور ترافیک چند برنامه، TCP، UDP در خانواده‌های پشتیبان آن، IPv4/IPv6 و DNS بررسی شود؛ قطع/وصل، خواب/بیداری، تغییر Wi-Fi، خروج اجباری و لغو مجوز نیز آزموده شوند. مسیر مستقیم خود موتور باید حلقهٔ تونل نسازد.\nمعیار اتمام: مسیر خروجی و DNS عملاً مشخص باشد، پس از قطع/خرابی تنظیمات شبکه قابل بازیابی باشند و برنامه تفاوت آماده‌شدن مسیر محلی و تأیید عبور داده را صادقانه نشان دهد. محدودیت UDP هر پروتکل آشکار باشد.\nوابستگی: مک و سرور آزمون معتبر؛ نتیجه برای هر خانواده جدا ثبت شود.\n\n",
+      "status": "partial_native_gate",
+      "evidence": [
+        "Existing restricted TUN retained; four fresh control tests and isolated Linux TCP/UDP, IPv4/IPv6, DNS, SOCKS and EOF cleanup pass."
+      ],
+      "dependency": "Darwin routes, temporary DNS, sleep/network/user changes and cleanup on target Mac.",
+      "acceptance": "preserve full original request above",
+      "nextStep": "Darwin routes, temporary DNS, sleep/network/user changes and cleanup on target Mac.",
+      "priority": "P0"
+    },
+    {
+      "id": "P0-03",
+      "title": "اعتبارسنجی Intel و سازگاری مدل‌ها",
+      "origin": "previous conversation and saved priorities",
+      "fullRequest": "P0-03 | اعتبارسنجی Intel و سازگاری مدل‌ها\nوضعیت: بستهٔ x64 ساخته و ساختاری بررسی شده است؛ تست روی Intel واقعی نداریم. بستهٔ arm64 عمومی سیلیکون است، اختصاص به M3 ندارد؛ اجرای M2 جداگانه ثبت نشده است.\nکار نوبت بعد: نصب/ارتقا، Keychain، منو، DNS، موتورهای x64 و TUN روی Intel سازگار بررسی شود. در صورت دسترسی، یک M1/M2 هم آزموده شود.\nمعیار اتمام: نسخهٔ سیستم عامل، مدل، معماری و نام/هش بسته در گزارش واقعی ثبت شوند؛ تا قبل از آن برچسب «Intel: تست محدود» بماند.\nمحدودهٔ فعلی: هر دو بسته macOS 15 یا جدیدتر؛ ادعای پشتیبانی macOS 13/14 نداریم.\n\nP1 — تکمیل درخواست‌های فعلی و کیفیت نسخهٔ بعد\n\n",
+      "status": "partial_native_gate",
+      "evidence": [
+        "Both arm64/x64 first-pass packages passed extraction, architecture, modes, seals and tamper checks; final artifacts are separately recorded in delivery VERIFICATION.json."
+      ],
+      "dependency": "Native Intel acceptance and separate M1/M2 execution.",
+      "acceptance": "preserve full original request above",
+      "nextStep": "Native Intel acceptance and separate M1/M2 execution.",
+      "priority": "P0"
+    },
+    {
+      "id": "P1-01",
+      "title": "«دربارهٔ ما»، کانال رسمی، حمایت اختیاری، QR و دانلود به‌روزرسانی",
+      "origin": "previous conversation and saved priorities",
+      "fullRequest": "P1-01 | «دربارهٔ ما»، کانال رسمی، حمایت اختیاری، QR و دانلود به‌روزرسانی\nوضعیت: کد اولیهٔ بخش جدید و متن چهار زبان در سورس محلی اضافه شده‌اند و پیش از دستور توقف کامپایل موفق داشته‌اند؛ آزمون کامل UI/کپی/QR، نصب‌کننده و انتشار این تغییر انجام نشده است. نسخهٔ عمومی 0.1.6 این بخش تازه را ندارد.\nکار نوبت بعد:\n  – کانال رسمی قابل بازکردن: https://t.me/RovunetVPN\n  – اصلاح صریح مالک: مقصد «کانال» است؛ عنوان و دکمهٔ هر چهار زبان باید channel/کانال باشند. فارسی: «کانال رسمی رووُنت» و «بازکردن کانال تلگرام». این اصلاح متن اپ برای نوبت بعد ثبت شده و اکنون فقط اسناد تغییر می‌کنند.\n  – متن حمایت اختیاری فارسی، انگلیسی، چینی و روسی متناسب با زبان برنامه.\n  – ارجاع پایین صفحه به SlipNet مطابق تصویر تازهٔ مالک اضافه شود: متن در هر چهار زبان برنامه عیناً انگلیسی بماند، با جهت چپ‌به‌راست، وسط‌چین و همان اندازهٔ ریز تصویر؛ اندازهٔ تقریبی آغازین ۱۰ تا ۱۱ واحد UI، تطبیق نهایی با تصویر و پنجرهٔ کوچک روی مک.\n  – اصلاح صریح مالک دربارهٔ به‌روزرسانی: دکمهٔ «بررسی و دانلود به‌روزرسانی» بالای ارجاع SlipNet قرار بگیرد و در خود برنامه کار کند. با کلیک، اطلاعات نسخهٔ منتشرشده از منبع رسمی دریافت شود؛ اگر نسخهٔ جدیدِ سازگار موجود بود، فایل نصب مناسب دستگاه دانلود شود. بازکردن صفحهٔ وب گیتهاب جای این کار را نمی‌گیرد. این اصلاح جایگزین پیشنهاد قبلیِ لینک دستی انتشارهاست.\n  – تشخیص نسخه و بسته: فقط کانال انتشار macos-v در مخزن رسمی msVPNco/rovunet-app؛ معماری AppleSilicon-arm64 یا Intel-x64 و حداقل macOS بررسی شود. مقایسهٔ واقعی نسخه و Beta/prerelease با کانال انتخابی انجام شود؛ فایل Android/Windows، draft یا نسخهٔ قدیمی انتخاب نشود. GitHub Latest سراسری ملاک کافی نیست. نشانی سرویس/manifest یا API نهایی در نوبت پیاده‌سازی تعیین و آزموده شود؛ لینک مستقیم یک نسخهٔ ثابت به‌عنوان بررسی نسخهٔ آینده استفاده نشود.\n  – مسیر شبکه اجباری: اگر اتصال Rovunet فعال است، هم درخواست بررسی نسخه، هم دریافت اندازه/هش و هم دانلود فایل و تمام redirectهای GitHub/CDN باید از همان تونل عبور کنند. در حالت پراکسی محلی هم خودِ دریافت‌کننده صریحاً از ورودی HTTP/SOCKS فعال Rovunet استفاده کند؛ صرف تنظیمات پراکسی سیستم کافی نیست. در حالت TUN، مسیر واقعی ترافیک دانلود باید آزموده شود. حل نام مقصد نیز در مسیر سازگار با تونل انجام شود. اگر VPN دیگری در سیستم استفاده می‌شود، مسیر آن در آزمون بومی بررسی شود و صرف دیده‌شدن نام VPN به‌معنی اثبات مسیر نباشد.\n  – اصلاح تازهٔ مالک دربارهٔ تونل قطع: هرگاه تونل فعال نیست، دسترسی مستقیم HTTPS به منبع به‌روزرسانی و مقصد دانلود بررسی شود؛ اگر قابل دسترس بود، بررسی نسخه و دانلود مستقیم انجام شود. خاموش یا قطع بودن تونل مانع دانلود نباشد. اگر تونل وسط دریافت قطع شد، این تغییر دیده شود و با بررسی دسترسی مستقیم، ادامه/شروع مجدد معتبر دانلود مجاز است؛ مسیر انتخاب‌شده در UI مشخص باشد. با فعال‌شدن دوبارهٔ تونل، درخواست‌های بعدی و ادامهٔ دریافت از مسیر فعال تونل انجام شوند. اگر مسیر مستقیم هم در دسترس نبود، خطای روشن و تلاش مجدد پس از اتصال فراهم باشد. ادامهٔ دانلود در هر تغییر مسیر، به اعتبارسنجی همان نسخه/فایل و پشتیبانی معتبر سرور از ادامه وابسته است.\n  – تجربهٔ کاربر: «نسخهٔ جدیدی موجود نیست»، نسخه/معماری مقصد، اندازهٔ فایل، پیشرفت، توقف/لغو و خطای قابل تلاش مجدد نمایش داده شوند. بررسی با کلیک کاربر آغاز شود؛ دانلودِ نسخهٔ موجود در همان برنامه انجام شود، نه مرورگر. درخواست فعلی دانلود است؛ نصب خودکار/اجرای دارای مجوز بدون انتخاب کاربر وارد دامنه نشود.\n  – صحت دانلود: HTTPS و اعتبارسنجی گواهی حفظ شوند؛ اندازه و SHA-256 فایل با اطلاعات انتشار معتبر تطبیق داده شوند. فایل ناقص/نامعتبر به‌عنوان نصب‌کنندهٔ آماده معرفی نشود. ادامهٔ دانلود فقط با اعتبارسنجی هویت نسخه و فایل انجام شود. نشانی‌ها یا رمز ورودی پراکسی در گزارش‌ها ثبت نشوند.\n  – معیار آزمون به‌روزرسانی: نبود نسخهٔ جدید، نسخهٔ جدید سیلیکون/اینتل، انتخاب صحیح Beta، redirect دانلود، دسترسی مستقیم مسدود و تونل سالم، حالت local-only proxy، TUN، تونل از ابتدا قطع و گیتهاب مستقیم در دسترس، قطع تونل وسط دریافت با مسیر مستقیمِ در دسترس/مسدود، فعال‌شدن دوبارهٔ تونل، فایل ناقص و عدم تطبیق هش جداگانه آزموده شوند. برای حالت تونلی، شواهد مسیر ترافیک ثبت شود؛ صرف نمایش Connected کافی نیست. در حالت تونل قطع و گیتهاب در دسترس، دانلود مستقیم باید واقعاً موفق شود. این موارد اکنون فقط ثبت شده‌اند و هیچ دریافت شبکه/ساخت/آزمونی اجرا نشده است.\n  – متن انگلیسی مرجع پایین تصویر:\n      AGPL-3.0 | Based on Rovunet/SlipNet 2.5.6 contracts and logic by Anonvector; not affiliated.\n      Xray-core 26.10.31 | MPL-2.0\n      Licenses and corresponding sources are included with the installation and source bundle.\n    نسخه و مجوز وابستگی‌ها در بستهٔ بعد با سورس و فایل‌های مجوز همان بسته تطبیق داده شوند؛ نام نسخهٔ موتور نباید بی‌بررسی از تصویر برای همهٔ نسخه‌های آینده ثابت بماند.\n  – مرجع چیدمان این اصلاح: C:/Users/Mohsen/Desktop/ChatGPT Image Nov 12, 2026, 12_54_56 AM.png . تصویر مرجعِ ظاهر است؛ QR و نشانی چاپ‌شده در تصویر جای آدرس متنی قطعی مالک را نمی‌گیرند.\n  – وضعیت ارجاع و دانلود به‌روزرسانی: هنوز در کد About پیاده نشده‌اند؛ اکنون فقط برای نوبت بعد ذخیره شده‌اند و دستور توقف ساخت برقرار است.\n  – نمایش USDT فقط شبکهٔ Tron (TRC20)، کپی آدرس و QR قابل ذخیره به PNG.\n  – آدرس دقیق: TG3Mhou3pdq9KaFgJSHjDiDx2ahhJuHvbJ\n  – خواندن QR تصویری ارسال‌شده و تطبیق محتوای آن با آدرس بالا؛ این تطبیق هنوز انجام نشده است. شکل زیبا جای تطبیق محتوای واقعی را نمی‌گیرد.\n  – بررسی بازشدن کانال در macOS، مجوز/لغو ذخیرهٔ PNG، خوانایی QR روی گوشی، چهار زبان، سه تم و پنجرهٔ کوچک ۱۴ اینچی.\nمعیار اتمام: QR و کلیپ‌بورد دقیقاً آدرس بالا باشند؛ مبلغ یا درخواست انتقال به QR افزوده نشود؛ متن شبکه و اختیاری بودن حمایت واضح باشند. سپس با شمارهٔ نسخهٔ جدید تحویل شود.\nمرجع تصویر، فقط محلی: C:/Users/Mohsen/AppData/Local/Temp/codex-clipboard-f57ec454-04cb-472c-81eb-7fe7b24c6ac2.png\nنکته: فایل Temp ممکن است بعداً پاک شود؛ در صورت نبودن مرجع، خود آدرس متنی بالا مبنای قطعی است. تصویر هنوز به پروژه کپی نشده است.\n\n",
+      "status": "implemented_host_validated",
+      "evidence": [
+        "Official channel, four-language voluntary support, exact wallet copy, decoded QR/PNG, tiny English attribution and in-app update check/download implemented. Update route and negative cases pass."
+      ],
+      "dependency": "Native Launcher/file-picker and target-Mac network confirmation.",
+      "acceptance": "preserve full original request above",
+      "nextStep": "Native Launcher/file-picker and target-Mac network confirmation.",
+      "priority": "P1"
+    },
+    {
+      "id": "P1-02",
+      "title": "آزمون واقعی خانواده‌های پروتکل و برابری کاربردی با موبایل/ویندوز",
+      "origin": "previous conversation and saved priorities",
+      "fullRequest": "P1-02 | آزمون واقعی خانواده‌های پروتکل و برابری کاربردی با موبایل/ویندوز\nوضعیت: وجود واردسازی، فرم و موتور به‌تنهایی اثبات اتصال واقعی همهٔ خانواده‌ها نیست. بخشی از شواهد فعلی Windows/Linux یا تنظیم موتور است.\nکار نوبت بعد: به‌ازای هر خانواده، واردسازی → ویرایش → ذخیره/بازکردن → اتصال با داده → قطع → پراکسی/TUN ثبت شود. VLESS و انتقال‌هایش، VMess، Trojan، SS/SS2022، Hysteria2، WG/AWG، SSH و ترکیب‌های DNS/Naive، DNSTT/NoizDNS/VayDNS/Soar، Slipstream، NaiveProxy، Tor، SOCKS5 و AnyTLS/TUIC/Mieru پوشش داده شوند.\nمعیار اتمام: جدول قابلیت‌ها برای هر خانواده شواهد روشنِ «ورود/فرم/موتور/دادهٔ واقعی/معماری» داشته باشد و فیلدهای از دست‌رفته با مرجع موبایل/ویندوز تطبیق داده شوند. DoH مستقل DNS-only است و نباید VPN انتقال داده معرفی شود.\nوابستگی: سرور معتبر هر خانواده؛ اتصال دستی به نتیجهٔ پینگ یا اسکن وابسته نشود.\n\n",
+      "status": "partial_native_gate",
+      "evidence": [
+        "Current family regression/config/loopback suites pass; capability evidence remains per protocol, not a blanket support claim."
+      ],
+      "dependency": "Controlled real server for each family on each claimed Mac architecture; further missing editor parity remains open.",
+      "acceptance": "preserve full original request above",
+      "nextStep": "Controlled real server for each family on each claimed Mac architecture; further missing editor parity remains open.",
+      "priority": "P1"
+    },
+    {
+      "id": "P1-03",
+      "title": "DNS: آزمون منطق دو مرحله‌ای روی مک",
+      "origin": "previous conversation and saved priorities",
+      "fullRequest": "P1-03 | DNS: آزمون منطق دو مرحله‌ای روی مک\nوضعیت: منطق خانواده‌ای، دو مرحلهٔ جدا، تیک آزمون تونل و اعمال مستقیم در کد موجودند و fixture دارند؛ بازخورد شما نیز مثبت است. این مورد ساخت دوبارهٔ صرفِ ظاهر نیست.\nکار نوبت بعد: برای DNSTT/NoizDNS/VayDNS، Soar و Slipstream جداگانه، قواعد مرجع ثبت‌شده در DNS-REFERENCE.md و کد upstream ملاک باشند. Simple پاسخ/سازگاری DNS را می‌سنجد؛ در Advanced/Prism موفقیت مرحلهٔ DNS نباید موفقیت تونل اعلام شود و آزمون سرور مستقل بماند. E2E با بررسی واقعی مسیر سرور شروع می‌شود. HTTPS اختیاری از احراز دسترسی به سرور جدا بماند. تفاوت‌های خانواده‌ها حفظ شوند.\nسناریوها: UDP/TCP/هر دو، توقف و ادامه، لغو مستقل دو مرحله، امتیاز و آستانه، نتیجهٔ شکست/ناتمام، اعمال از داخل ویرایشگر به همان نمایه بدون از دست دادن تغییرات ذخیره‌نشده، Global Resolver و DNS Pool و حفظ ترجیح در اتصال بعدی.\nمعیار اتمام: نه پاسخ DNS و نه صرفِ بازبودن پورت، تأیید تونل جا زده نشود؛ نتیجه به پروفایل/نشانی/انتقال درست متصل باشد و تغییرها بعد از بازکردن مجدد باقی بمانند.\n\n",
+      "status": "partial_native_gate",
+      "evidence": [
+        "Independent DNS/server/HTTPS stages and same-profile application preserved; DNS21 and UI flow regressions pass."
+      ],
+      "dependency": "Family-by-family native Mac server tests and persistence under real network interruption.",
+      "acceptance": "preserve full original request above",
+      "nextStep": "Family-by-family native Mac server tests and persistence under real network interruption.",
+      "priority": "P1"
+    },
+    {
+      "id": "P1-04",
+      "title": "اعتماد SSH و Slipstream و کنترل‌های ویرایش",
+      "origin": "previous conversation and saved priorities",
+      "fullRequest": "P1-04 | اعتماد SSH و Slipstream و کنترل‌های ویرایش\nوضعیت: دریافت خودکار کلید SSH و گواهی عمومی Slipstream با تأیید نخستین اعتماد وجود دارد؛ همهٔ کنترل‌های SSH هنوز هم‌سطح مرجع Windows نیستند.\nکار نوبت بعد: اولین اتصال، اعتماد/رد، لغو دریافت، استفاده از هویت ذخیره‌شده، تغییر گواهی/کلید سرور و بازکردن دوباره روی مک بررسی شود؛ کنترل‌های واقعیِ جاافتادهٔ ویرایش خانواده‌ها تکمیل شوند.\nمعیار اتمام: درخواست فایل گواهی برای اتصال عادی Slipstream ضروری نباشد، سرور ناشناس یا هویت تغییرکرده بی‌صدا پذیرفته نشود و نیازی به خاموش‌کردن بررسی TLS/SSH نباشد.\n\n",
+      "status": "partial_native_gate",
+      "evidence": [
+        "Existing first-use SSH/Slipstream trust and automatic discovery retained and fixture-tested."
+      ],
+      "dependency": "Native identity rotation/relaunch; remaining advanced SSH-editor parity.",
+      "acceptance": "preserve full original request above",
+      "nextStep": "Native identity rotation/relaunch; remaining advanced SSH-editor parity.",
+      "priority": "P1"
+    },
+    {
+      "id": "P1-05",
+      "title": "انتخاب هوشمند و هنگام خرابی در شبکهٔ واقعی",
+      "origin": "previous conversation and saved priorities",
+      "fullRequest": "P1-05 | انتخاب هوشمند و هنگام خرابی در شبکهٔ واقعی\nوضعیت: زیرمنوی واحد و منطق مالکیت/بازگشت با نشست شبیه‌سازی‌شده آزموده شده‌اند؛ تعویض زنده روی مک ثبت نشده است.\nکار نوبت بعد: خرابی سرور، اینترنت ناپایدار، لغو دستی، تغییر مجموعه، تغییر شبکه و تعویض در حالت TUN آزموده شوند. اتصال صریح کاربر همیشه مالک کنترل باشد؛ مسیر قبلی در تعویض ناموفق بازیابی شود.\nمعیار اتمام: تعویض بی‌دلیل و رفت‌وبرگشت مکرر رخ ندهد، انتخاب‌ها ذخیره بمانند و نتیجهٔ مسیر قبلی به مسیر جدید نسبت داده نشود.\n\n",
+      "status": "partial_native_gate",
+      "evidence": [
+        "Owned-session failover, cancellation, dwell and rollback regressions pass; late manual probes cannot overwrite a newer session."
+      ],
+      "dependency": "Live Mac/TUN failover under controlled network changes.",
+      "acceptance": "preserve full original request above",
+      "nextStep": "Live Mac/TUN failover under controlled network changes.",
+      "priority": "P1"
+    },
+    {
+      "id": "P1-06",
+      "title": "اشتراک‌ها، محدودیت حجم/زمان و خطاهای قابل پیگیری",
+      "origin": "previous conversation and saved priorities",
+      "fullRequest": "P1-06 | اشتراک‌ها، محدودیت حجم/زمان و خطاهای قابل پیگیری\nوضعیت: دو اشتراک ارسالی با دریافت‌کنندهٔ واقعی در Windows وارد شده‌اند؛ دریافت و اجرای همان مسیرها روی شبکهٔ مک تأیید مستقل نشده است. سهمیه/انقضای اعلامی پنل در کد نمایش داده می‌شود.\nکار نوبت بعد: ورود و به‌روزرسانی اشتراک روی مک، حفظ تغییر محلی، لینک‌های time/quota، دادهٔ نامعلوم، لغو پیش‌نمایش و علت رد هر گزینه بررسی شوند. هیچ لینک یا توکن خصوصی در گزارش عمومی قرار نگیرد.\nمعیار اتمام: سهمیهٔ نامعلوم نامحدود فرض نشود؛ خطای کلی operation did not complete تنها راه تشخیص نباشد و Safe diagnostics بدون رمز/توکن، مرحله و علت عملیاتی را روشن کند. این مورد بازگشت قطعی خطای قبلی اعلام نشده است.\n\n",
+      "status": "partial_native_gate",
+      "evidence": [
+        "Mac-owned Mahsa direct AES-CBC decoder, legacy URL mapping, atomic merge and old-data preservation implemented; public source URLs hidden; Patterniha removed from prepared sources and update route. Live Mahsa rejected TLS_UNVERIFIED; Anonymous 111 accepted and 72 explicitly rejected. Windows application source remains unchanged."
+      ],
+      "dependency": "Native Mac fetch/import/run on actual network; do not consume private subscription quota without need.",
+      "acceptance": "preserve full original request above",
+      "nextStep": "Native Mac fetch/import/run on actual network; do not consume private subscription quota without need.",
+      "priority": "P1"
+    },
+    {
+      "id": "P1-07",
+      "title": "منو/نشان، تم، پنجرهٔ کوچک و نصب کشیدنی",
+      "origin": "previous conversation and saved priorities",
+      "fullRequest": "P1-07 | منو/نشان، تم، پنجرهٔ کوچک و نصب کشیدنی\nدرخواست تازهٔ مالک — رنگ متن وضعیت و نتیجه‌ها، ۲۰۲۶/۱۱/۱۲:\n  – متن پینگ/آزمون موفق تازه سبز و پینگ‌های قدیمی خاکستری روشن بمانند.\n  – متن خطا، نتیجهٔ پینگ/آزمون ناموفق، شکست اتصال و وضعیت «عدم اتصال / Disconnected» قرمز باشد؛ این معنا در کارت‌ها، خلاصهٔ وضعیت و نتیجه‌های مرتبط هماهنگ بماند.\n  – خطا یا timeout به‌صورت پینگ موفق سبز یا صرفاً یک عددِ تأخیر نمایش داده نشود؛ متن دلیل شکست و تفاوت مرحلهٔ DNS/تونل/HTTPS حفظ شود. موفقیت یک مرحله، شکست مرحلهٔ دیگر را سبز نکند.\n  – هنگام اتصال مجدد یا نتیجهٔ تازه، رنگ از وضعیت واقعی همان پروفایل و همان تلاش گرفته شود؛ سبز/قرمزِ تلاش قبلی روی وضعیت جدید نماند. وضعیت در حال اتصال/در حال آزمون و نتیجهٔ هنوز نامعلوم، شکست قطعی معرفی نشوند.\n  – این درخواست دربارهٔ رنگ متن است؛ سیاست قبلی نشان کنار ساعت (قطع سفید، اتصال در حال انجام زرد، متصل سبز، خطا قرمز) جدا حفظ شود.\n  – معیار پذیرش: موفق → شکست/عدم اتصال → موفق، پینگ قدیمی، timeout و رویداد دیررس تلاش قبلی در چهار زبان و سه تم بررسی شوند؛ قرمز خوانا باشد و نام وضعیت/علت هم دیده شود، نه فقط تغییر رنگ.\nوضعیت این اصلاح: فقط برای نوبت بعد ثبت شده؛ کد رنگ‌ها تغییر نکرده و آزمون/ساخت تازه اجرا نشده است.\nوضعیت: منو، رنگ نشان، گردی دکمه، حفظ رنگ دکمه‌ها، متن قطاری و تأیید ثابت در کد اصلاح شده و برای بخشی بازخورد مثبت داریم؛ بررسی بومی همهٔ حالت‌ها کامل نیست.\nکار نوبت بعد: نشان سفید/زرد/سبز/قرمز، زبان منوی کنار ساعت، Connect/Disconnect/Cancel روی کارت فعال، تم هنگام بازبودن فرم، hover/press دکمه‌ها، اسکرول و تیک ثابت، چیدمان ۴۸۰×۵۶۰ و ۵۶۰×۶۸۰ بررسی شوند. DMG روی Finder واقعی از نظر اندازهٔ آیکون و کشیدن به Applications آزموده شود؛ PKG مسیر نصب آسان موجود بماند.\nمعیار اتمام: خطای تاریخی بدون بازتولید تازه باز اعلام نشود؛ متن و کنترل‌ها در پنجرهٔ مک ۱۴ اینچ قابل استفاده بمانند؛ دربارهٔ نمایش/کشیدن DMG صرفاً به ساختار DS_Store اکتفا نشود.\n\n",
+      "status": "implemented_host_validated",
+      "evidence": [
+        "Error/disconnected/failed-test text red, fresh success green, stale ping gray; false successful details fixed; four-language/three-theme UI/QR checks pass."
+      ],
+      "dependency": "Native tray/Finder/14-inch visual acceptance.",
+      "acceptance": "preserve full original request above",
+      "nextStep": "Native tray/Finder/14-inch visual acceptance.",
+      "priority": "P1"
+    },
+    {
+      "id": "P1-08",
+      "title": "تحویل نسخهٔ بعد، پس از رفع موارد انتخاب‌شده",
+      "origin": "previous conversation and saved priorities",
+      "fullRequest": "P1-08 | تحویل نسخهٔ بعد، پس از رفع موارد انتخاب‌شده\nوضعیت: فعلاً مجوز ساخت تازه از دستور فعلی به دست نمی‌آید؛ کار برای نوبت بعد ثبت شده است.\nکار نوبت بعد: دامنهٔ نسخه، شمارهٔ جدید، آزمون مرتبط، گزارش تفاوت‌ها و بستهٔ مستقل هر معماری آماده شود. نسخهٔ عمومی 0.1.6 و پوشهٔ تحویلش بازنویسی نشوند. تأیید واقعی نسخهٔ جدید و حدود تست Intel ثبت شود؛ سورس، هش، README و یادداشت چهار زبان با همان خروجی هماهنگ شوند.\nمعیار اتمام: کاربر بداند کدام تغییر در کدام بسته است؛ شواهد قدیمی و آزمون تازه جدا باشند. انتشار جدید فقط در محدودهٔ دستور بعدی مالک انجام شود.\n\nP2 — قابلیت‌های ناتمام واقعی و توسعهٔ دامنه\n\n",
+      "status": "delivery_verification",
+      "evidence": [
+        "0.1.7-beta.1 source and managed tests prepared; final dual-architecture artifacts, hashes and source provenance are recorded in delivery VERIFICATION.json."
+      ],
+      "dependency": "Finish final build, checksums, corresponding source and delivery record; no public publication requested.",
+      "acceptance": "preserve full original request above",
+      "nextStep": "Complete final package audit and native acceptance without public publication.",
+      "priority": "P1"
+    },
+    {
+      "id": "P2-01",
+      "title": "مسیریابی اجباری برای برنامه‌های انتخابی",
+      "origin": "previous conversation and saved priorities",
+      "fullRequest": "P2-01 | مسیریابی اجباری برای برنامه‌های انتخابی\nحالت فعلی تنظیم پراکسی در خود تلگرام/فایرفاکس/برنامه‌های سازگار و پورت ثابت دارد. برای برنامهٔ فاقد پشتیبانی پراکسی، انتخاب فرایند و عبور اجباری بر اساس برنامه پیاده نشده است. نیازمند طراحی متناسب با macOS و آزمون DNS/پردازش‌های فرزند است؛ با حالت پراکسی محلی فعلی یکی حساب نشود.\n\n",
+      "status": "not_started_extension",
+      "evidence": [
+        "Existing local-proxy per-app setup retained. Forced process routing has not been implemented."
+      ],
+      "dependency": "Separate native routing design and process/DNS/child-process acceptance.",
+      "acceptance": "preserve full original request above",
+      "nextStep": "Separate native routing design and process/DNS/child-process acceptance.",
+      "priority": "P2"
+    },
+    {
+      "id": "P2-02",
+      "title": "Kill Switch پایدار",
+      "origin": "previous conversation and saved priorities",
+      "fullRequest": "P2-02 | Kill Switch پایدار\nحفاظت دائمی هنگام مرگ موتور/برنامه و تغییر شبکه کامل نیست. اگر این قابلیت وارد دامنهٔ نسخه شود، سیاست مسدودسازی، استثناها و بازیابی شبکه باید صریح و روی مک آزموده شوند؛ صرف روشن‌بودن TUN اثبات Kill Switch نیست.\n\n",
+      "status": "awaiting_native_tun_recovery_gate",
+      "evidence": [
+        "Attached M1.4 promotes persistent Kill Switch to P1 after proven native TUN recovery; prior P2 priority retained as origin. No fake active control added."
+      ],
+      "dependency": "Satisfy M1.2 native recovery gate, then implement/test fail-closed lifecycle and user recovery.",
+      "acceptance": "preserve full original request above",
+      "nextStep": "Satisfy M1.2 native recovery gate, then implement/test fail-closed lifecycle and user recovery.",
+      "priority": "P1"
+    },
+    {
+      "id": "P2-03",
+      "title": "زنجیرهٔ دلخواه چند نمایه",
+      "origin": "previous conversation and saved priorities",
+      "fullRequest": "P2-03 | زنجیرهٔ دلخواه چند نمایه\nترکیب‌های آمادهٔ برخی خانواده‌ها موجودند؛ ساخت زنجیرهٔ آزاد چند نمایه و مدیریت چرخهٔ عمر آن کامل نیست. به تشخیص حلقه، انتقال معتبر، مالکیت فرایندها، توقف و خطای مرحله‌ای نیاز دارد.\n\n",
+      "status": "not_started_extension",
+      "evidence": [
+        "Existing predefined combinations retained; arbitrary chains remain unfinished."
+      ],
+      "dependency": "Bounded orchestration, loop rejection and stage-specific lifecycle tests.",
+      "acceptance": "preserve full original request above",
+      "nextStep": "Bounded orchestration, loop rejection and stage-specific lifecycle tests.",
+      "priority": "P2"
+    },
+    {
+      "id": "P2-04",
+      "title": "Mieru کامل و فرمت‌های قفل‌شدهٔ مجاز",
+      "origin": "previous conversation and saved priorities",
+      "fullRequest": "P2-04 | Mieru کامل و فرمت‌های قفل‌شدهٔ مجاز\nMieru فعلی زیرمجموعهٔ تک‌اتصال mierus:// است و مطابق زیرمجموعهٔ مرجع کار می‌کند؛ اسناد کامل mieru:// و چند binding پشتیبانی کامل ندارند. لینک رمزدار/قفل‌شدهٔ تکی نیز با بستهٔ رمزدارِ پشتیبانی‌شده فرق دارد. توسعه فقط با بازکردن مجاز و حفظ محدودیت‌های اصلی انجام شود؛ ردشدن قالب قفل‌شده به‌معنی مجوز دورزدن قفل نیست.\n\n",
+      "status": "not_started_extension",
+      "evidence": [
+        "Mieru single-binding subset and protected-profile restrictions preserved. Full Mieru documents/multiple bindings and legitimate locked-link support remain open."
+      ],
+      "dependency": "Versioned compatible importer/runtime contract and negative/trust tests.",
+      "acceptance": "preserve full original request above",
+      "nextStep": "Versioned compatible importer/runtime contract and negative/trust tests.",
+      "priority": "P2"
+    },
+    {
+      "id": "P2-05",
+      "title": "اسکن بانک بزرگ در چند نوبت و تجربهٔ کاربری طولانی",
+      "origin": "previous conversation and saved priorities",
+      "fullRequest": "P2-05 | اسکن بانک بزرگ در چند نوبت و تجربهٔ کاربری طولانی\nبانک پیش‌فرض غایب نیست؛ ۶۰٬۳۷۰ نشانی دارد، ولی هر طرح حداکثر ۲٬۰۴۸ نامزد می‌گیرد. در صورت نیاز به پوشش بیشتر، صف/بخش‌بندی، ادامه، ذخیرهٔ پیشرفت و حد هم‌زمانی طراحی شود. افزایش سادهٔ سقف، یا معرفی حجم بانک به‌عنوان تعداد آدرس‌های واقعاً آزموده‌شده، راه حل نیست. اسکن نامحدود شبکه جزء دامنهٔ فعلی نیست.\n\n",
+      "status": "not_started_conditional_extension",
+      "evidence": [
+        "60370-entry inventory and bounded 2048-candidate plan retained; unlimited scans not claimed."
+      ],
+      "dependency": "If broader coverage is needed, implement bounded queued batches and restart-safe progress.",
+      "acceptance": "preserve full original request above",
+      "nextStep": "If broader coverage is needed, implement bounded queued batches and restart-safe progress.",
+      "priority": "P2"
+    },
+    {
+      "id": "P2-06",
+      "title": "هویت توزیع پایدار و ساده‌ترشدن ارتقا",
+      "origin": "previous conversation and saved priorities",
+      "fullRequest": "P2-06 | هویت توزیع پایدار و ساده‌ترشدن ارتقا\nکار توزیع رسمی macOS هنوز باقی است؛ Developer ID و notarization موجود نیستند. این کار برای پایداری اعتماد به ناشر و ارتقا برنامه‌ریزی شود و به دسترسی حساب/گواهی معتبر مالک وابسته است. برای گزارش عمومی لازم نیست بیش از نیاز برجسته شود؛ این موضوع جای علت‌یابی مجوزهای واقعی Keychain/شبکه را نمی‌گیرد.\n\nP3 — توسعهٔ اختیاری پس از نیاز و شواهد\n\n",
+      "status": "prepared_external_signing_gate",
+      "evidence": [
+        "Official/development signing scripts now cover eleven engines, libraries, manifests and regenerated helper CDHash policy. Separate notarization stage prepared."
+      ],
+      "dependency": "Actual Mac and owner Developer ID Application/Installer identities and notary profile; no credentials or account created.",
+      "acceptance": "preserve full original request above",
+      "nextStep": "Actual Mac and owner Developer ID Application/Installer identities and notary profile; no credentials or account created.",
+      "priority": "P1"
+    },
+    {
+      "id": "P3-01",
+      "title": "پشتیبانی سیستم عامل قدیمی‌تر",
+      "origin": "previous conversation and saved priorities",
+      "fullRequest": "P3-01 | پشتیبانی سیستم عامل قدیمی‌تر\nپشتیبانی macOS 14/13 در بستهٔ فعلی نیست. اگر تقاضای واقعی وجود داشت، حداقل سیستم وابستگی‌ها، مخصوصاً OpenSSL خصوصی، باید بازبینی و جداگانه ساخته و آزموده شود. شرط فعلی macOS 15+ در راهنما روشن بماند.\n\n",
+      "status": "not_started_optional",
+      "evidence": [
+        "Minimum macOS15 preserved; older OS not advertised."
+      ],
+      "dependency": "Owner demand and dependency rebuild/acceptance for older OS.",
+      "acceptance": "preserve full original request above",
+      "nextStep": "Owner demand and dependency rebuild/acceptance for older OS.",
+      "priority": "P3"
+    },
+    {
+      "id": "P3-02",
+      "title": "گسترش سخت‌افزار و کارایی",
+      "origin": "previous conversation and saved priorities",
+      "fullRequest": "P3-02 | گسترش سخت‌افزار و کارایی\nپس از پایداری، آزمایش دستگاه‌های سیلیکون دیگر، Intelهای متداول و مصرف CPU/RAM/باتری در اتصال ضعیف و اسکن طولانی انجام شود. مسیر Metal/GPU در تنظیم رندر موجود است؛ نیاز به GPU میزبان برای افزودن یک QR یا فرم اثبات نشده است. بهینه‌سازی بر اساس اندازه‌گیری باشد و ظاهر بومی فعلی مک حفظ شود؛ UI ویندوز کپی نشود.\n\nترتیب پیشنهادی اجرای نوبت بعد\n۱) P0-01 و P0-02 روی مک مقصد؛ P0-03 با دسترسی به Intel.\n۲) تکمیل و آزمون P1-01؛ این درخواست تازه و مشخص «دربارهٔ ما» است.\n۳) P1-02 تا P1-07 بر اساس خطای قابل بازتولید و قابلیت‌های پرمصرف.\n۴) تحویل نسخهٔ جدید طبق P1-08؛ بدون بازنویسی بستهٔ منتشرشده.\n۵) P2ها با دامنهٔ مشخص؛ P3ها فقط در صورت نیاز.\n\nقواعد ادامه\n• محل کار، شواهد و خروجی: H:/Rovunet-App/Mac؛ پوشه‌های برنامهٔ Windows و Android فقط مرجع خواندنی هستند.\n• پایهٔ checkout محلی: 562a3d71670ceb7de909146bf68116d5cc614496؛ به‌روزرسانی کورِ main می‌تواند لینک‌های Core مرجع را ناسازگار کند.\n• سورس مک فعلی: H:/Rovunet-App/Mac/work/rovunet-app/macos\n• تحویل منتشرشده و محفوظ: H:/Rovunet-App/Mac/deliveries/0.1.6-beta-20261111\n• مدرک انتشار: H:/Rovunet-App/Mac/publications/0.1.6-beta-20261112/PUBLICATION.json\n• در این ثبت، سرور یا حساب خارجی تغییر نکرد؛ پس از دستور توقف، کد، آزمون و بستهٔ دیگری ساخته نشد.\n• نوبت فعلی فقط ذخیرهٔ این فهرست است؛ شروع خودکار ساخت/توسعه برای آینده تعریف نشده است.\n\nمرجع تکمیلی ارسالی مالک برای نوبت بعد — ۲۰۲۶/۱۱/۱۲\nنسخهٔ بدون تغییر فایل 03-ROVUNET-MACOS-PROMPT-FA.txt در مسیر و با هش زیر حفظ شد.\nاین سند مرجعِ تکمیلی است؛ دستور فعلی گفتگو دربارهٔ ثبت رنگ متن‌ها و توقف توسعه مقدم است. تطبیق کامل موارد مستقل سند با ۱۹ کار قبلی در نوبت ازسرگیری انجام شود؛ ذخیرهٔ فایل به‌معنی اجرای بندها، تغییر اولویت‌ها، مجوز انتشار یا تأیید آزمون نیست. ظاهر اختصاصی مک مطابق خواستهٔ صریح قبلی مالک حفظ شود.\nH:\\Rovunet-App\\Mac\\reference\\requirements\\03-ROVUNET-MACOS-PROMPT-FA-20261112.txt\nSHA-256: 3946f05cc186a989f5aca9bd436a4f5a752e4bb38c7ea5343ff4dfc282e5448e\n",
+      "status": "native_measurement_gate",
+      "evidence": [
+        "Existing Metal-first rendering preserved; hardware/performance measurement requirements retained."
+      ],
+      "dependency": "Physical Mac for CPU/RSS/energy baselines and broader model matrix; Windows is not substituted.",
+      "acceptance": "preserve full original request above",
+      "nextStep": "Physical Mac for CPU/RSS/energy baselines and broader model matrix; Windows is not substituted.",
+      "priority": "P3"
+    },
+    {
+      "id": "M0.1",
+      "title": "مدل تهدید و مرز ادعا",
+      "origin": "attached macOS prompt",
+      "fullRequest": "### M0.1 — مدل تهدید و مرز ادعا\n\nمشکل: ممکن است پذیرش کانفیگ، اجرای core و عبور امن ترافیک یکی فرض شوند.\nعلت: چند لایهٔ importer، هسته، Agent، proxy و TUN وجود دارد و نتیجهٔ یک لایه اثبات لایهٔ دیگر نیست.\nراهکار: جدول فعلی هر خانواده را با ستون‌های import، ویرایش، اعتبارسنجی core، TCP، UDP، DNS، IPv6، اتصال مجدد و اجرای واقعی هر معماری تکمیل کن. در threat model، شبکهٔ نامطمئن، سرور بدخواه، subscription دستکاری‌شده، فرآیند محلی، مالک حساب، root و نفوذ به زنجیرهٔ توزیع را جدا تعریف کن. محرمانگی در برابر root دستگاه یا ناشناسی مطلق ادعا نشود.\nپذیرش: هر وضعیت supported/experimental/unsupported/untested شاهد مشخص داشته باشد؛ اطلاعات نامعلوم موفق نمایش داده نشوند.\n\n",
+      "status": "implemented_evidence_limits",
+      "evidence": [
+        "THREAT-MODEL.md and protocol matrix separate parsing, engines, authenticated session, HTTPS and routed traffic."
+      ],
+      "dependency": "Native acceptance remains separate.",
+      "acceptance": "preserve full original request above",
+      "nextStep": "Native acceptance remains separate.",
+      "priority": "P0"
+    },
+    {
+      "id": "M0.2",
+      "title": "Keychain و ذخیرهٔ رمزدار موجود",
+      "origin": "attached macOS prompt",
+      "fullRequest": "### M0.2 — Keychain و ذخیرهٔ رمزدار موجود\n\nمشکل: مهاجرت امضا، نصب در مسیر جدید یا خطای Keychain می‌تواند دسترسی به داده را مختل کند.\nعلت: حفاظت داده به هویت برنامه و چرخهٔ عمر کلید وابسته است.\nراهکار: حفاظت فعلی AES-GCM با nonce تصادفی و AAD و کلید Keychain را حفظ و ممیزی کن؛ «افزودن Keychain از صفر» لازم نیست. service/account موجود، فرمت profiles.enc و سیاست عدم ساخت کلید جدید هنگام وجود دادهٔ قبلی محفوظ بمانند. read معمولی نباید ACL کلید را بازنویسی کند یا پشت سر هم درخواست مجوز بسازد. unlock صریح، Keychain قفل، denied access، کلید مفقود، فایل خراب، اجرای هم‌زمان و ارتقا را بررسی کن. کلید اصلی وارد root helper نشود؛ secretها در argv، diagnostic و گزارش عمومی قرار نگیرند. فایل موقت از لحظهٔ ایجاد دسترسی محدود داشته باشد.\nپذیرش: خطای decrypt/unlock باعث حذف، بازنشانی یا ذخیره روی دادهٔ قبلی نشود؛ نصب و ارتقا پروفایل‌ها را حفظ کنند؛ fixture حاوی secret در خروجی گزارش و log پیدا نشود.\n\n",
+      "status": "partial_native_gate",
+      "evidence": [
+        "Storage/cache/identity preserved; stale/unloaded writers and failed/corrupt/oversize-load resets prevented by new tested controls."
+      ],
+      "dependency": "Native Keychain/upgrade/concurrency acceptance.",
+      "acceptance": "preserve full original request above",
+      "nextStep": "Native Keychain/upgrade/concurrency acceptance.",
+      "priority": "P0"
+    },
+    {
+      "id": "M0.3",
+      "title": "IPC و helper محدود root",
+      "origin": "attached macOS prompt",
+      "fullRequest": "### M0.3 — IPC و helper محدود root\n\nمشکل: سرویس شبکه با دسترسی root مرز امنیتی حساس محصول است.\nعلت: پیام یا هویت نامعتبر نباید بتواند از این مرز عبور کند.\nراهکار: کنترل‌های موجود را حفظ و روی macOS بررسی کن: UID/PID استخراج‌شده از kernel، console user، policy متعلق به root و غیرقابل نوشتن برای دیگران، رد symlink، کنترل CodeDirectory hash با Security.framework و محدودیت اندازهٔ پیام. پروتکل فعلی فقط start/status/stop می‌پذیرد و duplicate/unknown JSON field را رد می‌کند. قابلیت اجرای shell، تعیین executable دلخواه، مسیر دلخواه، raw profile یا config عمومی به helper اضافه نکن. start/stop هم‌زمان، EOF، heartbeat failure، process exit و تعویض کاربر را پوشش بده.\nپذیرش: client دستکاری‌شده، کاربر غیرمجاز، policy با permission نادرست و پیام بزرگ/تکراری رد شوند؛ cleanup در قطع IPC انجام شود؛ GUI و Agent عادی با root اجرا نشوند. نتیجهٔ تست Windows/Linux برای احراز هویت Security.framework کافی نیست.\n\n",
+      "status": "partial_native_gate",
+      "evidence": [
+        "Fixed command whitelist, peer credentials, root policy and bounded frames retained; control/EOF tests pass; signing-policy drift repaired."
+      ],
+      "dependency": "Darwin Security.framework and privileged service acceptance.",
+      "acceptance": "preserve full original request above",
+      "nextStep": "Darwin Security.framework and privileged service acceptance.",
+      "priority": "P0"
+    },
+    {
+      "id": "M0.4",
+      "title": "اعتماد سرور و importer",
+      "origin": "attached macOS prompt",
+      "fullRequest": "### M0.4 — اعتماد سرور و importer\n\nمشکل: سازگاری بیشتر نباید اعتبارسنجی هویت را تضعیف کند.\nراهکار: TLS نامعتبر، SSH host-key عوض‌شده و Slipstream identity عوض‌شده را بی‌اجازه نپذیر. اعتماد اول را به endpoint/domain مربوط محدود کن. HTTPS subscription، redirect محدود، سقف اندازه/تعداد/زمان و حفظ گزینه‌های ناشناخته با خطای روشن را بررسی کن. دادهٔ محافظت‌شده یا محدودیت sharing را دور نزن. هر گزینهٔ پشتیبانی‌نشده با علت قابل فهم گزارش شود و import ناقص فقط با اطلاع و انتخاب روشن کاربر انجام شود.\nپذیرش: آزمون منفی اعتبار غلط و identity change شکست بخورد؛ گزینهٔ حساس بی‌صدا حذف یا به حالت ضعیف‌تر تبدیل نشود.\n\n## ۳. P1 — اتصال پایدار و شواهد واقعی macOS\n\n",
+      "status": "partial_native_gate",
+      "evidence": [
+        "Strict import/TLS/identity behavior retained; updater rejects ambiguous/unknown metadata and unsafe URLs; trust fixtures pass.",
+        "Mahsa rejects the complete update if any imported item violates TLS policy; no unsafe fallback or ads request."
+      ],
+      "dependency": "Real Mac server identity review and native trust tests.",
+      "acceptance": "preserve full original request above",
+      "nextStep": "Real Mac server identity review and native trust tests.",
+      "priority": "P0"
+    },
+    {
+      "id": "M1.1",
+      "title": "تثبیت پروتکل‌های موجود",
+      "origin": "attached macOS prompt",
+      "fullRequest": "### M1.1 — تثبیت پروتکل‌های موجود\n\nابتدا خانواده‌های موجود VLESS/VMess/Trojan/Shadowsocks/SS2022/Hy2/WireGuard، SSH و DNS transports را بررسی کن. جدول فعلی مک برای SS2022، AmneziaWG، AnyTLS، TUIC و Mieru پیاده‌سازی دارد؛ آن‌ها را غایب اعلام نکن. میزان پشتیبانی dialect و runtime را از کد واقعی استخراج کن. Mieru تک‌binding با mierus:// را با اسناد کامل یا چند binding یکسان ندان. موفقیت config-check، دادهٔ رمزدار loopback روی Windows و عبور ترافیک Darwin را جدا ثبت کن.\n\nبرای هر اصلاح، سرور کنترل‌شده و fixture غیرمحرمانه بساز؛ اتصال TCP، UDP در دامنهٔ پشتیبانی، اعتبار غلط، timeout، قطع و اتصال مجدد را آزمایش کن. سرورهای شخصی یا عمومی کاربر را بدون مجوز آزمون بار یا اسکن نکن. مشکل WireGuard/Hy2 در پلتفرم دیگر را خودبه‌خود حل‌شدهٔ مک معرفی نکن.\nپذیرش: خانواده‌ای که supported معرفی می‌شود شواهد مناسب باینری Darwin داشته باشد؛ موارد آزمایش‌نشده صریح بمانند.\n\n",
+      "status": "partial_native_gate",
+      "evidence": [
+        "Existing protocol implementations retained and regressed; no broad unsupported-to-supported relabeling."
+      ],
+      "dependency": "Controlled native runtime tests and remaining editor/dialect parity.",
+      "acceptance": "preserve full original request above",
+      "nextStep": "Controlled native runtime tests and remaining editor/dialect parity.",
+      "priority": "P1"
+    },
+    {
+      "id": "M1.2",
+      "title": "TUN موجود، DNS و بازیابی شبکه",
+      "origin": "attached macOS prompt",
+      "fullRequest": "### M1.2 — TUN موجود، DNS و بازیابی شبکه\n\nTUN اختیاری موجود از helper محدود، utun/gVisor و SOCKS محلی احرازشده استفاده می‌کند. آن را قابلیت غایب فرض نکن. صحت IPv4/IPv6، DNS hijack و DNS upstream، UDP، bypass محدود هسته‌ها و جلوگیری از loop را روی مک بررسی کن. bypass بر اساس مسیر یا هویت فرآیند باید به هسته‌های موردنیاز محدود بماند. تغییر proxy/routes/DNS مالکیت‌محور باشد و تنظیمات کاربر یا اپ دیگر را بازنویسی نکند.\n\nسناریوها: خروج UI، crash Agent/core/helper، تغییر Wi-Fi/interface، sleep/wake، logout، قطع شبکه، ارتقا و حذف سرویس. اتصال سبز نباید فقط به بازشدن listener وابسته باشد؛ وضعیت session و نتیجهٔ تست مستقل HTTPS روشن باشد. سیاست DNS-only و پروفایلی که VPN داده نیست مشخص بماند.\nپذیرش: داده از مسیر موردنظر عبور کند؛ DNS/IPv6 leak در دامنهٔ ادعا اندازه‌گیری شود؛ route یا proxy خراب بعد خروج باقی نماند؛ تنظیم هم‌زمان اپ دیگر حفظ شود.\n\n",
+      "status": "partial_native_gate",
+      "evidence": [
+        "Restricted TUN and proxy recovery preserved; fresh Linux namespace data/cleanup and host ownership tests pass."
+      ],
+      "dependency": "Native Mac sleep/logout/interface/proxy/DNS/route restoration.",
+      "acceptance": "preserve full original request above",
+      "nextStep": "Native Mac sleep/logout/interface/proxy/DNS/route restoration.",
+      "priority": "P1"
+    },
+    {
+      "id": "M1.3",
+      "title": "CI و پذیرش دو معماری",
+      "origin": "attached macOS prompt",
+      "fullRequest": "### M1.3 — CI و پذیرش دو معماری\n\nrunnerها و نسخه‌های macOS را هنگام اجرا از مستندات رسمی انتخاب کن؛ پیشنهاد قدیمی macos-13/macOS14 را کپی نکن. build arm64/x64، بررسی Mach-O، وابستگی، حداقل OS و smoke باینری نهایی لازم‌اند. تست privileged networking فقط در محیط مجاز اجرا شود. اگر CI دسترسی لازم ندارد، gate سخت‌افزاری جدا ثبت کن.\n\nتست Installer، Gatekeeper، Keychain، AppKit، menu bar، clipboard، sleep/wake و TUN روی دستگاه واقعی جداست. Intel cross-build موفق معادل Intel acceptance نیست. تعداد assertionها جای پوشش ریسک را نگیرد. خروجی نسخه و هش باینری آزموده‌شده و تفاوت آن با artifact نهایی را ثبت کند.\n\n",
+      "status": "ci_prepared_not_executed",
+      "evidence": [
+        "Dual-architecture local packages verified; native CI template prepared with current official runner labels and pinned action commits."
+      ],
+      "dependency": "Repository read-only: no root-workflow activation/dispatch; native CI and hardware tests not run.",
+      "acceptance": "preserve full original request above",
+      "nextStep": "Repository read-only: no root-workflow activation/dispatch; native CI and hardware tests not run.",
+      "priority": "P1"
+    },
+    {
+      "id": "M1.4",
+      "title": "kill switch پایدار پس از اثبات بازیابی TUN",
+      "origin": "attached macOS prompt",
+      "fullRequest": "### M1.4 — kill switch پایدار پس از اثبات بازیابی TUN\n\nTUN فعلی kill switch پایدار کامل نیست. پس از تثبیت حفاظت داده، احراز هویت helper و بازیابی واقعی TUN، این قابلیت را به‌عنوان مرحلهٔ اصلی P1 اجرا کن: رفتار fail-closed در crash و تغییر شبکه، استثناهای ضروری، IPv4/IPv6/DNS، توقف دستی و راه بازیابی کاربر مشخص باشد. انتخاب API و معماری بر پایهٔ مدل توزیع واقعی باشد؛ مهاجرت گسترده به Network Extension بدون نیاز اثبات‌شده تحمیل نشود. نبود گواهی Developer ID مانع طراحی، پیاده‌سازی و آزمون‌های مستقل مجاز نباشد؛ gate توزیع عمومی جدا بماند.\nپذیرش: در خرابی core/helper و sleep/wake یا تعویض شبکه، ترافیک مشمول سیاست از مسیر مستقیم خارج نشود؛ راه رفع انسداد روشن باشد؛ نصب/ارتقا/حذف سرویس تنظیم خراب دائمی باقی نگذارد. موارد نیازمند مجوز native و دستگاه واقعی صریح ثبت شوند.\n\n## ۴. P1 — توزیع قابل اعتماد و updater\n\n",
+      "status": "awaiting_native_tun_recovery_gate",
+      "evidence": [
+        "Persistent Kill Switch remains open, dependent on native TUN recovery per the attachment."
+      ],
+      "dependency": "M1.2 native gate then implementation and fail-closed acceptance.",
+      "acceptance": "preserve full original request above",
+      "nextStep": "M1.2 native gate then implementation and fail-closed acceptance.",
+      "priority": "P1"
+    },
+    {
+      "id": "M1.5",
+      "title": "Developer ID و notarization",
+      "origin": "attached macOS prompt",
+      "fullRequest": "### M1.5 — Developer ID و notarization\n\nامضای ad-hoc فعلی حفاظت یکپارچگی دارد ولی هویت ناشر تأییدشدهٔ Apple نیست. script موجود signing را بازبینی کن: همهٔ engineها، کتابخانه‌ها و helperهای انتشار جاری پوشش داده شوند؛ nested binaryها ابتدا امضا، سپس manifest هش بازسازی و امضای بیرونی تکمیل شود. entitlements حداقلی، hardened runtime، امضای package مناسب، notarization و stapling متناسب با نوع توزیع انجام شوند.\n\nامضای جدید CDHash client و احتمالاً رفتار Keychain را تغییر می‌دهد؛ migration helper-policy و identity را اتمی، قابل بازگشت و با حفظ داده طراحی کن. اگر گواهی/حساب موجود نیست، بسته و اسکریپت مرحلهٔ offline signing را آماده کن و نیاز باقی‌مانده را دقیق گزارش بده؛ گواهی جعلی یا اعتماد سیستم ساخته نشود. حذف عمومی quarantine با xattr -cr مسیر عادی محصول نباشد.\nپذیرش: signature، notarization و Gatekeeper روی artifact نهایی بررسی شوند؛ نصب پاک و ارتقا با دادهٔ قبلی موفق باشد؛ هش یا Sigstore جای Developer ID معرفی نشود.\n\n",
+      "status": "prepared_external_signing_gate",
+      "evidence": [
+        "Complete engine signing, signed helper package regeneration, Apple requirement verification and separate notarytool/stapling script prepared."
+      ],
+      "dependency": "Mac, valid publisher identities and notary credentials; execution not claimed.",
+      "acceptance": "preserve full original request above",
+      "nextStep": "Mac, valid publisher identities and notary credentials; execution not claimed.",
+      "priority": "P1"
+    },
+    {
+      "id": "M1.6",
+      "title": "به‌روزرسانی امن مخصوص مک",
+      "origin": "attached macOS prompt",
+      "fullRequest": "### M1.6 — به‌روزرسانی امن مخصوص مک\n\nوضع موجود را ابتدا بررسی کن. updater به macos-v، معماری و نسخهٔ OS سازگار محدود باشد؛ Latest مشترک مخزن کافی نیست. manifest معتبر شامل نسخه، معماری، هش و هویت ناشر باشد. قبل از اجرا/نصب اصالت بررسی شود؛ redirect و URL محدود، downgrade ناخواسته مسدود و شکست دریافت امن باشد. key rotation، revocation، rollback مجاز و حفظ Keychain/helper در upgrade تعریف شوند. اگر فقط اعلان نسخه و لینک release آماده است، همان را دقیق نام‌گذاری کن؛ آن را updater خودکار کامل نخوان.\n\n## ۵. P2 — گسترش پروتکل پس از تثبیت قابلیت‌های اصلی\n\nپس از تثبیت موجود، parity با Android/Windows و سپس پروتکل تازه را دنبال کن. «قوی‌تر در برابر فیلترینگ» فقط با معیار و آزمون کنترل‌شدهٔ چند شبکه بیان شود؛ هیچ پروتکلی تضمین عمومی ندارد. core نگهداری‌شده و پین‌شده، مجوز و سورس متناظر، schema/editor/runtime و تست منفی لازم‌اند. قابلیت تازه ابتدا experimental روشن باشد و صرف beta بودن دلیل رد همهٔ قابلیت‌ها نشود.\n\n## ۶. P3 — تجربهٔ کاربر و هماهنگی اکوسیستم\n\nساختار و ظاهر مک نزدیک نسخهٔ تثبیت‌شدهٔ Windows بماند، با رفتار بومی menu bar، کلیدهای میان‌بر و پنجره‌ها. چهار زبان فارسی، انگلیسی، روسی و چینی ساده، RTL و تم‌های موجود حفظ شوند. نشان اتصال سفید/زرد/سبز/قرمز باید وضعیت واقعی نشست را نشان دهد و رویداد دیررس اتصال قبلی آن را تغییر ندهد.\n\nگروه‌بندی اشتراک، import لینک/فایل/QR/دستی، ویرایش، حفظ override محلی، حجم و انقضای اعلام‌شده توسط پنل و modeهای انتخاب دستی/خرابی/هوشمند را یکپارچه کن. missing quota را unlimited ندان. local proxy، system proxy و TUN با دامنهٔ پوشش روشن نمایش داده شوند؛ انتخاب فایل یک برنامه به‌تنهایی به معنی forced process routing نیست.\n\nدر Simple/Advanced/E2E/Prism، پاسخ DNS، رسیدن احرازشده به سرور و HTTPS مستقل بمانند. «فقط TCP» به UDP برنگردد؛ توقف/ادامه، budget، سقف concurrency، مصرف idle و بازگشت نتایج به همان پروفایل آزموده شوند. سقف فعلی هر نوبت و اندازهٔ بانک با هم اشتباه نشوند. مستندات تاریخی از جدول current جدا شوند و backlog قدیمی در جدول وضعیت ادغام شود.\n\n## ۷. تحویل و تخمین\n\nبرای هر مورد، وضعیت قبل، تغییر، شاهد، اولویت، effort نفرروز و وابستگی را گزارش کن. تخمین اولیه: ممیزی و اصلاحات P0 حدود ۵–۱۰، تثبیت اتصال/TUN و آزمون بومی P1 حدود ۷–۱۵، signing/updater در P1 حدود ۶–۱۴ و kill switch پایدار P1 حدود ۸–۲۰ نفرروز؛ هر خانوادهٔ تازه با هستهٔ آماده معمولاً ۳–۷ نفرروز و در صورت نیاز به تغییر معماری بیشتر است. این اعداد را پس از خط مبنا اصلاح کن؛ زمان انتظار دستگاه یا گواهی جداست و جمع سادهٔ آن‌ها موعد تقویمی پروژه نیست.\n\nدر تحویل، source identity، capability matrix، آزمون‌های مثبت/منفی، شواهد بومی، محدودیت‌ها، نصب/ارتقا/بازیابی و بستهٔ قابل بررسی ارائه شوند. ادعای موفقیت آزمون انجام‌نشده ممنوع است. کار مستقل را تا تکمیل ادامه بده؛ اگر فقط یک gate بیرونی باقی ماند، دقیقاً همان نیاز را با خروجی آمادهٔ بررسی مطرح کن.\n\n## منابع شروع بررسی\n\nhttps://github.com/msVPNco/rovunet-app/releases/tag/macos-v0.1.6-beta\nhttps://github.com/msVPNco/rovunet-app/tree/9b2acee98d376a0c9edf50462c0698253dd3caa4/macos\nhttps://github.com/msVPNco/rovunet-app/blob/9b2acee98d376a0c9edf50462c0698253dd3caa4/macos/docs/CAPABILITIES.md\nhttps://github.com/msVPNco/rovunet-app/blob/9b2acee98d376a0c9edf50462c0698253dd3caa4/macos/docs/TESTING.md\nhttps://github.com/msVPNco/rovunet-app/blob/9b2acee98d376a0c9edf50462c0698253dd3caa4/macos/src/Rovunet.Platform/KeychainVault.cs\nhttps://github.com/msVPNco/rovunet-app/blob/9b2acee98d376a0c9edf50462c0698253dd3caa4/macos/src/Rovunet.Platform/PrivateStore.cs\nhttps://github.com/msVPNco/rovunet-app/blob/9b2acee98d376a0c9edf50462c0698253dd3caa4/macos/native/tun/auth_darwin.go\nhttps://github.com/msVPNco/rovunet-app/blob/9b2acee98d376a0c9edf50462c0698253dd3caa4/macos/native/tun/protocol.go\nhttps://github.com/msVPNco/rovunet-app/blob/9b2acee98d376a0c9edf50462c0698253dd3caa4/macos/native/tun/README.md\nhttps://github.com/msVPNco/rovunet-app/blob/9b2acee98d376a0c9edf50462c0698253dd3caa4/macos/scripts/sign-release.sh\n\nضمیمهٔ مشترک الزامی — هماهنگی چهار ایجنت و توسعهٔ پایدار\n\nاین ضمیمه بخشی از همین مأموریت است و برای فهم آن به گفت‌وگوی قبلی نیاز نیست.\n\n۰) معنی اولویت‌ها و ترتیب کار\nP0 یعنی ابتدا مرز اعتماد، حفاظت داده و اصلاح خطای اثبات‌شده‌ای که ادامهٔ انتشار را نامطمئن می‌کند؛ این برچسب معادل CVSS بحرانی نیست. P1 یعنی کیفیت اتصال، کنترل شبکه و حساب، بازیابی و تکمیل زنجیرهٔ انتشار قابل اعتماد. P2 گسترش سنجیدهٔ قابلیت و پروتکل است و P3 نظم و ظاهر. خطای رابط که وضعیت اتصال، مصرف، انقضا یا پوشش VPN را خلاف واقع نشان می‌دهد صرفاً کار ظاهری P3 نیست؛ بسته به اثرش P0/P1 بگیرد. همین‌طور مسیر اجرای فایل دانلودشدهٔ بدون احراز اصالت یا فرمان نامعتبر در helper، اگر وجودش تأیید شد، P0 است؛ آماده‌سازی معمول امضای ناشر و updater را در P1 انجام بده. نبود گواهی انتشار مانع اصلاح اتصال، ساخت TUN یا آزمون مستقل نیست. شمارهٔ بندها ترتیب اجباری کارهای مستقل نیست؛ dependency تعیین می‌کند چه چیزهایی موازی اجرا شوند.\n\n۱) مالکیت کار و قرارداد مشترک\nمالک پنل، تولید کانفیگ، سیاست حساب، سرویس‌ها و خروجی اشتراک است؛ مالک هر کلاینت، parser/مدل/رابط/اجرا و کنترل شبکهٔ همان سیستم‌عامل است. این مالکیت به معنی اختیار تغییر کار ایجنت دیگر نیست. در worktree یا شاخهٔ کاری جدا کار کن، تغییرات موجود دیگران را حفظ کن و برای فایل مشترک یک مالک مشخص داشته باش. اگر مخزن یا محیط فقط‌خواندنی است، گزارش، patch پیشنهادی و تست مستقل آماده کن؛ سطح دسترسی را دور نزن.\nقرارداد schema، capability و fixture مشترک را ابتدا با نسخه و تصمیم سازگاری مشخص کن. خروجی version 1 فعلی ممکن است در parserهای موجود نسبت به کلید اضافی سخت‌گیر باشد؛ افزودن min_app_version یا capabilities حتی به‌ظاهر اختیاری، بدون آزمایش خواننده‌های موجود مجاز نیست. مسیر نسخهٔ تازه/مذاکرهٔ قابلیت یا سازگاری آزموده انتخاب کن؛ خروجی قدیمی را تا پایان دورهٔ مهاجرت حفظ کن. هر ایجنت adapter خود را می‌سازد و fixture مشترک را اجرا می‌کند. پشتیبانی باید به نسخهٔ کلاینت، معماری، موتور، گزینه‌های پروتکل، حالت شبکه و نوع حساب مربوط باشد؛ یک boolean برای نام پروتکل کافی نیست.\nتنظیم پشتیبانی‌نشدهٔ مؤثر را بی‌صدا حذف نکن. ورودی شناخته‌شدهٔ مستقل می‌تواند با دلیل روشن رد شود و بقیهٔ ورودی‌های سالم طبق قرارداد وارد شوند؛ envelope بومی ناشناخته، شکسته یا ناقض محدودیت حفاظتی را با نادیده‌گرفتن فیلدها قبول نکن. profile ID، source ID، انتخاب دستی، ویرایش‌های محلی، نام‌ها، هویت حساب و توکن‌ها در به‌روزرسانی معمول حفظ شوند.\n\n۲) تعریف پیشرفت و پروتکل قوی‌تر\nقوی‌تر را با امنیت احراز هویت و محرمانگی، احتمال اتصال واقعی، پایداری نشست، زمان بازیابی، مصرف CPU/RAM/باتری/داده و قابلیت نگهداری بسنج. پنهان‌سازی بهتر ترافیک لزوماً رمزنگاری قوی‌تر نیست؛ هیچ پروتکلی برای تمام شبکه‌ها تضمین نشود. نسخهٔ جدیدتر یا فهرست طولانی‌تر، به‌تنهایی پیشرفت نیست.\nترتیب: رفع رگرسیون و کامل‌کردن گزینه‌های موجود؛ سپس هم‌سطح‌کردن چهار کامپوننت؛ سپس قابلیت آزمایشی تازه با هستهٔ نگهداری‌شده. برای مسیرهای TCP/TLS، خانواده‌های VLESS/REALITY/XHTTP، Naive و AnyTLS؛ برای UDP/QUIC، Hy2، TUIC، WireGuard و AmneziaWG؛ برای محدودیت‌های شدید، DNS tunnelهای موجود را با نقش fallback ارزیابی کن. Mieru و گونه‌های تازه فقط با نیاز قابل توضیح و امکان آزمون اضافه شوند. این فهرست دستور افزودن دوبارهٔ قابلیت‌های حاضر نیست و انتخاب موتور تازه را تحمیل نمی‌کند.\nدر هر iteration منابع رسمی، advisory، release notes، مجوز، وضعیت نگهداری و سازگاری نسخه‌های client/server بررسی شود. دستور رمزنگاری اختصاصی ابداع نکن؛ API/core موجود را با adapter محدود و قابل تعویض به کار ببر. موتور جدید نباید بی‌دلیل همهٔ هسته‌ها را هم‌زمان روشن نگه دارد یا اندازه و مصرف محصول را بدون اندازه‌گیری بالا ببرد. شاخهٔ آزمایشی، پرچم قابلیت و مسیر بازگشت روشن داشته باشد.\n\n۳) شواهد مشترک پذیرش\nبرای هر نتیجه، source commit، hash فایل نهایی، نسخه و hash موتور، OS/معماری، سناریو و تاریخ ثبت شود. «کد موجود»، «build موفق»، «parser/config معتبر»، «loopback موفق»، «شبیه‌ساز» و «دستگاه/شبکهٔ واقعی» شش شاهد متفاوت‌اند؛ skip یا اجرا‌نشده را pass ننویس. تست باید از رفتار واقعی دفاع کند، نه صرفاً متن implementation را تکرار کند.\nپیش از مقایسه، سناریو، baseline، تکرارها و آستانهٔ قابل قبول را ثبت کن. نرخ موفقیت را با تعداد تلاش و شکست، latency را با p50/p95، پایداری را با مدت نشست و تعداد قطع، و بازیابی را با زمان reconnect گزارش کن. برای موبایل/لپ‌تاپ، idle و active و screen-off جدا باشند. مقدار اندازه‌گیری‌نشده null/نامعلوم است، نه صفر. نتیجهٔ یک اپراتور یا یک دستگاه به تمام شبکه‌ها تعمیم داده نشود.\nمجموعهٔ پذیرش باید ورودی خراب، credential/گواهی/امضای نادرست، خطای شبکه، crash، تغییر interface، upgrade و rollback، IPv4/IPv6/DNS و لغو عملیات را در محدودهٔ ادعاشده پوشش دهد. سرور و دادهٔ آزمایشی کنترل‌شده استفاده کن؛ آزمایش اختلال، flood یا جعل مبدأ علیه سرویس عمومی انجام نده. اطلاعات واقعی حساب‌ها، URI کامل، token، کلید خصوصی و نشانی حساس از fixture و گزارش عمومی حذف شوند.\n\n۴) شیوهٔ تحویل و ادامه\nبه هر کار شناسه، اولویت، وضعیت، شاهد، وابستگی و معیار پایان بده. اگر دستگاه، گواهی یا کلید امضا در دسترس نیست، همان gate را باز و دلیلش را دقیق ثبت کن و بقیهٔ کارهای مستقل را کامل کن. برنامه را با توقف برای هر تصمیم جزئی خرد نکن؛ تصمیم‌های برگشت‌پذیر را با دلیل بگیر. انتشار عمومی، تغییر سرور زنده، هزینه، چرخش هویت/کلید کاربران یا عملیات مخرب فقط در محدودهٔ مجوز صریح معتبر انجام شود؛ این متن مجوز خودکار آن‌ها نیست.\nدر پایان، تغییرات و علت، آزمون‌های اجراشده روی نسخهٔ نهایی، موارد اجرا‌نشده، خطر باقی‌مانده، دستور rollback، بستهٔ آمادهٔ بررسی و حداکثر سه اولویت بعدی را تحویل بده. backlog و بازخوردهای مجاز قبلی مالک را با این برنامه تطبیق بده و هیچ موردی را بدون ثبت دلیل حذف نکن. هیچ مورد P0 باز را صرفاً با تغییر نام وضعیت یا کم‌کردن دامنهٔ ادعا بسته اعلام نکن؛ محدودیت و راه‌حل موقت باید آشکار بماند.\n",
+      "status": "implemented_download_only",
+      "evidence": [
+        "Strict in-app Mac version/channel/RID/minOS selection, integrity-checked download, tunnel/direct route changes, progress/cancellation and preservation on failure implemented."
+      ],
+      "dependency": "Independent signed-feed/automatic-install key lifecycle remains a separate gate; no automatic execution provided.",
+      "acceptance": "preserve full original request above",
+      "nextStep": "Independent signed-feed/automatic-install key lifecycle remains a separate gate; no automatic execution provided.",
+      "priority": "P1"
+    },
+    {
+      "id": "SHARED-1",
+      "title": "Shared schema/version ownership",
+      "origin": "attachment shared appendix",
+      "status": "preserved_contract",
+      "fullRequest": " — هماهنگی چهار ایجنت و توسعهٔ پایدار\n\nاین ضمیمه بخشی از همین مأموریت است و برای فهم آن به گفت‌وگوی قبلی نیاز نیست.\n\n۰) معنی اولویت‌ها و ترتیب کار\nP0 یعنی ابتدا مرز اعتماد، حفاظت داده و اصلاح خطای اثبات‌شده‌ای که ادامهٔ انتشار را نامطمئن می‌کند؛ این برچسب معادل CVSS بحرانی نیست. P1 یعنی کیفیت اتصال، کنترل شبکه و حساب، بازیابی و تکمیل زنجیرهٔ انتشار قابل اعتماد. P2 گسترش سنجیدهٔ قابلیت و پروتکل است و P3 نظم و ظاهر. خطای رابط که وضعیت اتصال، مصرف، انقضا یا پوشش VPN را خلاف واقع نشان می‌دهد صرفاً کار ظاهری P3 نیست؛ بسته به اثرش P0/P1 بگیرد. همین‌طور مسیر اجرای فایل دانلودشدهٔ بدون احراز اصالت یا فرمان نامعتبر در helper، اگر وجودش تأیید شد، P0 است؛ آماده‌سازی معمول امضای ناشر و updater را در P1 انجام بده. نبود گواهی انتشار مانع اصلاح اتصال، ساخت TUN یا آزمون مستقل نیست. شمارهٔ بندها ترتیب اجباری کارهای مستقل نیست؛ dependency تعیین می‌کند چه چیزهایی موازی اجرا شوند.\n\n۱) مالکیت کار و قرارداد مشترک\nمالک پنل، تولید کانفیگ، سیاست حساب، سرویس‌ها و خروجی اشتراک است؛ مالک هر کلاینت، parser/مدل/رابط/اجرا و کنترل شبکهٔ همان سیستم‌عامل است. این مالکیت به معنی اختیار تغییر کار ایجنت دیگر نیست. در worktree یا شاخهٔ کاری جدا کار کن، تغییرات موجود دیگران را حفظ کن و برای فایل مشترک یک مالک مشخص داشته باش. اگر مخزن یا محیط فقط‌خواندنی است، گزارش، patch پیشنهادی و تست مستقل آماده کن؛ سطح دسترسی را دور نزن.\nقرارداد schema، capability و fixture مشترک را ابتدا با نسخه و تصمیم سازگاری مشخص کن. خروجی version 1 فعلی ممکن است در parserهای موجود نسبت به کلید اضافی سخت‌گیر باشد؛ افزودن min_app_version یا capabilities حتی به‌ظاهر اختیاری، بدون آزمایش خواننده‌های موجود مجاز نیست. مسیر نسخهٔ تازه/مذاکرهٔ قابلیت یا سازگاری آزموده انتخاب کن؛ خروجی قدیمی را تا پایان دورهٔ مهاجرت حفظ کن. هر ایجنت adapter خود را می‌سازد و fixture مشترک را اجرا می‌کند. پشتیبانی باید به نسخهٔ کلاینت، معماری، موتور، گزینه‌های پروتکل، حالت شبکه و نوع حساب مربوط باشد؛ یک boolean برای نام پروتکل کافی نیست.\nتنظیم پشتیبانی‌نشدهٔ مؤثر را بی‌صدا حذف نکن. ورودی شناخته‌شدهٔ مستقل می‌تواند با دلیل روشن رد شود و بقیهٔ ورودی‌های سالم طبق قرارداد وارد شوند؛ envelope بومی ناشناخته، شکسته یا ناقض محدودیت حفاظتی را با نادیده‌گرفتن فیلدها قبول نکن. profile ID، source ID، انتخاب دستی، ویرایش‌های محلی، نام‌ها، هویت حساب و توکن‌ها در به‌روزرسانی معمول حفظ شوند.\n\n۲) تعریف پیشرفت و پروتکل قوی‌تر\nقوی‌تر را با امنیت احراز هویت و محرمانگی، احتمال اتصال واقعی، پایداری نشست، زمان بازیابی، مصرف CPU/RAM/باتری/داده و قابلیت نگهداری بسنج. پنهان‌سازی بهتر ترافیک لزوماً رمزنگاری قوی‌تر نیست؛ هیچ پروتکلی برای تمام شبکه‌ها تضمین نشود. نسخهٔ جدیدتر یا فهرست طولانی‌تر، به‌تنهایی پیشرفت نیست.\nترتیب: رفع رگرسیون و کامل‌کردن گزینه‌های موجود؛ سپس هم‌سطح‌کردن چهار کامپوننت؛ سپس قابلیت آزمایشی تازه با هستهٔ نگهداری‌شده. برای مسیرهای TCP/TLS، خانواده‌های VLESS/REALITY/XHTTP، Naive و AnyTLS؛ برای UDP/QUIC، Hy2، TUIC، WireGuard و AmneziaWG؛ برای محدودیت‌های شدید، DNS tunnelهای موجود را با نقش fallback ارزیابی کن. Mieru و گونه‌های تازه فقط با نیاز قابل توضیح و امکان آزمون اضافه شوند. این فهرست دستور افزودن دوبارهٔ قابلیت‌های حاضر نیست و انتخاب موتور تازه را تحمیل نمی‌کند.\nدر هر iteration منابع رسمی، advisory، release notes، مجوز، وضعیت نگهداری و سازگاری نسخه‌های client/server بررسی شود. دستور رمزنگاری اختصاصی ابداع نکن؛ API/core موجود را با adapter محدود و قابل تعویض به کار ببر. موتور جدید نباید بی‌دلیل همهٔ هسته‌ها را هم‌زمان روشن نگه دارد یا اندازه و مصرف محصول را بدون اندازه‌گیری بالا ببرد. شاخهٔ آزمایشی، پرچم قابلیت و مسیر بازگشت روشن داشته باشد.\n\n۳) شواهد مشترک پذیرش\nبرای هر نتیجه، source commit، hash فایل نهایی، نسخه و hash موتور، OS/معماری، سناریو و تاریخ ثبت شود. «کد موجود»، «build موفق»، «parser/config معتبر»، «loopback موفق»، «شبیه‌ساز» و «دستگاه/شبکهٔ واقعی» شش شاهد متفاوت‌اند؛ skip یا اجرا‌نشده را pass ننویس. تست باید از رفتار واقعی دفاع کند، نه صرفاً متن implementation را تکرار کند.\nپیش از مقایسه، سناریو، baseline، تکرارها و آستانهٔ قابل قبول را ثبت کن. نرخ موفقیت را با تعداد تلاش و شکست، latency را با p50/p95، پایداری را با مدت نشست و تعداد قطع، و بازیابی را با زمان reconnect گزارش کن. برای موبایل/لپ‌تاپ، idle و active و screen-off جدا باشند. مقدار اندازه‌گیری‌نشده null/نامعلوم است، نه صفر. نتیجهٔ یک اپراتور یا یک دستگاه به تمام شبکه‌ها تعمیم داده نشود.\nمجموعهٔ پذیرش باید ورودی خراب، credential/گواهی/امضای نادرست، خطای شبکه، crash، تغییر interface، upgrade و rollback، IPv4/IPv6/DNS و لغو عملیات را در محدودهٔ ادعاشده پوشش دهد. سرور و دادهٔ آزمایشی کنترل‌شده استفاده کن؛ آزمایش اختلال، flood یا جعل مبدأ علیه سرویس عمومی انجام نده. اطلاعات واقعی حساب‌ها، URI کامل، token، کلید خصوصی و نشانی حساس از fixture و گزارش عمومی حذف شوند.\n\n۴) شیوهٔ تحویل و ادامه\nبه هر کار شناسه، اولویت، وضعیت، شاهد، وابستگی و معیار پایان بده. اگر دستگاه، گواهی یا کلید امضا در دسترس نیست، همان gate را باز و دلیلش را دقیق ثبت کن و بقیهٔ کارهای مستقل را کامل کن. برنامه را با توقف برای هر تصمیم جزئی خرد نکن؛ تصمیم‌های برگشت‌پذیر را با دلیل بگیر. انتشار عمومی، تغییر سرور زنده، هزینه، چرخش هویت/کلید کاربران یا عملیات مخرب فقط در محدودهٔ مجوز صریح معتبر انجام شود؛ این متن مجوز خودکار آن‌ها نیست.\nدر پایان، تغییرات و علت، آزمون‌های اجراشده روی نسخهٔ نهایی، موارد اجرا‌نشده، خطر باقی‌مانده، دستور rollback، بستهٔ آمادهٔ بررسی و حداکثر سه اولویت بعدی را تحویل بده. backlog و بازخوردهای مجاز قبلی مالک را با این برنامه تطبیق بده و هیچ موردی را بدون ثبت دلیل حذف نکن. هیچ مورد P0 باز را صرفاً با تغییر نام وضعیت یا کم‌کردن دامنهٔ ادعا بسته اعلام نکن؛ محدودیت و راه‌حل موقت باید آشکار بماند.\n",
+      "evidence": [
+        "Pinned portable-Core schema and existing identities/choices kept; no panel/Android/Windows application source changed."
+      ],
+      "priority": "P1",
+      "dependency": "Future cross-component schema changes require versioned compatibility fixtures.",
+      "nextStep": "Future cross-component schema changes require versioned compatibility fixtures."
+    },
+    {
+      "id": "SHARED-2",
+      "title": "Measurement definitions and primary-source review",
+      "origin": "attachment shared appendix",
+      "status": "review_recorded",
+      "fullRequest": " — هماهنگی چهار ایجنت و توسعهٔ پایدار\n\nاین ضمیمه بخشی از همین مأموریت است و برای فهم آن به گفت‌وگوی قبلی نیاز نیست.\n\n۰) معنی اولویت‌ها و ترتیب کار\nP0 یعنی ابتدا مرز اعتماد، حفاظت داده و اصلاح خطای اثبات‌شده‌ای که ادامهٔ انتشار را نامطمئن می‌کند؛ این برچسب معادل CVSS بحرانی نیست. P1 یعنی کیفیت اتصال، کنترل شبکه و حساب، بازیابی و تکمیل زنجیرهٔ انتشار قابل اعتماد. P2 گسترش سنجیدهٔ قابلیت و پروتکل است و P3 نظم و ظاهر. خطای رابط که وضعیت اتصال، مصرف، انقضا یا پوشش VPN را خلاف واقع نشان می‌دهد صرفاً کار ظاهری P3 نیست؛ بسته به اثرش P0/P1 بگیرد. همین‌طور مسیر اجرای فایل دانلودشدهٔ بدون احراز اصالت یا فرمان نامعتبر در helper، اگر وجودش تأیید شد، P0 است؛ آماده‌سازی معمول امضای ناشر و updater را در P1 انجام بده. نبود گواهی انتشار مانع اصلاح اتصال، ساخت TUN یا آزمون مستقل نیست. شمارهٔ بندها ترتیب اجباری کارهای مستقل نیست؛ dependency تعیین می‌کند چه چیزهایی موازی اجرا شوند.\n\n۱) مالکیت کار و قرارداد مشترک\nمالک پنل، تولید کانفیگ، سیاست حساب، سرویس‌ها و خروجی اشتراک است؛ مالک هر کلاینت، parser/مدل/رابط/اجرا و کنترل شبکهٔ همان سیستم‌عامل است. این مالکیت به معنی اختیار تغییر کار ایجنت دیگر نیست. در worktree یا شاخهٔ کاری جدا کار کن، تغییرات موجود دیگران را حفظ کن و برای فایل مشترک یک مالک مشخص داشته باش. اگر مخزن یا محیط فقط‌خواندنی است، گزارش، patch پیشنهادی و تست مستقل آماده کن؛ سطح دسترسی را دور نزن.\nقرارداد schema، capability و fixture مشترک را ابتدا با نسخه و تصمیم سازگاری مشخص کن. خروجی version 1 فعلی ممکن است در parserهای موجود نسبت به کلید اضافی سخت‌گیر باشد؛ افزودن min_app_version یا capabilities حتی به‌ظاهر اختیاری، بدون آزمایش خواننده‌های موجود مجاز نیست. مسیر نسخهٔ تازه/مذاکرهٔ قابلیت یا سازگاری آزموده انتخاب کن؛ خروجی قدیمی را تا پایان دورهٔ مهاجرت حفظ کن. هر ایجنت adapter خود را می‌سازد و fixture مشترک را اجرا می‌کند. پشتیبانی باید به نسخهٔ کلاینت، معماری، موتور، گزینه‌های پروتکل، حالت شبکه و نوع حساب مربوط باشد؛ یک boolean برای نام پروتکل کافی نیست.\nتنظیم پشتیبانی‌نشدهٔ مؤثر را بی‌صدا حذف نکن. ورودی شناخته‌شدهٔ مستقل می‌تواند با دلیل روشن رد شود و بقیهٔ ورودی‌های سالم طبق قرارداد وارد شوند؛ envelope بومی ناشناخته، شکسته یا ناقض محدودیت حفاظتی را با نادیده‌گرفتن فیلدها قبول نکن. profile ID، source ID، انتخاب دستی، ویرایش‌های محلی، نام‌ها، هویت حساب و توکن‌ها در به‌روزرسانی معمول حفظ شوند.\n\n۲) تعریف پیشرفت و پروتکل قوی‌تر\nقوی‌تر را با امنیت احراز هویت و محرمانگی، احتمال اتصال واقعی، پایداری نشست، زمان بازیابی، مصرف CPU/RAM/باتری/داده و قابلیت نگهداری بسنج. پنهان‌سازی بهتر ترافیک لزوماً رمزنگاری قوی‌تر نیست؛ هیچ پروتکلی برای تمام شبکه‌ها تضمین نشود. نسخهٔ جدیدتر یا فهرست طولانی‌تر، به‌تنهایی پیشرفت نیست.\nترتیب: رفع رگرسیون و کامل‌کردن گزینه‌های موجود؛ سپس هم‌سطح‌کردن چهار کامپوننت؛ سپس قابلیت آزمایشی تازه با هستهٔ نگهداری‌شده. برای مسیرهای TCP/TLS، خانواده‌های VLESS/REALITY/XHTTP، Naive و AnyTLS؛ برای UDP/QUIC، Hy2، TUIC، WireGuard و AmneziaWG؛ برای محدودیت‌های شدید، DNS tunnelهای موجود را با نقش fallback ارزیابی کن. Mieru و گونه‌های تازه فقط با نیاز قابل توضیح و امکان آزمون اضافه شوند. این فهرست دستور افزودن دوبارهٔ قابلیت‌های حاضر نیست و انتخاب موتور تازه را تحمیل نمی‌کند.\nدر هر iteration منابع رسمی، advisory، release notes، مجوز، وضعیت نگهداری و سازگاری نسخه‌های client/server بررسی شود. دستور رمزنگاری اختصاصی ابداع نکن؛ API/core موجود را با adapter محدود و قابل تعویض به کار ببر. موتور جدید نباید بی‌دلیل همهٔ هسته‌ها را هم‌زمان روشن نگه دارد یا اندازه و مصرف محصول را بدون اندازه‌گیری بالا ببرد. شاخهٔ آزمایشی، پرچم قابلیت و مسیر بازگشت روشن داشته باشد.\n\n۳) شواهد مشترک پذیرش\nبرای هر نتیجه، source commit، hash فایل نهایی، نسخه و hash موتور، OS/معماری، سناریو و تاریخ ثبت شود. «کد موجود»، «build موفق»، «parser/config معتبر»، «loopback موفق»، «شبیه‌ساز» و «دستگاه/شبکهٔ واقعی» شش شاهد متفاوت‌اند؛ skip یا اجرا‌نشده را pass ننویس. تست باید از رفتار واقعی دفاع کند، نه صرفاً متن implementation را تکرار کند.\nپیش از مقایسه، سناریو، baseline، تکرارها و آستانهٔ قابل قبول را ثبت کن. نرخ موفقیت را با تعداد تلاش و شکست، latency را با p50/p95، پایداری را با مدت نشست و تعداد قطع، و بازیابی را با زمان reconnect گزارش کن. برای موبایل/لپ‌تاپ، idle و active و screen-off جدا باشند. مقدار اندازه‌گیری‌نشده null/نامعلوم است، نه صفر. نتیجهٔ یک اپراتور یا یک دستگاه به تمام شبکه‌ها تعمیم داده نشود.\nمجموعهٔ پذیرش باید ورودی خراب، credential/گواهی/امضای نادرست، خطای شبکه، crash، تغییر interface، upgrade و rollback، IPv4/IPv6/DNS و لغو عملیات را در محدودهٔ ادعاشده پوشش دهد. سرور و دادهٔ آزمایشی کنترل‌شده استفاده کن؛ آزمایش اختلال، flood یا جعل مبدأ علیه سرویس عمومی انجام نده. اطلاعات واقعی حساب‌ها، URI کامل، token، کلید خصوصی و نشانی حساس از fixture و گزارش عمومی حذف شوند.\n\n۴) شیوهٔ تحویل و ادامه\nبه هر کار شناسه، اولویت، وضعیت، شاهد، وابستگی و معیار پایان بده. اگر دستگاه، گواهی یا کلید امضا در دسترس نیست، همان gate را باز و دلیلش را دقیق ثبت کن و بقیهٔ کارهای مستقل را کامل کن. برنامه را با توقف برای هر تصمیم جزئی خرد نکن؛ تصمیم‌های برگشت‌پذیر را با دلیل بگیر. انتشار عمومی، تغییر سرور زنده، هزینه، چرخش هویت/کلید کاربران یا عملیات مخرب فقط در محدودهٔ مجوز صریح معتبر انجام شود؛ این متن مجوز خودکار آن‌ها نیست.\nدر پایان، تغییرات و علت، آزمون‌های اجراشده روی نسخهٔ نهایی، موارد اجرا‌نشده، خطر باقی‌مانده، دستور rollback، بستهٔ آمادهٔ بررسی و حداکثر سه اولویت بعدی را تحویل بده. backlog و بازخوردهای مجاز قبلی مالک را با این برنامه تطبیق بده و هیچ موردی را بدون ثبت دلیل حذف نکن. هیچ مورد P0 باز را صرفاً با تغییر نام وضعیت یا کم‌کردن دامنهٔ ادعا بسته اعلام نکن؛ محدودیت و راه‌حل موقت باید آشکار بماند.\n",
+      "evidence": [
+        "Primary-source runner/signing/GitHub/advisory checks recorded; engine versions and actual binary imports inspected."
+      ],
+      "priority": "P1",
+      "dependency": "Native performance and low OpenSSL follow-up remain tracked; no universal filtering claim.",
+      "nextStep": "Native performance and low OpenSSL follow-up remain tracked; no universal filtering claim."
+    },
+    {
+      "id": "SHARED-3",
+      "title": "Evidence provenance and negative acceptance",
+      "origin": "attachment shared appendix",
+      "status": "evidence_recorded",
+      "fullRequest": " — هماهنگی چهار ایجنت و توسعهٔ پایدار\n\nاین ضمیمه بخشی از همین مأموریت است و برای فهم آن به گفت‌وگوی قبلی نیاز نیست.\n\n۰) معنی اولویت‌ها و ترتیب کار\nP0 یعنی ابتدا مرز اعتماد، حفاظت داده و اصلاح خطای اثبات‌شده‌ای که ادامهٔ انتشار را نامطمئن می‌کند؛ این برچسب معادل CVSS بحرانی نیست. P1 یعنی کیفیت اتصال، کنترل شبکه و حساب، بازیابی و تکمیل زنجیرهٔ انتشار قابل اعتماد. P2 گسترش سنجیدهٔ قابلیت و پروتکل است و P3 نظم و ظاهر. خطای رابط که وضعیت اتصال، مصرف، انقضا یا پوشش VPN را خلاف واقع نشان می‌دهد صرفاً کار ظاهری P3 نیست؛ بسته به اثرش P0/P1 بگیرد. همین‌طور مسیر اجرای فایل دانلودشدهٔ بدون احراز اصالت یا فرمان نامعتبر در helper، اگر وجودش تأیید شد، P0 است؛ آماده‌سازی معمول امضای ناشر و updater را در P1 انجام بده. نبود گواهی انتشار مانع اصلاح اتصال، ساخت TUN یا آزمون مستقل نیست. شمارهٔ بندها ترتیب اجباری کارهای مستقل نیست؛ dependency تعیین می‌کند چه چیزهایی موازی اجرا شوند.\n\n۱) مالکیت کار و قرارداد مشترک\nمالک پنل، تولید کانفیگ، سیاست حساب، سرویس‌ها و خروجی اشتراک است؛ مالک هر کلاینت، parser/مدل/رابط/اجرا و کنترل شبکهٔ همان سیستم‌عامل است. این مالکیت به معنی اختیار تغییر کار ایجنت دیگر نیست. در worktree یا شاخهٔ کاری جدا کار کن، تغییرات موجود دیگران را حفظ کن و برای فایل مشترک یک مالک مشخص داشته باش. اگر مخزن یا محیط فقط‌خواندنی است، گزارش، patch پیشنهادی و تست مستقل آماده کن؛ سطح دسترسی را دور نزن.\nقرارداد schema، capability و fixture مشترک را ابتدا با نسخه و تصمیم سازگاری مشخص کن. خروجی version 1 فعلی ممکن است در parserهای موجود نسبت به کلید اضافی سخت‌گیر باشد؛ افزودن min_app_version یا capabilities حتی به‌ظاهر اختیاری، بدون آزمایش خواننده‌های موجود مجاز نیست. مسیر نسخهٔ تازه/مذاکرهٔ قابلیت یا سازگاری آزموده انتخاب کن؛ خروجی قدیمی را تا پایان دورهٔ مهاجرت حفظ کن. هر ایجنت adapter خود را می‌سازد و fixture مشترک را اجرا می‌کند. پشتیبانی باید به نسخهٔ کلاینت، معماری، موتور، گزینه‌های پروتکل، حالت شبکه و نوع حساب مربوط باشد؛ یک boolean برای نام پروتکل کافی نیست.\nتنظیم پشتیبانی‌نشدهٔ مؤثر را بی‌صدا حذف نکن. ورودی شناخته‌شدهٔ مستقل می‌تواند با دلیل روشن رد شود و بقیهٔ ورودی‌های سالم طبق قرارداد وارد شوند؛ envelope بومی ناشناخته، شکسته یا ناقض محدودیت حفاظتی را با نادیده‌گرفتن فیلدها قبول نکن. profile ID، source ID، انتخاب دستی، ویرایش‌های محلی، نام‌ها، هویت حساب و توکن‌ها در به‌روزرسانی معمول حفظ شوند.\n\n۲) تعریف پیشرفت و پروتکل قوی‌تر\nقوی‌تر را با امنیت احراز هویت و محرمانگی، احتمال اتصال واقعی، پایداری نشست، زمان بازیابی، مصرف CPU/RAM/باتری/داده و قابلیت نگهداری بسنج. پنهان‌سازی بهتر ترافیک لزوماً رمزنگاری قوی‌تر نیست؛ هیچ پروتکلی برای تمام شبکه‌ها تضمین نشود. نسخهٔ جدیدتر یا فهرست طولانی‌تر، به‌تنهایی پیشرفت نیست.\nترتیب: رفع رگرسیون و کامل‌کردن گزینه‌های موجود؛ سپس هم‌سطح‌کردن چهار کامپوننت؛ سپس قابلیت آزمایشی تازه با هستهٔ نگهداری‌شده. برای مسیرهای TCP/TLS، خانواده‌های VLESS/REALITY/XHTTP، Naive و AnyTLS؛ برای UDP/QUIC، Hy2، TUIC، WireGuard و AmneziaWG؛ برای محدودیت‌های شدید، DNS tunnelهای موجود را با نقش fallback ارزیابی کن. Mieru و گونه‌های تازه فقط با نیاز قابل توضیح و امکان آزمون اضافه شوند. این فهرست دستور افزودن دوبارهٔ قابلیت‌های حاضر نیست و انتخاب موتور تازه را تحمیل نمی‌کند.\nدر هر iteration منابع رسمی، advisory، release notes، مجوز، وضعیت نگهداری و سازگاری نسخه‌های client/server بررسی شود. دستور رمزنگاری اختصاصی ابداع نکن؛ API/core موجود را با adapter محدود و قابل تعویض به کار ببر. موتور جدید نباید بی‌دلیل همهٔ هسته‌ها را هم‌زمان روشن نگه دارد یا اندازه و مصرف محصول را بدون اندازه‌گیری بالا ببرد. شاخهٔ آزمایشی، پرچم قابلیت و مسیر بازگشت روشن داشته باشد.\n\n۳) شواهد مشترک پذیرش\nبرای هر نتیجه، source commit، hash فایل نهایی، نسخه و hash موتور، OS/معماری، سناریو و تاریخ ثبت شود. «کد موجود»، «build موفق»، «parser/config معتبر»، «loopback موفق»، «شبیه‌ساز» و «دستگاه/شبکهٔ واقعی» شش شاهد متفاوت‌اند؛ skip یا اجرا‌نشده را pass ننویس. تست باید از رفتار واقعی دفاع کند، نه صرفاً متن implementation را تکرار کند.\nپیش از مقایسه، سناریو، baseline، تکرارها و آستانهٔ قابل قبول را ثبت کن. نرخ موفقیت را با تعداد تلاش و شکست، latency را با p50/p95، پایداری را با مدت نشست و تعداد قطع، و بازیابی را با زمان reconnect گزارش کن. برای موبایل/لپ‌تاپ، idle و active و screen-off جدا باشند. مقدار اندازه‌گیری‌نشده null/نامعلوم است، نه صفر. نتیجهٔ یک اپراتور یا یک دستگاه به تمام شبکه‌ها تعمیم داده نشود.\nمجموعهٔ پذیرش باید ورودی خراب، credential/گواهی/امضای نادرست، خطای شبکه، crash، تغییر interface، upgrade و rollback، IPv4/IPv6/DNS و لغو عملیات را در محدودهٔ ادعاشده پوشش دهد. سرور و دادهٔ آزمایشی کنترل‌شده استفاده کن؛ آزمایش اختلال، flood یا جعل مبدأ علیه سرویس عمومی انجام نده. اطلاعات واقعی حساب‌ها، URI کامل، token، کلید خصوصی و نشانی حساس از fixture و گزارش عمومی حذف شوند.\n\n۴) شیوهٔ تحویل و ادامه\nبه هر کار شناسه، اولویت، وضعیت، شاهد، وابستگی و معیار پایان بده. اگر دستگاه، گواهی یا کلید امضا در دسترس نیست، همان gate را باز و دلیلش را دقیق ثبت کن و بقیهٔ کارهای مستقل را کامل کن. برنامه را با توقف برای هر تصمیم جزئی خرد نکن؛ تصمیم‌های برگشت‌پذیر را با دلیل بگیر. انتشار عمومی، تغییر سرور زنده، هزینه، چرخش هویت/کلید کاربران یا عملیات مخرب فقط در محدودهٔ مجوز صریح معتبر انجام شود؛ این متن مجوز خودکار آن‌ها نیست.\nدر پایان، تغییرات و علت، آزمون‌های اجراشده روی نسخهٔ نهایی، موارد اجرا‌نشده، خطر باقی‌مانده، دستور rollback، بستهٔ آمادهٔ بررسی و حداکثر سه اولویت بعدی را تحویل بده. backlog و بازخوردهای مجاز قبلی مالک را با این برنامه تطبیق بده و هیچ موردی را بدون ثبت دلیل حذف نکن. هیچ مورد P0 باز را صرفاً با تغییر نام وضعیت یا کم‌کردن دامنهٔ ادعا بسته اعلام نکن؛ محدودیت و راه‌حل موقت باید آشکار بماند.\n",
+      "evidence": [
+        "Fresh versus reused and Windows/Linux versus Darwin evidence separated; exact package hashes/source record required for final delivery."
+      ],
+      "priority": "P1",
+      "dependency": "Final package record plus external native gates.",
+      "nextStep": "Final package record plus external native gates."
+    },
+    {
+      "id": "SHARED-4",
+      "title": "Delivery and continuation",
+      "origin": "attachment shared appendix",
+      "status": "delivery_verification",
+      "fullRequest": " — هماهنگی چهار ایجنت و توسعهٔ پایدار\n\nاین ضمیمه بخشی از همین مأموریت است و برای فهم آن به گفت‌وگوی قبلی نیاز نیست.\n\n۰) معنی اولویت‌ها و ترتیب کار\nP0 یعنی ابتدا مرز اعتماد، حفاظت داده و اصلاح خطای اثبات‌شده‌ای که ادامهٔ انتشار را نامطمئن می‌کند؛ این برچسب معادل CVSS بحرانی نیست. P1 یعنی کیفیت اتصال، کنترل شبکه و حساب، بازیابی و تکمیل زنجیرهٔ انتشار قابل اعتماد. P2 گسترش سنجیدهٔ قابلیت و پروتکل است و P3 نظم و ظاهر. خطای رابط که وضعیت اتصال، مصرف، انقضا یا پوشش VPN را خلاف واقع نشان می‌دهد صرفاً کار ظاهری P3 نیست؛ بسته به اثرش P0/P1 بگیرد. همین‌طور مسیر اجرای فایل دانلودشدهٔ بدون احراز اصالت یا فرمان نامعتبر در helper، اگر وجودش تأیید شد، P0 است؛ آماده‌سازی معمول امضای ناشر و updater را در P1 انجام بده. نبود گواهی انتشار مانع اصلاح اتصال، ساخت TUN یا آزمون مستقل نیست. شمارهٔ بندها ترتیب اجباری کارهای مستقل نیست؛ dependency تعیین می‌کند چه چیزهایی موازی اجرا شوند.\n\n۱) مالکیت کار و قرارداد مشترک\nمالک پنل، تولید کانفیگ، سیاست حساب، سرویس‌ها و خروجی اشتراک است؛ مالک هر کلاینت، parser/مدل/رابط/اجرا و کنترل شبکهٔ همان سیستم‌عامل است. این مالکیت به معنی اختیار تغییر کار ایجنت دیگر نیست. در worktree یا شاخهٔ کاری جدا کار کن، تغییرات موجود دیگران را حفظ کن و برای فایل مشترک یک مالک مشخص داشته باش. اگر مخزن یا محیط فقط‌خواندنی است، گزارش، patch پیشنهادی و تست مستقل آماده کن؛ سطح دسترسی را دور نزن.\nقرارداد schema، capability و fixture مشترک را ابتدا با نسخه و تصمیم سازگاری مشخص کن. خروجی version 1 فعلی ممکن است در parserهای موجود نسبت به کلید اضافی سخت‌گیر باشد؛ افزودن min_app_version یا capabilities حتی به‌ظاهر اختیاری، بدون آزمایش خواننده‌های موجود مجاز نیست. مسیر نسخهٔ تازه/مذاکرهٔ قابلیت یا سازگاری آزموده انتخاب کن؛ خروجی قدیمی را تا پایان دورهٔ مهاجرت حفظ کن. هر ایجنت adapter خود را می‌سازد و fixture مشترک را اجرا می‌کند. پشتیبانی باید به نسخهٔ کلاینت، معماری، موتور، گزینه‌های پروتکل، حالت شبکه و نوع حساب مربوط باشد؛ یک boolean برای نام پروتکل کافی نیست.\nتنظیم پشتیبانی‌نشدهٔ مؤثر را بی‌صدا حذف نکن. ورودی شناخته‌شدهٔ مستقل می‌تواند با دلیل روشن رد شود و بقیهٔ ورودی‌های سالم طبق قرارداد وارد شوند؛ envelope بومی ناشناخته، شکسته یا ناقض محدودیت حفاظتی را با نادیده‌گرفتن فیلدها قبول نکن. profile ID، source ID، انتخاب دستی، ویرایش‌های محلی، نام‌ها، هویت حساب و توکن‌ها در به‌روزرسانی معمول حفظ شوند.\n\n۲) تعریف پیشرفت و پروتکل قوی‌تر\nقوی‌تر را با امنیت احراز هویت و محرمانگی، احتمال اتصال واقعی، پایداری نشست، زمان بازیابی، مصرف CPU/RAM/باتری/داده و قابلیت نگهداری بسنج. پنهان‌سازی بهتر ترافیک لزوماً رمزنگاری قوی‌تر نیست؛ هیچ پروتکلی برای تمام شبکه‌ها تضمین نشود. نسخهٔ جدیدتر یا فهرست طولانی‌تر، به‌تنهایی پیشرفت نیست.\nترتیب: رفع رگرسیون و کامل‌کردن گزینه‌های موجود؛ سپس هم‌سطح‌کردن چهار کامپوننت؛ سپس قابلیت آزمایشی تازه با هستهٔ نگهداری‌شده. برای مسیرهای TCP/TLS، خانواده‌های VLESS/REALITY/XHTTP، Naive و AnyTLS؛ برای UDP/QUIC، Hy2، TUIC، WireGuard و AmneziaWG؛ برای محدودیت‌های شدید، DNS tunnelهای موجود را با نقش fallback ارزیابی کن. Mieru و گونه‌های تازه فقط با نیاز قابل توضیح و امکان آزمون اضافه شوند. این فهرست دستور افزودن دوبارهٔ قابلیت‌های حاضر نیست و انتخاب موتور تازه را تحمیل نمی‌کند.\nدر هر iteration منابع رسمی، advisory، release notes، مجوز، وضعیت نگهداری و سازگاری نسخه‌های client/server بررسی شود. دستور رمزنگاری اختصاصی ابداع نکن؛ API/core موجود را با adapter محدود و قابل تعویض به کار ببر. موتور جدید نباید بی‌دلیل همهٔ هسته‌ها را هم‌زمان روشن نگه دارد یا اندازه و مصرف محصول را بدون اندازه‌گیری بالا ببرد. شاخهٔ آزمایشی، پرچم قابلیت و مسیر بازگشت روشن داشته باشد.\n\n۳) شواهد مشترک پذیرش\nبرای هر نتیجه، source commit، hash فایل نهایی، نسخه و hash موتور، OS/معماری، سناریو و تاریخ ثبت شود. «کد موجود»، «build موفق»، «parser/config معتبر»، «loopback موفق»، «شبیه‌ساز» و «دستگاه/شبکهٔ واقعی» شش شاهد متفاوت‌اند؛ skip یا اجرا‌نشده را pass ننویس. تست باید از رفتار واقعی دفاع کند، نه صرفاً متن implementation را تکرار کند.\nپیش از مقایسه، سناریو، baseline، تکرارها و آستانهٔ قابل قبول را ثبت کن. نرخ موفقیت را با تعداد تلاش و شکست، latency را با p50/p95، پایداری را با مدت نشست و تعداد قطع، و بازیابی را با زمان reconnect گزارش کن. برای موبایل/لپ‌تاپ، idle و active و screen-off جدا باشند. مقدار اندازه‌گیری‌نشده null/نامعلوم است، نه صفر. نتیجهٔ یک اپراتور یا یک دستگاه به تمام شبکه‌ها تعمیم داده نشود.\nمجموعهٔ پذیرش باید ورودی خراب، credential/گواهی/امضای نادرست، خطای شبکه، crash، تغییر interface، upgrade و rollback، IPv4/IPv6/DNS و لغو عملیات را در محدودهٔ ادعاشده پوشش دهد. سرور و دادهٔ آزمایشی کنترل‌شده استفاده کن؛ آزمایش اختلال، flood یا جعل مبدأ علیه سرویس عمومی انجام نده. اطلاعات واقعی حساب‌ها، URI کامل، token، کلید خصوصی و نشانی حساس از fixture و گزارش عمومی حذف شوند.\n\n۴) شیوهٔ تحویل و ادامه\nبه هر کار شناسه، اولویت، وضعیت، شاهد، وابستگی و معیار پایان بده. اگر دستگاه، گواهی یا کلید امضا در دسترس نیست، همان gate را باز و دلیلش را دقیق ثبت کن و بقیهٔ کارهای مستقل را کامل کن. برنامه را با توقف برای هر تصمیم جزئی خرد نکن؛ تصمیم‌های برگشت‌پذیر را با دلیل بگیر. انتشار عمومی، تغییر سرور زنده، هزینه، چرخش هویت/کلید کاربران یا عملیات مخرب فقط در محدودهٔ مجوز صریح معتبر انجام شود؛ این متن مجوز خودکار آن‌ها نیست.\nدر پایان، تغییرات و علت، آزمون‌های اجراشده روی نسخهٔ نهایی، موارد اجرا‌نشده، خطر باقی‌مانده، دستور rollback، بستهٔ آمادهٔ بررسی و حداکثر سه اولویت بعدی را تحویل بده. backlog و بازخوردهای مجاز قبلی مالک را با این برنامه تطبیق بده و هیچ موردی را بدون ثبت دلیل حذف نکن. هیچ مورد P0 باز را صرفاً با تغییر نام وضعیت یا کم‌کردن دامنهٔ ادعا بسته اعلام نکن؛ محدودیت و راه‌حل موقت باید آشکار بماند.\n",
+      "evidence": [
+        "All 19 prior and 14 attached/shared rows retained individually, with original requests and acceptance criteria."
+      ],
+      "priority": "P1",
+      "dependency": "Finish final artifacts and audit; preserve open tasks without claiming the whole product complete.",
+      "nextStep": "Finish final artifacts and audit; preserve open tasks without claiming the whole product complete."
+    }
+  ],
+  "version": "0.1.7-beta.1",
+  "hostSuites": {
+    "ui": 1223,
+    "updates": 56,
+    "domain": 123,
+    "dns": 21,
+    "proxy": 23,
+    "protocol": 89,
+    "network": 21,
+    "feeds": 11,
+    "shared": 239
+  },
+  "nativeTunUnitChecks": 4,
+  "linuxTunNetworkFixturePassed": true,
+  "priorityChanges": [
+    {
+      "id": "P2-02",
+      "from": "P2",
+      "to": "P1",
+      "reason": "Attached M1.4 explicitly makes persistent Kill Switch primary after proven native TUN recovery."
+    },
+    {
+      "id": "P2-06",
+      "from": "P2",
+      "to": "P1",
+      "reason": "Attached M1.5 promotes publisher distribution work; external signing gate retained."
+    }
+  ],
+  "securityFollowUp": {
+    "OpenSSLArm64": "3.5.9",
+    "OpenSSLIntel": "3.5.8",
+    "provenanceCorrection": true,
+    "newLowAdvisory": "https://openssl-library.org/news/secadv/20261110.txt",
+    "notClaimedFullyPatched": true,
+    "applicabilityEvidence": "crypto-imports.json; pinned Slipstream uses picoquic/picotls",
+    "nativeGateOpen": true
+  },
+  "managedHostChecks": 2057,
+  "managedHostFailures": 0,
+  "review12Handoff": {
+    "bundle": "0.1.7.12",
+    "status": "partial",
+    "positiveChecks": 2489,
+    "sourceFrozenBeforeFollowup": true,
+    "systemProxyAuthorization": "open: credential expiry after 30 seconds; Touch ID regression cause unproven",
+    "actions": [
+      {
+        "id": "ACT03-MACOS-01",
+        "mapsTo": [
+          "P0-02",
+          "P1-02",
+          "M1.1",
+          "M1.2"
+        ],
+        "status": "partial",
+        "remaining": "independent Darwin matrix, bootstrap/process path and recovery; limited observed Trojan success only"
+      },
+      {
+        "id": "ACT03-MACOS-02",
+        "mapsTo": [
+          "INT-HY2-01",
+          "M1.1"
+        ],
+        "status": "open",
+        "remaining": "fresh operational HY2 proxy/TUN stage evidence"
+      },
+      {
+        "id": "ACT03-MACOS-03",
+        "mapsTo": [
+          "P1-06",
+          "SHARED-1",
+          "P1-02"
+        ],
+        "status": "partial",
+        "remaining": "full binding/clone/trust and operational panel persistence matrix"
+      },
+      {
+        "id": "ACT03-MACOS-04",
+        "mapsTo": [
+          "M0.2",
+          "M0.3",
+          "M0.4",
+          "M1.2",
+          "M1.4",
+          "M1.5",
+          "M1.6"
+        ],
+        "status": "partial",
+        "remaining": "live-fault matrix, physical RTL warning, CPU/energy, recovery, signing and Intel gates"
+      }
+    ],
+    "fixedFindings": [
+      "MAC-0179-REMOVE-01",
+      "MAC-0179-FRESHNESS-01",
+      "MAC-0179-PROVENANCE-01"
+    ],
+    "openFindings": [
+      "MAC-ACT03-EP-COVERAGE-01",
+      "system-proxy-auth-expiry",
+      "native-home-render-cost",
+      "Mac-specific-labels"
+    ],
+    "nextCandidate": "0.1.7.13"
+  },
+  "review13Followup": {
+    "bundle": "0.1.7.13",
+    "installed": true,
+    "uiChecks": 1750,
+    "uiFailures": 0,
+    "scope": "headless exact artifact + native live-status observation",
+    "changes": [
+      "pause marquee/shared clock without active window",
+      "synchronize session-bound live HTTPS result with connection banner"
+    ],
+    "open": [
+      "native energy/focus A/B",
+      "foreground rendering cost",
+      "old network-change notice dismissal",
+      "live-failure matrix",
+      "all review12 TUN/auth/signing gates"
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "date": "2026-11-15",
+  "releaseUrl": "https://github.com/msVPNco/rovunet-app/releases/tag/macos-v0.1.8-beta",
+  "commit": "9ce0a699a4e741c901cdf67b763f55fb29e2e865",
+  "languages": [
+    "fa",
+    "en",
+    "ru",
+    "zh-CN"
+  ],
+  "files": [
+    "docs/macos/README.md",
+    "docs/macos/README.fa.md",
+    "docs/macos/README.ru.md",
+    "docs/macos/README.zh-CN.md",
+    "docs/macos/releases/0.1.8-beta.md"
+  ],
+  "releaseBodyVerified": true,
+  "guideFilesVerified": true,
+  "assetsUnchanged": true,
+  "appleReference": "https://support.apple.com/en-us/102445",
+  "networkChanged": false,
+  "screenshot": "/Users/mohsen/Desktop/Rovunet-macOS-0.1.8-beta-DRAFT/GITHUB-UNSIGNED-INSTALL-GUIDE.jpg"
+}

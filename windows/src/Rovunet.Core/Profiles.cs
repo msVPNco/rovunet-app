@@ -18,6 +18,10 @@ public sealed class Profile
     public string ItemId { get; set; } = "";
     public string Raw { get; set; } = "";
     public string Protocol { get; set; } = "";
+    /// <summary>ISO code read from the profile name; empty means "unknown", never a guess.</summary>
+    public string CountryCode { get; set; } = "";
+    /// <summary>Complete OpenVPN client document, kept verbatim for the core.</summary>
+    public string OvpnConfig { get; set; } = "";
     public string BlockReason { get; set; } = "";
     public bool CanConnect => BlockReason.Length == 0;
     public override string ToString() => "Profile(redacted)";
@@ -60,7 +64,7 @@ public static class Importer
             {
                 Keys(item, "id", "link");
                 string id = item.GetProperty("id").GetString()!, link = item.GetProperty("link").GetString()!;
-                if (string.IsNullOrWhiteSpace(id) || id.EnumerateRunes().Count() > 200 || items.Any(i => i.Id == id)) throw new SafeError("INVALID_IMPORT");
+                if (string.IsNullOrWhiteSpace(id) || id.Length > 200 || items.Any(i => i.Id == id)) throw new SafeError("INVALID_IMPORT");
                 items.Add((id, link));
             }
         }
@@ -74,6 +78,7 @@ public static class Importer
         }
         else
         {
+            if (Ovpn.LooksLikeDocument(body)) return [Ovpn.ReadDocument(body)];
             if (!body.Contains("://") && !body.StartsWith("[Interface]", StringComparison.OrdinalIgnoreCase)) body = Decode(body);
             if (body.StartsWith("[Interface]", StringComparison.OrdinalIgnoreCase)) items.Add(("", body));
             else foreach (var line in body.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)) items.Add(("", line));
@@ -84,7 +89,7 @@ public static class Importer
         {
             Profile p;
             try { p = Single(item.Link); }
-            catch(SafeError e) when(admission!=null&&(e.Code is "ENGINE_NOT_READY" or "CUSTOM_TRANSPORT_NOT_READY" or "XHTTP_EXTRA_NOT_READY"||(e.Code is "UNSUPPORTED_FORMAT" or "TLS_UNVERIFIED")&&!ProfileEditing.IsNative(item.Link)||e.Code=="UNSUPPORTED_FORMAT"&&CanSkipNativeXray(item.Link))){admission.Total++;admission.Skip(e.Code);string proto=item.Link.Split("://")[0].ToUpperInvariant()+" · "+e.Code;admission.Protocols[proto]=admission.Protocols.GetValueOrDefault(proto)+1;continue;}
+            catch(SafeError e) when(admission!=null&&(e.Code is "ENGINE_NOT_READY" or "CUSTOM_TRANSPORT_NOT_READY" or "XHTTP_EXTRA_NOT_READY"||e.Code is "UNSUPPORTED_FORMAT" or "TLS_UNVERIFIED"&&!ProfileEditing.IsNative(item.Link)||e.Code=="INVALID_IMPORT"&&IsServerSideWireGuard(item.Link))){admission.Total++;admission.Skip(e.Code);string proto=item.Link.Split("://")[0].ToUpperInvariant()+" · "+e.Code;admission.Protocols[proto]=admission.Protocols.GetValueOrDefault(proto)+1;continue;}
             if(admission != null) { admission.Total++; string reason=SupportPolicy.Reason(p,experimental); if(reason.Length>0){admission.Skip(reason);continue;} }
             p.ItemId = item.Id;
             if(admission!=null)admission.Protocols[p.Protocol]=admission.Protocols.GetValueOrDefault(p.Protocol)+1;
@@ -99,16 +104,21 @@ public static class Importer
         try { result.Profiles.AddRange(ReadInternal(body,result,experimental)); return result; }
         catch(SafeError) { throw; } catch { throw new SafeError("INVALID_IMPORT"); }
     }
-    static bool CanSkipNativeXray(string raw)
+    /// <summary>
+    /// A panel may publish only the server half of a WireGuard key. Without a
+    /// client private key and a server endpoint the link cannot become a profile,
+    /// so a feed is not rejected for carrying it (Android skips it with a warning).
+    /// Any other malformed item still fails the whole import.
+    /// </summary>
+    static bool IsServerSideWireGuard(string raw)
     {
-        if(!ProfileEditing.IsNative(raw))return false;
-        try{
-            // Validate the complete native envelope, identity and protections first.
-            // Unknown native versions/credential fields remain atomic failures.
-            var f=Fields(raw);if(f.Length<85||f[1]!="xray")return false;
-            string inner=Decode(f[84]);
-            return inner.StartsWith("[Interface]",StringComparison.OrdinalIgnoreCase)||new[]{"vless://","socks5://","hy2://","hysteria2://","ss://","trojan://","vmess://","wireguard://","anytls://","tuic://","mierus://"}.Any(s=>inner.StartsWith(s,StringComparison.OrdinalIgnoreCase));
-        }catch{return false;}
+        if(!raw.StartsWith("wireguard://",StringComparison.OrdinalIgnoreCase))return false;
+        int query=raw.IndexOf('?');
+        string text=query<0?"":raw[(query+1)..];
+        int hash=text.IndexOf('#');if(hash>=0)text=text[..hash];
+        var keys=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach(string part in text.Split('&',StringSplitOptions.RemoveEmptyEntries))keys.Add(Uri.UnescapeDataString(part.Split('=',2)[0]));
+        return !keys.Contains("privatekey")||!(keys.Contains("endpoint")||keys.Contains("host"));
     }
     public static void Keys(JsonElement obj, params string[] keys)
     {
@@ -118,7 +128,6 @@ public static class Importer
     public static Profile Single(string raw)
     {
         raw = raw.Trim();
-        if(ChainProfiles.IsChain(raw))return ChainProfiles.Parse(raw);
         if (raw.Length > 131072) throw new SafeError("IMPORT_TOO_LARGE");
         if (raw.StartsWith("rovunet-enc://") || raw.StartsWith("slipnet-enc://") || raw.StartsWith("rovunet-bundle-enc://") || raw.StartsWith("slipnet-bundle-enc://")) throw new SafeError("PROTECTED_PROFILE");
         var p = new Profile { Raw = raw };
@@ -133,21 +142,25 @@ public static class Importer
                 if (p.CollectionId.Length > 128 || p.CollectionName.Length > 120) throw new SafeError("INVALID_IMPORT");
             }
             if (f[1] == "vless" && f.Length < 79) throw new SafeError("INVALID_IMPORT");
-            p.Protocol = f[1] switch { "vless" => "VLESS WS", "sayedns" => "NoizDNS", "sayedns_ssh" => "NoizDNS + SSH", "ssh" => "SSH", "dnstt" => "DNSTT", "dnstt_ssh" => "DNSTT + SSH", "soar" => "Soar", "soar_ssh" => "Soar + SSH", "ss" or "slipstream" => "Slipstream", "slipstream_ssh" => "Slipstream + SSH", "vaydns" => "VayDNS", "vaydns_ssh" => "VayDNS + SSH", "naive" => "NaiveProxy", "naive_ssh" => "NaiveProxy + SSH", "snowflake"=>"Tor", "doh"=>"DoH", _ => f[1] };
+            p.Protocol = f[1] switch { "vless" => "VLESS WS", "sayedns" => "NoizDNS", "sayedns_ssh" => "NoizDNS + SSH", "ssh" => "SSH", "dnstt" => "DNSTT", "dnstt_ssh" => "DNSTT + SSH", "soar" => "Soar", "soar_ssh" => "Soar + SSH", "ss" or "slipstream" => "Slipstream", "slipstream_ssh" => "Slipstream + SSH", "vaydns" => "VayDNS", "vaydns_ssh" => "VayDNS + SSH", "naive" => "NaiveProxy", "naive_ssh" => "NaiveProxy + SSH", _ => f[1] };
             if (f[1] == "xray") { if (f.Length < 85) throw new SafeError("INVALID_IMPORT"); var inner = Single(Decode(f[84])); p.Protocol = inner.Protocol; p.BlockReason = inner.BlockReason; }
-            else if(AlternativeProfiles.Handles(raw))AlternativeProfiles.Validate(raw);
             else if (TransportPlan.Supports(f[1])) p.BlockReason = TransportPlan.Validate(f);
             else if (f[1] is not ("vless" or "socks5")) p.BlockReason = "ENGINE_NOT_READY";
             if (f[1] == "vless") p.BlockReason = TransportPlan.Validate(f);
         }
-        else if (raw.StartsWith("vless://", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("socks5://", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("hy2://", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("hysteria2://", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("[Interface]", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("ss://", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("trojan://", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("vmess://", StringComparison.OrdinalIgnoreCase)||raw.StartsWith("wireguard://",StringComparison.OrdinalIgnoreCase)||SupplementalLinks.Handles(raw))
+        else if (raw.StartsWith(Ovpn.Scheme, StringComparison.OrdinalIgnoreCase))
+        {
+            p = Ovpn.ReadLink(raw);
+        }
+        else if (raw.StartsWith("vless://", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("socks5://", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("hy2://", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("hysteria2://", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("[Interface]", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("ss://", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("trojan://", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("vmess://", StringComparison.OrdinalIgnoreCase)||raw.StartsWith("wireguard://",StringComparison.OrdinalIgnoreCase))
         {
             var parsed = CoreLinks.Parse(raw); p.Name = parsed.Name; p.Protocol = parsed.Protocol;
         }
         else throw new SafeError("UNSUPPORTED_FORMAT");
         if (string.IsNullOrWhiteSpace(p.Name)) p.Name = p.Protocol;
+        p.CountryCode = CountryTag.From(p.Name);
         if (p.CollectionId.Length == 0) p.CollectionId = "manual:" + Fingerprint(raw);
-        if (p.CanConnect && !TransportPlan.UsesHelper(p.Raw) && !TransportPlan.UsesNaive(p.Raw)) _ = Connection(p);
+        if (p.CanConnect && p.OvpnConfig.Length == 0 && !TransportPlan.UsesHelper(p.Raw) && !TransportPlan.UsesNaive(p.Raw)) _ = Connection(p);
         return p;
     }
     public static bool RefreshCapabilities(Profile stored)
@@ -158,6 +171,7 @@ public static class Importer
         catch { blocked = "INVALID_IMPORT"; }
         bool changed = stored.Protocol != protocol || stored.BlockReason != blocked;
         stored.Protocol = protocol; stored.BlockReason = blocked;
+        stored.CountryCode = CountryTag.From(stored.Name);
         // Names, source/item IDs, groups, raw choices and selected IDs are not migrated.
         return changed;
     }
@@ -180,10 +194,11 @@ public static class Importer
     }
     public static ParsedLink Connection(Profile p)
     {
+        // OpenVPN carries IP packets itself; it has no Xray outbound to parse.
+        if (p.OvpnConfig.Length > 0) throw new SafeError("OVPN_RUNTIME_ONLY");
         if (!p.CanConnect) throw new SafeError(p.BlockReason);
         if (!p.Raw.StartsWith("rovunet://") && !p.Raw.StartsWith("slipnet://")) return CoreLinks.Parse(p.Raw);
         var f = Fields(p.Raw);
-        if(AlternativeProfiles.Handles(p.Raw))return AlternativeProfiles.Descriptor(p);
         if (f[1] == "xray") return CoreLinks.Parse(Decode(f[84]));
         if (f[1] == "socks5") return CoreLinks.Socks(p.Name, f[3], Port(f[40]), f[12], f[13]);
         if (f[1] != "vless" || f[64] != "ws") throw new SafeError("ENGINE_NOT_READY");
@@ -211,8 +226,7 @@ public static partial class CoreLinks
     {
         try
         {
-            if (raw.TrimStart().StartsWith("[Interface]", StringComparison.OrdinalIgnoreCase)) return AmneziaConfig.Handles(raw)?AmneziaConfig.Parse(raw):WireGuard(raw);
-            if(SupplementalLinks.Handles(raw))return SupplementalLinks.Parse(raw);
+            if (raw.TrimStart().StartsWith("[Interface]", StringComparison.OrdinalIgnoreCase)) return WireGuard(raw);
             if(raw.StartsWith("wireguard://",StringComparison.OrdinalIgnoreCase))return WireGuardLink(raw);
             if(raw.StartsWith("ss://",StringComparison.OrdinalIgnoreCase))return Shadowsocks(raw,"Shadowsocks");
             if(raw.StartsWith("vmess://",StringComparison.OrdinalIgnoreCase))return Vmess(raw,"VMess");
@@ -257,7 +271,7 @@ public static partial class CoreLinks
         string transport = Get("type", "tcp") switch { "tcp" or "raw" => "raw", "ws" or "websocket" => "ws", "xhttp" => "xhttp", "grpc"=>"grpc","httpupgrade"=>"httpupgrade","kcp" or "mkcp"=>"kcp", _ => throw new SafeError("ENGINE_NOT_READY") };
         var security = Get("security", "none"); var flow = Get("flow");
         if (security is not ("none" or "tls" or "reality") || (security == "reality" && transport == "ws")) throw new SafeError("UNSUPPORTED_FORMAT");
-        if (flow.Length > 0 && (flow is not ("xtls-rprx-vision" or "xtls-rprx-vision-udp443") || transport != "raw" || security == "none"&&encryption=="none")) throw new SafeError("UNSUPPORTED_FORMAT");
+        if (flow.Length > 0 && (flow != "xtls-rprx-vision" || transport != "raw" || security == "none"&&encryption=="none")) throw new SafeError("UNSUPPORTED_FORMAT");
         var stream = Obj(("network", transport), ("security", security));
         if (security == "tls")
         {
@@ -305,24 +319,16 @@ public static partial class CoreLinks
         var outbound = Obj(("protocol", "vless"), ("settings", Obj(("vnext", Arr(Obj(("address", host), ("port", port), ("users", Arr(user))))))), ("streamSettings", stream));
         return new(name, transport == "ws" ? "VLESS WS" : transport == "xhttp" ? "VLESS XHTTP" : transport=="kcp"?"VLESS mKCP":transport=="grpc"?"VLESS gRPC":transport=="httpupgrade"?"VLESS HTTPUpgrade":security == "reality" ? "VLESS REALITY" : "VLESS TCP", outbound);
     }
-    public static string Runtime(Profile p, int httpPort, int socksPort, int helperPort = 0, int statsPort = 0, string helperUser = "", string helperPassword = "",int chainSocksPort=0,bool localSocksUdp=false)
+    public static string Runtime(Profile p, int httpPort, int socksPort, int helperPort = 0, int statsPort = 0)
     {
         p = Importer.Single(p.Raw);
         if (!p.CanConnect) throw new SafeError(p.BlockReason);
-        LocalProxyUdp30.Require(p,localSocksUdp);
-        if (helperPort == 0 && (p.Protocol is "AmneziaWG" or "AnyTLS" or "TUIC" or "Mieru" or "Tor" || TransportPlan.UsesHelper(p.Raw) || TransportPlan.UsesNaive(p.Raw))) throw new SafeError("ENGINE_NOT_READY");
-        if(p.Protocol is "AmneziaWG" or "AnyTLS" or "TUIC" or "Mieru"&&(helperUser.Length==0||helperPassword.Length==0))throw new SafeError("INVALID_MESSAGE");
-        var outbound = (helperPort > 0 ? Socks(p.Name, "127.0.0.1", helperPort, helperUser, helperPassword) : Importer.Connection(p)).Outbound.DeepClone().AsObject(); outbound["tag"] = "proxy";
-        if(chainSocksPort>0){
-            if(helperPort>0)throw new SafeError("CHAIN_UNSUPPORTED");
-            if(ChainProfiles.Kind(p)!="socks5")throw new SafeError("CHAIN_UNSUPPORTED");
-            outbound["streamSettings"]=Obj(("sockopt",Obj(("dialerProxy","previous-layer"))));
-        }
+        if (helperPort == 0 && (TransportPlan.UsesHelper(p.Raw) || TransportPlan.UsesNaive(p.Raw))) throw new SafeError("ENGINE_NOT_READY");
+        var outbound = (helperPort > 0 ? Socks(p.Name, "127.0.0.1", helperPort, "", "") : Importer.Connection(p)).Outbound.DeepClone().AsObject(); outbound["tag"] = "proxy";
         var inbounds = Arr(Obj(("tag","local-http"),("listen", "127.0.0.1"), ("port", httpPort), ("protocol", "http"), ("settings", new JsonObject())),
-            Obj(("tag","local-socks"),("listen", "127.0.0.1"), ("port", socksPort), ("protocol", "socks"), ("settings", Obj(("auth", "noauth"), ("udp", localSocksUdp)))));
+            Obj(("tag","local-socks"),("listen", "127.0.0.1"), ("port", socksPort), ("protocol", "socks"), ("settings", Obj(("auth", "noauth"), ("udp", false)))));
         // No freedom/direct fallback: every accepted inbound uses this one outbound.
         var config=Obj(("log", Obj(("loglevel", "none"))), ("inbounds", inbounds), ("outbounds", Arr(outbound)));
-        if(chainSocksPort>0){var prior=Socks("previous-layer","127.0.0.1",Importer.Port(chainSocksPort.ToString()),"","").Outbound;prior["tag"]="previous-layer";config["outbounds"]!.AsArray().Add(prior);}
         if(statsPort>0){_=Importer.Port(statsPort.ToString());config["stats"]=new JsonObject();config["policy"]=Obj(("system",Obj(("statsInboundUplink",true),("statsInboundDownlink",true))));config["api"]=Obj(("tag","metrics"),("listen","127.0.0.1:"+statsPort),("services",Arr("StatsService")));}
         return config.ToJsonString();
     }
