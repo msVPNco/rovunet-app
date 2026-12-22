@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><AssemblyName>Rovunet.Core</AssemblyName></PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../../windows/src/Rovunet.Core/*.cs" Exclude="../../../windows/src/Rovunet.Core/Wire.cs;../../../windows/src/Rovunet.Core/._*" Link="Shared/%(Filename)%(Extension)" />
+    <!-- macOS uses its own PanelAccount2 authority store and wire types. Do not compile the Windows-only StatusV2 authority against the older shared Accounts.cs. -->
+    <Compile Include="../../../windows/src/Rovunet.Core/*.cs" Exclude="../../../windows/src/Rovunet.Core/Wire.cs;../../../windows/src/Rovunet.Core/StatusV2.cs;../../../windows/src/Rovunet.Core/._*" Link="Shared/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
