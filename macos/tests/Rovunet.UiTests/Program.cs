@@ -981,7 +981,8 @@ try {
             var before=power.TranslatePoint(default,window)!.Value;
             for(int step=0;step<3;step++){scroll.Offset=new Vector(0,60);Settle(window);}
             Check(Math.Abs(power.Bounds.Width-56)<.1&&Math.Abs(power.Bounds.Height-56)<.1&&power.TranslatePoint(default,window)!.Value==before,$"fixed-portrait-power-during-scroll-{language}-{theme}");
-            Check(add.TranslatePoint(default,window)!.Value.Y<before.Y,$"add-raised-above-connect-{language}-{theme}");
+            var currentAdd=window.GetVisualDescendants().OfType<Button>().Single(b=>b.Name=="AddButton");
+            Check(currentAdd.TranslatePoint(default,window)!.Value.Y<before.Y,$"add-raised-above-connect-{language}-{theme}");
             scroll.Offset=default;collectionPanel.Children.Remove(scrollFixture);Settle(window);
         }
         if(language is "fa" or "en"&&theme=="dark"){
