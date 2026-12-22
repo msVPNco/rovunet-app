@@ -296,9 +296,12 @@ public sealed partial class MainWindow : Window
             .ThenByDescending(p=>p.Id==last)
             .ThenByDescending(p=>data.Pinned.Contains(p.Id)).GroupBy(p=>p.SourceId.Length>0?"sub:"+p.SourceId:p.CollectionId)){
             var allMembers=data.Profiles.Where(p=>CollectionViewState.Key(p)==group.Key).ToList();
-            var members=group.Where(p=>CollectionCountryVisible(group.Key,p)).ToList();
             var probeMembers=CollectionProbeMembers(group.Key,allMembers);
-            if(members.Any(p=>freshMeasurements.Contains(p.Id)))
+            var probeIds=probeMembers.Select(p=>p.Id).ToHashSet();
+            bool fastestFilter=data.CollectionCountryFilters.GetValueOrDefault(group.Key,"")==FastestFilter;
+            var members=fastestFilter?group.Where(p=>p.Id==activeId||p.Id==connectingId).Concat(probeMembers).DistinctBy(p=>p.Id).ToList():
+                group.Where(p=>probeIds.Contains(p.Id)||p.Id==activeId||p.Id==connectingId).ToList();
+            if(!fastestFilter&&members.Any(p=>freshMeasurements.Contains(p.Id)))
                 members=members.OrderByDescending(p=>state.State=="connected"&&p.Id==activeId)
                     .ThenByDescending(p=>p.Id==last).ThenBy(p=>data.Profiles.IndexOf(p)).ToList();
             var first=members.FirstOrDefault()??allMembers[0];string key=group.Key;bool expanded=data.Expanded.GetValueOrDefault(key,false);string toggleKey=expanded?"HIDE_PATHS":"SHOW_PATHS";var body=new StackPanel{Spacing=0};
@@ -322,7 +325,7 @@ public sealed partial class MainWindow : Window
             if(probeMembers.Count==0)body.Children.Add(Label(L.Text("COUNTRY_NO_MATCH"),12,"Muted"));
             if(testing||GroupMeasurements(probeMembers).Count>0)body.Children.Add(summary);
             if(data.CollectionCountryFilters.TryGetValue(key,out var countryFilter)&&countryFilter.Length>0){
-                var countryChip=More(()=>{var countryMenu=new ContextMenu{FlowDirection=L.Direction};CountryMenu(countryMenu,key,allMembers);return countryMenu;});countryChip.Name="ActiveCountryFilter";countryChip.Content=CountryChipText(countryFilter==UnknownCountry?"":countryFilter)+" · "+probeMembers.Count+"/"+allMembers.Count;countryChip.Width=double.NaN;countryChip.Height=double.NaN;AutomationProperties.SetName(countryChip,L.Text("COUNTRY_FILTER")+" "+countryChip.Content);countryChip.HorizontalAlignment=HorizontalAlignment.Left;countryChip.Margin=new(10,2,6,6);countryChip.MinHeight=32;countryChip.BorderBrush=Tone("Accent");countryChip.BorderThickness=new(1);body.Children.Add(countryChip);
+                var countryChip=More(()=>{var countryMenu=new ContextMenu{FlowDirection=L.Direction};CountryMenu(countryMenu,key,allMembers);return countryMenu;});countryChip.Name="ActiveCountryFilter";countryChip.Content=CountryFilterLabel(countryFilter)+" · "+probeMembers.Count+"/"+allMembers.Count;countryChip.Width=double.NaN;countryChip.Height=double.NaN;AutomationProperties.SetName(countryChip,L.Text("COUNTRY_FILTER")+" "+countryChip.Content);countryChip.HorizontalAlignment=HorizontalAlignment.Left;countryChip.Margin=new(10,2,6,6);countryChip.MinHeight=32;countryChip.BorderBrush=Tone("Accent");countryChip.BorderThickness=new(1);body.Children.Add(countryChip);
             }
             if(testing){var progress=Label(L.Text(collectionTestPhase)+" · "+collectionTestCompleted+" / "+collectionTestTotal,11,"Muted");progress.Name="CollectionTestProgress";progress.Margin=new(18,0,14,4);body.Children.Add(progress);}
             if(first.SourceId.Length>0){

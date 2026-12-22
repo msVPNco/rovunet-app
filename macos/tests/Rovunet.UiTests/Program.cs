@@ -1079,6 +1079,16 @@ try {
         Capture(designWindow,$"approved-design-{designLanguage}-{designWidth}");
         typeof(MainWindow).GetField("exiting",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(designWindow,true);designWindow.Close();
     }
+    {
+        var fastestProfiles=Enumerable.Range(0,7).Select(i=>{var p=Importer.Single(profile.Raw.Replace("#VLESS%20WS","#Fastest"+i));p.CollectionId="fastest-fixture";return p;}).ToList();
+        var fastestState=new AppState{Language="en",Profiles=fastestProfiles,CollectionCountryFilters=new(){["fastest-fixture"]=":fastest"},LastTestKinds=new(){["fastest-fixture"]="ping"},Expanded=new(){["fastest-fixture"]=true}};
+        for(int i=0;i<fastestProfiles.Count;i++)fastestState.QuickMeasurements[fastestProfiles[i].Id]=new(false,700-i*100,DateTimeOffset.UtcNow,"tcp",1,1);
+        var fastestWindow=new MainWindow(fastestState,true);fastestWindow.Show();Settle(fastestWindow);
+        var actual=(List<Profile>)Invoke(fastestWindow,"CollectionProbeMembers","fastest-fixture",fastestProfiles)!;
+        Check(actual.Select(p=>p.Id).SequenceEqual(fastestProfiles.Skip(2).Reverse().Select(p=>p.Id)),"fastest-filter-scopes-and-orders-five-measured-paths");
+        Check(fastestWindow.GetVisualDescendants().OfType<Border>().Count(p=>p.Name=="PathCard")==5,"fastest-filter-displays-only-shortlist");
+        typeof(MainWindow).GetField("exiting",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(fastestWindow,true);fastestWindow.Close();
+    }
     var longWindow=new MainWindow(new AppState{Language="fa",Theme="dark",Profiles=[longProfile],SelectedId=longProfile.Id,Expanded=new(){["long-fixture"]=true},Measurements=new(){[longProfile.Id]=new(true,12345,DateTimeOffset.UtcNow,"https",1,1)}},true){Width=480,Height=560};longWindow.Show();
     for(int i=0;i<3;i++){Dispatcher.UIThread.RunJobs();longWindow.UpdateLayout();}
     foreach(string value in new[]{longProfile.Name,longProfile.CollectionName,longText})Check(longWindow.GetVisualDescendants().OfType<OverflowMarquee>().Any(t=>t.Text==value&&t.IsOverflowing),"integrated-long-value-overflows-"+value);

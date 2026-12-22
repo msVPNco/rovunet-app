@@ -15,6 +15,7 @@ public sealed partial class MainWindow
     /// collide with an ISO code, and it is stored like any other filter.
     /// </summary>
     const string UnknownCountry="?";
+    const string FastestFilter=":fastest";
 
     /// <summary>
     /// The country the feed itself states for a path. The importer fills
@@ -45,16 +46,20 @@ public sealed partial class MainWindow
     static bool CountryMatch(Profile profile,string code)
         =>CountryOf(profile)==(code==UnknownCountry?"":code);
 
-    bool CollectionCountryMatches(string key,Profile profile)
-        =>(!FilterActive||CountryMatch(profile,data.CountryFilter))
-        &&(!data.CollectionCountryFilters.TryGetValue(key,out var code)||CountryMatch(profile,code));
-
-    bool CollectionCountryVisible(string key,Profile profile)
-        =>CollectionCountryMatches(key,profile)||profile.Id==activeId||profile.Id==connectingId;
-
+    // Scope is computed once from the actual source, never from unrelated subscriptions.
     List<Profile> CollectionProbeMembers(string key,IEnumerable<Profile> profiles)
-        =>profiles.Where(p=>CollectionCountryMatches(key,p)).ToList();
-
+    {
+        var eligible=profiles.Where(p=>!FilterActive||CountryMatch(p,data.CountryFilter)).ToList();
+        string filter=data.CollectionCountryFilters.GetValueOrDefault(key,"");
+        if(filter==FastestFilter)return FastestMembers(eligible);
+        return filter.Length==0?eligible:eligible.Where(p=>CountryMatch(p,filter)).ToList();
+    }
+    List<Profile> FastestMembers(IEnumerable<Profile> profiles)=>profiles
+        .Select(p=>(Profile:p,Result:DisplayedMeasurement(p)??data.QuickMeasurements.GetValueOrDefault(p.Id)??data.Measurements.GetValueOrDefault(p.Id)))
+        .Where(p=>p.Result is {} m&&m.Passes>0&&m.ElapsedMs>=0)
+        .OrderBy(p=>p.Result!.ElapsedMs).ThenBy(p=>p.Profile.Name,StringComparer.Ordinal).ThenBy(p=>p.Profile.Id,StringComparer.Ordinal)
+        .Take(5).Select(p=>p.Profile).ToList();
+    string CountryFilterLabel(string code)=>code==FastestFilter?L.Text("SORT_LATENCY")+" · 5":CountryChipText(code==UnknownCountry?"":code);
     void SetSourceCountryFilter(IEnumerable<string> sourceIds,string code)
     {
         Commit(d=>{
@@ -84,7 +89,8 @@ public sealed partial class MainWindow
         string selected=data.CollectionCountryFilters.GetValueOrDefault(key,"");
         var counts=group.GroupBy(CountryOf).OrderBy(g=>g.Key.Length==0)
             .ThenBy(g=>CountryName(g.Key),StringComparer.CurrentCulture).ToList();
-        if(counts.Count<2&&selected.Length==0)return;
+        var fastest=FastestMembers(group);
+        if(counts.Count<2&&selected.Length==0&&fastest.Count==0)return;
         void Apply(string code){
             Commit(d=>{
                 d.CountryFilter="";
@@ -97,6 +103,7 @@ public sealed partial class MainWindow
         var all=Item("COUNTRY_ALL",()=>Apply(""));
         all.IsChecked=selected.Length==0;
         countries.Items.Add(all);
+        var fastestItem=Item("SORT_LATENCY",()=>Apply(FastestFilter));fastestItem.Header=CountryFilterLabel(FastestFilter)+" · "+fastest.Count+"/"+group.Count;fastestItem.IsChecked=selected==FastestFilter;fastestItem.IsEnabled=fastest.Count>0;countries.Items.Add(fastestItem);
         foreach(var groupByCountry in counts){
             string code=groupByCountry.Key.Length==0?UnknownCountry:groupByCountry.Key;
             var item=Item(code,()=>Apply(code));
