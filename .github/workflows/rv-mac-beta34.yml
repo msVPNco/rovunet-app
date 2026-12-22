@@ -112,6 +112,16 @@ jobs:
           done < <(find "$mac" -type f -print0)
           bash macos/scripts/write-engine-manifest.sh "$mac/engines" "$rid"
           codesign --force --sign - --entitlements "$ent" "$mac/Rovunet.Agent"
+          # Managed assemblies and data must be sealed as resources, not nested Mach-O.
+          managed="$app/Contents/Resources/runtime"
+          mkdir -p "$managed"
+          for entry in "$mac"/*; do
+            if [[ -f "$entry" ]] && file -b "$entry" | grep -q 'Mach-O'; then continue; fi
+            name="$(basename "$entry")"
+            mv "$entry" "$managed/$name"
+            ln -s "../Resources/runtime/$name" "$entry"
+            test -e "$entry"
+          done
           codesign --force --sign - --entitlements "$ent" "$app"
           codesign --verify --deep --strict "$app"
           file "$mac/Rovunet" "$mac/engines/rovunet-trust" | tee "macos/artifacts/ci/$rid/architecture.txt"
@@ -120,6 +130,7 @@ jobs:
           ditto "$app" "macos/artifacts/dmg-stage/$rid/Rovunet.app"
           ln -s /Applications "macos/artifacts/dmg-stage/$rid/Applications"
           hdiutil create -volname "Rovunet Beta 34 Review" -srcfolder "macos/artifacts/dmg-stage/$rid" -ov -format UDZO "macos/artifacts/review/$rid/Rovunet-0.2.1-beta.34-$rid-review.dmg"
+          codesign --verify --deep --strict "macos/artifacts/dmg-stage/$rid/Rovunet.app"
           hdiutil verify "macos/artifacts/review/$rid/Rovunet-0.2.1-beta.34-$rid-review.dmg"
           cp "macos/artifacts/trust22-corresponding-source-$rid.zip" "macos/artifacts/review/$rid/"
           (cd "macos/artifacts/review/$rid"; shasum -a 256 *.dmg *.zip > SHA256SUMS.txt)
