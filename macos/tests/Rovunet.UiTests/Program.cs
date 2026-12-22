@@ -123,6 +123,11 @@ try {
         sheet.GetVisualDescendants().OfType<Button>().Single(b=>b.Name=="SourceCountryChip"&&(b.Tag as string)=="FR").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Settle(sheet);
         sheetData=(AppState)typeof(MainWindow).GetField("data",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(sheet)!;
         Check(sheetData.CountryFilter==""&&sheetData.CollectionCountryFilters.GetValueOrDefault("sub:"+storedFrance.SourceId)=="FR"&&!sheetData.CollectionCountryFilters.ContainsKey("separate")&&((string)typeof(MainWindow).GetField("route",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(sheet)!)=="HOME","free-source-country-chip-filters-only-selected-source");
+        var currentChip=sheet.GetVisualDescendants().OfType<Button>().Single(b=>b.Name=="ActiveCountryFilter");
+        Check((currentChip.Content as string)?.Contains("1/2")==true,"source-home-shows-active-country-and-filtered-count");
+        Invoke(sheet,"RefreshLiveCard",storedFrance.Id);Settle(sheet);
+        var summary=(string)Invoke(sheet,"ResultSummary",new List<Profile>{storedFrance})!;
+        Check(sheet.GetVisualDescendants().OfType<OverflowMarquee>().Any(c=>c.Text==summary),"country-filter-summary-stays-scoped-after-result-refresh");
         typeof(MainWindow).GetField("exiting",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(sheet,true);sheet.Close();
     }
 
@@ -699,7 +704,7 @@ try {
     Check((Metric().Foreground as ISolidColorBrush)?.Color==Color.Parse(activePalette.ColorOf("Green")),"fresh-ping-is-green");fresh.Clear();Invoke(trayWindow,"BuildCards");Settle(trayWindow);
     Check((Metric().Foreground as ISolidColorBrush)?.Color==Color.Parse(activePalette.ColorOf("StaleMetric")),"previous-ping-is-light-gray");
     typeof(MainWindow).GetField("exiting",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(trayWindow,true);trayWindow.Close();
-    var defaults=new MainWindow(new AppState(),true);Check(defaults.Width==560&&defaults.Height==680,"14-inch-shorter-compact-default");typeof(MainWindow).GetField("exiting",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(defaults,true);defaults.Close();
+    var defaults=new MainWindow(new AppState(),true);Check(defaults.Width==420&&defaults.Height==680,"approved-portrait-default");typeof(MainWindow).GetField("exiting",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(defaults,true);defaults.Close();
     foreach(double height in new[]{760d,700d}){var resized=new MainWindow(new AppState{WindowHeight=height},true);Check(resized.Height==(height==760?680:700),"old-default-height-migrates-custom-height-preserved-"+height);typeof(MainWindow).GetField("exiting",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(resized,true);resized.Close();}
     {
         var w=new MainWindow(new AppState{Language="fa",Theme="dark",Profiles=[profile],SelectedId=profile.Id,SystemProxy=true,SystemTun=true},true){Width=560,Height=680};w.Show();Invoke(w,"ShowAppProxy");Settle(w);foreach(var section in w.GetVisualDescendants().OfType<Expander>())section.IsExpanded=true;Settle(w);
@@ -907,7 +912,9 @@ try {
         var initial=new AppState{Language=language,Theme=theme,Profiles=[profile,second],SelectedId=profile.Id,Expanded=new(){["fixture"]=true},Measurements=new(){[profile.Id]=new(true,42,DateTimeOffset.UtcNow,"https",1,1)}};
         Uri? launchedChannel=null;var window=new MainWindow(initial,true,externalLauncher:uri=>{launchedChannel=uri;return Task.FromResult(true);}){Width=width,Height=width==480?560:760};window.Show();Dispatcher.UIThread.RunJobs();window.UpdateLayout();
         var sidebar=(Control)typeof(MainWindow).GetField("sidebar",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(window)!;
-        Check(sidebar.IsEffectivelyVisible==(width>=920),$"sidebar-{language}-{theme}-{width}");
+        Check(sidebar.IsEffectivelyVisible==(width>=760),$"sidebar-{language}-{theme}-{width}");
+        var compactPane=window.GetVisualDescendants().OfType<Grid>().Single(g=>g.Name=="CompactPane");
+        Check(width<760||compactPane.Bounds.Width is >=360 and <=440,$"wide-keeps-portrait-pane-{language}-{theme}-{width}");
         Check(window.GetVisualDescendants().OfType<TextBlock>().Any(t=>t.Text=="server.example.invalid"&&t.FlowDirection==FlowDirection.LeftToRight),$"technical-ltr-{language}-{theme}-{width}");
         Check(window.GetVisualDescendants().OfType<TextBlock>().Any(t=>t.Text==L.Text("MAC_SYSTEM_PROXY_IDLE")),$"status-visible-{language}-{theme}-{width}");
         Check(window.GetVisualDescendants().OfType<TextBlock>().All(t=>t.Text?.Contains("MAC_PENDING")!=true),$"translated-{language}-{theme}-{width}");
@@ -918,11 +925,11 @@ try {
         Check(pathTitle.Bounds.Width>30,$"path-text-has-width-{language}-{theme}-{width}");
         var collectionTitle=window.GetVisualDescendants().OfType<OverflowMarquee>().First(t=>t.Text==profile.CollectionName);
         Check(collectionTitle.Bounds.Width>30,$"collection-text-has-width-{language}-{theme}-{width}");
-        Check(window.GetVisualDescendants().OfType<Border>().Where(b=>b.Name=="PathCard").All(b=>b.Bounds.Height==52),$"fixed-path-height-{language}-{theme}-{width}");
+        Check(window.GetVisualDescendants().OfType<Border>().Where(b=>b.Name=="PathCard").All(b=>b.Bounds.Height==64),$"fixed-path-height-{language}-{theme}-{width}");
         var add=window.GetVisualDescendants().OfType<Button>().Single(b=>b.Name=="AddButton");var addPoint=add.TranslatePoint(new Point(30,30),window)!.Value;
         window.MouseMove(addPoint,RawInputModifiers.None);Dispatcher.UIThread.RunJobs();window.UpdateLayout();var addPresenter=add.GetVisualDescendants().OfType<ContentPresenter>().First(p=>p.Name=="PART_ContentPresenter");
-        Check(addPresenter.Background is ISolidColorBrush hover&&hover.Color==Color.Parse("#DCD8F1"),$"add-keeps-color-on-hover-{language}-{theme}-{width}");
-        window.MouseDown(addPoint,MouseButton.Left,RawInputModifiers.None);Dispatcher.UIThread.RunJobs();window.UpdateLayout();Check(addPresenter.Background is ISolidColorBrush pressed&&pressed.Color==Color.Parse("#DCD8F1"),$"add-keeps-color-on-press-{language}-{theme}-{width}");window.MouseMove(default,RawInputModifiers.None);window.MouseUp(default,MouseButton.Left,RawInputModifiers.None);
+        Check(addPresenter.Background is ISolidColorBrush hover&&hover.Color==Color.Parse(new Palette(theme,false).ColorOf("AddSurface")),$"add-keeps-color-on-hover-{language}-{theme}-{width}");
+        window.MouseDown(addPoint,MouseButton.Left,RawInputModifiers.None);Dispatcher.UIThread.RunJobs();window.UpdateLayout();Check(addPresenter.Background is ISolidColorBrush pressed&&pressed.Color==Color.Parse(new Palette(theme,false).ColorOf("AddSurface")),$"add-keeps-color-on-press-{language}-{theme}-{width}");window.MouseMove(default,RawInputModifiers.None);window.MouseUp(default,MouseButton.Left,RawInputModifiers.None);
         var footer=(TextBlock)typeof(MainWindow).GetField("statusText",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(window)!;var footerOrigin=footer.TranslatePoint(default,window)!.Value;Check(footerOrigin.Y>=0&&footerOrigin.Y+footer.Bounds.Height<=window.Bounds.Height,$"status-fits-height-{language}-{theme}-{width}");
         Capture(window,$"home-{language}-{theme}-{width}");
         if(width is 480 or 560){
@@ -966,16 +973,16 @@ try {
                     !card.GetVisualDescendants().OfType<Control>().Any(child=>child.Name=="PathCard")).ToArray();
             if(collapsedCards.Length>0)
                 Check(collapsedCards.All(card=>card.Bounds.Height is >0 and <=86),$"collapsed-collection-height-{language}-{theme}");
-            // Compact cards can now fit in the viewport. Exercise the collapse gesture
-            // against a deliberately scrollable fixture, without adding blank space to the app.
-            var scrollFixture=new Border{Height=100,IsHitTestVisible=false};
+            // The approved home design keeps both actions fixed during scrolling.
+            var scrollFixture=new Border{Height=400,IsHitTestVisible=false};
             collectionPanel.Children.Add(scrollFixture);
-            Dispatcher.UIThread.RunJobs();window.UpdateLayout();
-            for(int i=0;i<3;i++){scroll.Offset=new Vector(0,60);Dispatcher.UIThread.RunJobs();window.UpdateLayout();}
-            var detail=(Control)typeof(MainWindow).GetField("heroDetailLine",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(window)!;
-            var power=(Button)typeof(MainWindow).GetField("heroPower",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(window)!;
-            Check(Math.Abs(power.Bounds.Width-power.Bounds.Height)<.1&&power.Bounds.Width<=64,$"collapsed-power-remains-circular-{language}-{theme}");
-            Check(!detail.IsVisible,$"collapsed-hero-hides-whole-marquee-{language}-{theme}");scroll.Offset=default;collectionPanel.Children.Remove(scrollFixture);for(int i=0;i<3;i++){Dispatcher.UIThread.RunJobs();window.UpdateLayout();}
+            Settle(window);
+            var power=window.GetVisualDescendants().OfType<Button>().Single(b=>b.Name=="ConnectButton");
+            var before=power.TranslatePoint(default,window)!.Value;
+            for(int step=0;step<3;step++){scroll.Offset=new Vector(0,60);Settle(window);}
+            Check(Math.Abs(power.Bounds.Width-56)<.1&&Math.Abs(power.Bounds.Height-56)<.1&&power.TranslatePoint(default,window)!.Value==before,$"fixed-portrait-power-during-scroll-{language}-{theme}");
+            Check(add.TranslatePoint(default,window)!.Value.Y<before.Y,$"add-raised-above-connect-{language}-{theme}");
+            scroll.Offset=default;collectionPanel.Children.Remove(scrollFixture);Settle(window);
         }
         if(language is "fa" or "en"&&theme=="dark"){
             foreach(var (method,key) in new[]{("ShowSettings","settings"),("ShowConnectionDetails","connection"),("ShowManagement","collections"),("ShowBackup","backup"),("ShowManual","manual"),("ShowAddHub","add"),("ShowGeneral","general"),("ShowAbout","about"),("ShowHelp","help")}){
@@ -1051,10 +1058,30 @@ try {
     focusWindow.Close();tickerWindow.Close();
     Check(!marqueeClock.IsEnabled,"marquee-detach-releases-window-and-stops-clock");
     var longProfile=Importer.Single("vless://00000000-0000-4000-8000-000000000001@"+longText+":443?type=ws&security=tls&path=%2Fdemo#"+Uri.EscapeDataString("مسیر نمونه با نام طولانی برای نمایش حرکت قطاری در پنجره کوچک مک"));longProfile.CollectionId="long-fixture";longProfile.CollectionName="مجموعه نمونه با نام طولانی برای آزمایش نمایش در مک بوک چهارده اینچی";
+    foreach(string designLanguage in new[]{"en","fa"})foreach(int designWidth in new[]{320,390,420,820,1440}){
+        var designWindow=new MainWindow(new AppState{Language=designLanguage,Theme="dark",Profiles=[profile],SelectedId=profile.Id,Expanded=new(){["fixture"]=true}},true){Width=designWidth,Height=680};designWindow.Show();Settle(designWindow);
+        var pane=designWindow.GetVisualDescendants().OfType<Grid>().Single(g=>g.Name=="CompactPane");
+        var addControl=designWindow.GetVisualDescendants().OfType<Button>().Single(b=>b.Name=="AddButton");
+        var connectControl=designWindow.GetVisualDescendants().OfType<Button>().Single(b=>b.Name=="ConnectButton");
+        var addPosition=addControl.TranslatePoint(default,designWindow)!.Value;
+        var connectPosition=connectControl.TranslatePoint(default,designWindow)!.Value;
+        Check(addPosition.X>=0&&connectPosition.X>=0&&connectPosition.X+connectControl.Bounds.Width<=designWindow.Bounds.Width&&connectPosition.Y+connectControl.Bounds.Height<=designWindow.Bounds.Height,$"approved-fabs-fit-{designLanguage}-{designWidth}");
+        Check(designWidth<760?Math.Abs(connectControl.Bounds.Width-56)<.1&&addPosition.Y<connectPosition.Y:Math.Abs(connectControl.Bounds.Width-80)<.1&&connectPosition.X>pane.Bounds.Width&&connectPosition.X>designWindow.Bounds.Width*.6,$"approved-connect-right-and-bigger-{designLanguage}-{designWidth}");
+        Check(designWidth<760?Math.Abs(pane.Bounds.Width-designWindow.Bounds.Width)<2:pane.Bounds.Width is >=360 and <=440,$"approved-breakpoint-{designLanguage}-{designWidth}");
+        Check(designWindow.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Where(p=>p.Name is "UploadHistory" or "DownloadHistory").All(p=>p.Data==null),$"no-fabricated-traffic-history-{designLanguage}-{designWidth}");
+        if(designWidth==420){
+            designWindow.Width=1200;Settle(designWindow);
+            Check(connectControl.Bounds.Width==80&&connectControl.GetVisualAncestors().OfType<StackPanel>().Any(p=>p.Name=="WideConnectArea"),"resize-moves-same-connect-control-right-"+designLanguage);
+            designWindow.Width=420;Settle(designWindow);
+            Check(connectControl.Bounds.Width==56&&connectControl.GetVisualAncestors().OfType<StackPanel>().Any(p=>p.Name=="HomeActions"),"resize-restores-portrait-connect-control-"+designLanguage);
+        }
+        Capture(designWindow,$"approved-design-{designLanguage}-{designWidth}");
+        typeof(MainWindow).GetField("exiting",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(designWindow,true);designWindow.Close();
+    }
     var longWindow=new MainWindow(new AppState{Language="fa",Theme="dark",Profiles=[longProfile],SelectedId=longProfile.Id,Expanded=new(){["long-fixture"]=true},Measurements=new(){[longProfile.Id]=new(true,12345,DateTimeOffset.UtcNow,"https",1,1)}},true){Width=480,Height=560};longWindow.Show();
     for(int i=0;i<3;i++){Dispatcher.UIThread.RunJobs();longWindow.UpdateLayout();}
     foreach(string value in new[]{longProfile.Name,longProfile.CollectionName,longText})Check(longWindow.GetVisualDescendants().OfType<OverflowMarquee>().Any(t=>t.Text==value&&t.IsOverflowing),"integrated-long-value-overflows-"+value);
-    Check(longWindow.GetVisualDescendants().OfType<Border>().Where(b=>b.Name=="PathCard").All(b=>b.Bounds.Height==52),"long-values-keep-card-height");
+    Check(longWindow.GetVisualDescendants().OfType<Border>().Where(b=>b.Name=="PathCard").All(b=>b.Bounds.Height==64),"long-values-keep-card-height");
     Capture(longWindow,"home-fa-dark-480-long-values");foreach(var ticker in longWindow.GetVisualDescendants().OfType<OverflowMarquee>())Advance(ticker,3);Capture(longWindow,"home-fa-dark-480-long-values-moving");
     typeof(MainWindow).GetField("exiting",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(longWindow,true);longWindow.Close();
     Check(new Palette("amoled",false).ColorOf("Bg")=="#000000","owner-black-theme");

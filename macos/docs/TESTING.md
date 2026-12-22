@@ -180,3 +180,6 @@ Build 31 update delivery: update fixtures 57/57, Apple Silicon local network che
 
 ## Beta 34 candidate tests
 New deterministic fixtures: source country scoping (unrelated source remains visible), bounded TCP probe concurrency 12 and no dropped attempts, TrustTunnel parser/editor/HTTP2/QUIC distinction, secure authenticated loopback and verification refusal. Go relay tests ported from Windows Preview 20. These additions are test definitions, not passing evidence until the exact CI run completes.
+
+## Design Review 02 regression coverage (pending fresh CI)
+The previous run 51031193900 passed all 398 shared domain fixtures, managed suites and native protocol/relay/network/DNS fixtures on both architectures; Intel review DMG verified. ARM review signing hit a runner clock error and the retry was cancelled in the queue. The revised candidate tests the owner-approved portrait layout at 320/390/420/820/1440 DIP in English and Persian, persistent lower buttons during scrolling, reparenting of the same 56/80 DIP Connect action across the breakpoint, right placement in wide mode, no invented traffic samples, and scoped country count/summary. Preserve native ad-hoc signature verification and DMG checksum validation; explicit no-timestamp ad-hoc signing avoids a timestamp-server dependency. The current source must pass again before acceptance.

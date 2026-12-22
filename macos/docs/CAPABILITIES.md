@@ -221,3 +221,6 @@ Update delivery targets macOS 15+ on Apple Silicon and Intel. Intel includes reb
 
 ## Beta 34 candidate only
 TrustTunnel (HTTP/2 & QUIC HTTP/3): import, manual editor, separate isolated native helper and authenticated SOCKS relay wired. Native test status pending. System TUN deliberately blocked for TrustTunnel; existing TUN behavior for other protocols remains unchanged.
+
+## Cross-platform comparison, Beta 34 Design Review 02
+Reference candidates: Windows RV-WIN-016 e415af691a813b65d20aa312382e0c9f80bf8edc (Windows CI 50679606112 succeeded); Android Code 71 ba0db7b413532f9d3c6e24b5f61caf38b0df2a53 (APK CI 50696314591 succeeded). Shared domain fixtures include SS2022, native wrappers, strict IPC, chain DNS policy, TUIC/AWG/AnyTLS. Mac retains OpenVPN, independent country facets, filtered quick/HTTPS scope, preserved quick ordering, TrustTunnel h2/h3 relay, official pinned Free metadata, update validation and existing platform-specific stores. Native TUN/UDP recovery, real public Free routes, hardware installation, upgrade/recovery and visual review of the exact new package require separate evidence. Do not infer full platform equivalence from shared unit tests.

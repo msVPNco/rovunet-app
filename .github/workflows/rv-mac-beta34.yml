@@ -107,11 +107,11 @@ jobs:
           ent="macos/packaging/Rovunet.entitlements"
           while IFS= read -r -d '' f; do
             if [[ "$f" != "$mac/Rovunet" && "$f" != "$mac/Rovunet.Agent" ]] && file -b "$f" | grep -q 'Mach-O'; then
-              codesign --force --sign - "$f"
+              codesign --force --timestamp=none --sign - "$f"
             fi
           done < <(find "$mac" -type f -print0)
           bash macos/scripts/write-engine-manifest.sh "$mac/engines" "$rid"
-          codesign --force --sign - --entitlements "$ent" "$mac/Rovunet.Agent"
+          codesign --force --timestamp=none --sign - --entitlements "$ent" "$mac/Rovunet.Agent"
           # Managed assemblies and data must be sealed as resources, not nested Mach-O.
           managed="$app/Contents/Resources/runtime"
           mkdir -p "$managed"
@@ -122,7 +122,7 @@ jobs:
             ln -s "../Resources/runtime/$name" "$entry"
             test -e "$entry"
           done
-          codesign --force --sign - --entitlements "$ent" "$app"
+          codesign --force --timestamp=none --sign - --entitlements "$ent" "$app"
           codesign --verify --deep --strict "$app"
           file "$mac/Rovunet" "$mac/engines/rovunet-trust" | tee "macos/artifacts/ci/$rid/architecture.txt"
           "$mac/engines/xray" version

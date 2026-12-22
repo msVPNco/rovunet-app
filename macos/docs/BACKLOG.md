@@ -167,3 +167,8 @@ Validate physical Intel runtime and perform a live download from public 0.1.8-be
 - [ ] Real TUN/UDP and app install/update verification on each architecture.
 - [ ] Compare real 80-path test latency and outcomes with Beta 33 (not inferred from bounded concurrency).
 - [ ] Owner-approved Free catalog metadata and signed/notarized installation.
+
+## Design Review 02 review candidate
+- [ ] Inspect exact CI screenshots and test evidence at narrow and expanded sizes, including both language directions, no horizontal clipping, and right-aligned enlarged Connect in wide mode.
+- [ ] Verify final ARM and Intel review DMGs from the same commit; no Release or tag.
+- [ ] Owner/physical device acceptance for signed/notarized installation, actual public Free network, TrustTunnel system TUN, long-duration throughput, recovery, kill-switch, sleep/wake, and full visual parity for all forms remains open. Preserve the currently shipped Beta 33 assets and Windows/Android sources.

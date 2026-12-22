@@ -99,7 +99,7 @@ if($IsMacOS){
     }
     # Relocation changed Mach-O load commands. Sign before testing and hashing.
     foreach($relative in @('lib/libcrypto.3.dylib','lib/libssl.3.dylib','slipstream-client')){
-        & /usr/bin/codesign --force --sign - (Join-Path $engineRoot $relative)
+        & /usr/bin/codesign --force --timestamp=none --sign - (Join-Path $engineRoot $relative)
         if($LASTEXITCODE -ne 0){throw "Cannot sign relocated engine file: $relative"}
     }
 }
