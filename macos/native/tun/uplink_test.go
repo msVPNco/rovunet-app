@@ -3,6 +3,7 @@ package main
 import (
 	"io"
 	"net"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -22,6 +23,30 @@ func TestEveryTransportEngineHasAnExactRule(t *testing.T) {
 			t.Errorf("missing egress rule for %s", transport)
 		}
 	}
+}
+
+func TestEngineRulesUseThePackagedExecutablePath(t *testing.T) {
+	contents := t.TempDir()
+	base := filepath.Join(contents, "MacOS")
+	packaged := filepath.Join(contents, "Resources", "runtime", "engines", "xray")
+	for _, dir := range []string{filepath.Dir(packaged), filepath.Join(base, "engines")} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(packaged, nil, 0755); err != nil {
+		t.Fatal(err)
+	}
+	alias := filepath.Join(base, "engines", "xray")
+	if err := os.Symlink(packaged, alias); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range enginePaths(base) {
+		if path == filepath.ToSlash(packaged) {
+			return
+		}
+	}
+	t.Fatal("missing direct rule for the physical executable path")
 }
 
 func TestUplinkRequiresPasswordAuthentication(t *testing.T) {

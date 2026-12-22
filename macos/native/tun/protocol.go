@@ -165,7 +165,14 @@ func enginePaths(base string) []string {
 	names := []string{"xray", "naive", "rovunet-transports", "rovunet-extra", "rovunet-awg", "rovunet-openvpn", "slipstream-client", "tor/tor", "tor/pluggable_transports/lyrebird"}
 	out := []string{}
 	for _, name := range names {
-		out = append(out, filepath.ToSlash(filepath.Join(base, "engines", name)))
+		path := filepath.Join(base, "engines", name)
+		// The kernel reports the executable's physical path. The packaged
+		// managed-runtime layout links these engines out of MacOS.
+		packagedPath := filepath.Join(filepath.Dir(base), "Resources", "runtime", "engines", name)
+		if resolved, err := filepath.EvalSymlinks(path); err == nil && resolved == packagedPath {
+			path = resolved
+		}
+		out = append(out, filepath.ToSlash(path))
 	}
 	return out
 }
