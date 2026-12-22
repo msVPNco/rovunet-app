@@ -132,9 +132,18 @@ jobs:
           for entry in "$mac"/*; do
             name="$(basename "$entry")"
             if [[ "$name" == engines ]]; then
-              # The privileged daemon verifies the kernel-reported client path.
-              # Keep the actual executable under Contents/MacOS/engines.
-              ln -s "../../MacOS/engines" "$managed/$name"
+              # Keep the authenticated client at its kernel-reported path.
+              # Other engine resources stay sealed in the managed directory.
+              mv "$entry" "$managed/engines"
+              mkdir "$entry"
+              mv "$managed/engines/rovunet-tun" "$entry/"
+              ln -s ../../../MacOS/engines/rovunet-tun "$managed/engines/rovunet-tun"
+              for engine in "$managed"/engines/*; do
+                basename="${engine##*/}"
+                if [[ "$basename" != rovunet-tun ]]; then
+                  ln -s "../../Resources/runtime/engines/$basename" "$entry/$basename"
+                fi
+              done
               continue
             fi
             if [[ -f "$entry" ]] && file -b "$entry" | grep -q 'Mach-O'; then
