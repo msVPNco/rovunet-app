@@ -1,7 +1,7 @@
 name: Rovunet macOS Beta 34 review
 on:
   push:
-    branches: [macos/beta34-test]
+    branches: [macos/beta34-test, macos/beta34-tun-repair]
   workflow_dispatch:
 permissions:
   contents: read
@@ -119,6 +119,11 @@ jobs:
               codesign --verify --strict "$f"
             fi
           done < <(find "$mac" -type f -print0)
+          # Generate the privileged service policy from the final signed client.
+          codesign --force --timestamp=none --options runtime --sign - "$mac/engines/rovunet-tun"
+          tun_pkg="$app/Contents/Resources/Rovunet-TUN.pkg"
+          python3 macos/scripts/package-tun-service.py "$mac/engines/rovunet-tun" "$tun_pkg"
+          python3 macos/scripts/verify-tun-package.py "$tun_pkg" "$mac/engines/rovunet-tun"
           bash macos/scripts/write-engine-manifest.sh "$mac/engines" "$rid"
           codesign --force --timestamp=none --sign - --entitlements "$ent" "$mac/Rovunet.Agent"
           # Managed assemblies and data must be sealed as resources, not nested Mach-O.
@@ -150,6 +155,8 @@ jobs:
           codesign --verify --deep --strict "macos/artifacts/dmg-stage/$rid/Rovunet.app"
           "macos/artifacts/dmg-stage/$rid/Rovunet.app/Contents/MacOS/Rovunet" --review-package-check | tee "macos/artifacts/ci/$rid/staged-package-smoke.json"
           "macos/artifacts/dmg-stage/$rid/Rovunet.app/Contents/MacOS/Rovunet.Agent" --review-package-check
+          staged="macos/artifacts/dmg-stage/$rid/Rovunet.app/Contents"
+          python3 macos/scripts/verify-tun-package.py "$staged/Resources/Rovunet-TUN.pkg" "$staged/MacOS/engines/rovunet-tun"
           hdiutil verify "macos/artifacts/review/$rid/Rovunet-0.2.1-beta.34-$rid-review.dmg"
           cp "macos/artifacts/trust22-corresponding-source-$rid.zip" "macos/artifacts/review/$rid/"
           (cd "macos/artifacts/review/$rid"; shasum -a 256 *.dmg *.zip > SHA256SUMS.txt)
