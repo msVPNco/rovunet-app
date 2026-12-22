@@ -89,7 +89,7 @@ public static class Importer
         {
             Profile p;
             try { p = Single(item.Link); }
-            catch(SafeError e) when(admission!=null&&(e.Code is "ENGINE_NOT_READY" or "CUSTOM_TRANSPORT_NOT_READY" or "XHTTP_EXTRA_NOT_READY"||e.Code is "UNSUPPORTED_FORMAT" or "TLS_UNVERIFIED"&&!ProfileEditing.IsNative(item.Link)||e.Code=="INVALID_IMPORT"&&IsServerSideWireGuard(item.Link))){admission.Total++;admission.Skip(e.Code);string proto=item.Link.Split("://")[0].ToUpperInvariant()+" · "+e.Code;admission.Protocols[proto]=admission.Protocols.GetValueOrDefault(proto)+1;continue;}
+            catch(SafeError e) when(admission!=null&&(e.Code is "ENGINE_NOT_READY" or "CUSTOM_TRANSPORT_NOT_READY" or "XHTTP_EXTRA_NOT_READY"||e.Code is "UNSUPPORTED_FORMAT" or "TLS_UNVERIFIED"&&!ProfileEditing.IsNative(item.Link)||e.Code=="UNSUPPORTED_FORMAT"&&CanSkipNativeXray(item.Link)||e.Code=="INVALID_IMPORT"&&IsServerSideWireGuard(item.Link))){admission.Total++;admission.Skip(e.Code);string proto=item.Link.Split("://")[0].ToUpperInvariant()+" · "+e.Code;admission.Protocols[proto]=admission.Protocols.GetValueOrDefault(proto)+1;continue;}
             if(admission != null) { admission.Total++; string reason=SupportPolicy.Reason(p,experimental); if(reason.Length>0){admission.Skip(reason);continue;} }
             p.ItemId = item.Id;
             if(admission!=null)admission.Protocols[p.Protocol]=admission.Protocols.GetValueOrDefault(p.Protocol)+1;
@@ -120,6 +120,17 @@ public static class Importer
         foreach(string part in text.Split('&',StringSplitOptions.RemoveEmptyEntries))keys.Add(Uri.UnescapeDataString(part.Split('=',2)[0]));
         return !keys.Contains("privatekey")||!(keys.Contains("endpoint")||keys.Contains("host"));
     }
+    static bool CanSkipNativeXray(string raw)
+    {
+        if(!ProfileEditing.IsNative(raw))return false;
+        try{
+            // Validate the complete native envelope, identity and protections first.
+            // Unknown native versions/credential fields remain atomic failures.
+            var f=Fields(raw);if(f.Length<85||f[1]!="xray")return false;
+            string inner=Decode(f[84]);
+            return inner.StartsWith("[Interface]",StringComparison.OrdinalIgnoreCase)||new[]{"vless://","socks5://","hy2://","hysteria2://","ss://","trojan://","vmess://","wireguard://","anytls://","tuic://","mierus://"}.Any(s=>inner.StartsWith(s,StringComparison.OrdinalIgnoreCase));
+        }catch{return false;}
+    }
     public static void Keys(JsonElement obj, params string[] keys)
     {
         var seen = new HashSet<string>();
@@ -128,6 +139,7 @@ public static class Importer
     public static Profile Single(string raw)
     {
         raw = raw.Trim();
+        if(ChainProfiles.IsChain(raw))return ChainProfiles.Parse(raw);
         if (raw.Length > 131072) throw new SafeError("IMPORT_TOO_LARGE");
         if (raw.StartsWith("rovunet-enc://") || raw.StartsWith("slipnet-enc://") || raw.StartsWith("rovunet-bundle-enc://") || raw.StartsWith("slipnet-bundle-enc://")) throw new SafeError("PROTECTED_PROFILE");
         var p = new Profile { Raw = raw };
@@ -152,7 +164,7 @@ public static class Importer
         {
             p = Ovpn.ReadLink(raw);
         }
-        else if (raw.StartsWith("vless://", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("socks5://", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("hy2://", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("hysteria2://", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("[Interface]", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("ss://", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("trojan://", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("vmess://", StringComparison.OrdinalIgnoreCase)||raw.StartsWith("wireguard://",StringComparison.OrdinalIgnoreCase))
+        else if (raw.StartsWith("vless://", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("socks5://", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("hy2://", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("hysteria2://", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("[Interface]", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("ss://", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("trojan://", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("vmess://", StringComparison.OrdinalIgnoreCase)||raw.StartsWith("wireguard://",StringComparison.OrdinalIgnoreCase)||SupplementalLinks.Handles(raw))
         {
             var parsed = CoreLinks.Parse(raw); p.Name = parsed.Name; p.Protocol = parsed.Protocol;
         }
@@ -226,7 +238,8 @@ public static partial class CoreLinks
     {
         try
         {
-            if (raw.TrimStart().StartsWith("[Interface]", StringComparison.OrdinalIgnoreCase)) return WireGuard(raw);
+            if (raw.TrimStart().StartsWith("[Interface]", StringComparison.OrdinalIgnoreCase)) return AmneziaConfig.Handles(raw)?AmneziaConfig.Parse(raw):WireGuard(raw);
+            if(SupplementalLinks.Handles(raw))return SupplementalLinks.Parse(raw);
             if(raw.StartsWith("wireguard://",StringComparison.OrdinalIgnoreCase))return WireGuardLink(raw);
             if(raw.StartsWith("ss://",StringComparison.OrdinalIgnoreCase))return Shadowsocks(raw,"Shadowsocks");
             if(raw.StartsWith("vmess://",StringComparison.OrdinalIgnoreCase))return Vmess(raw,"VMess");

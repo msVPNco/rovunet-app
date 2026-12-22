@@ -2,6 +2,7 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Rovunet.Core;
 public sealed class AgentCommand
@@ -55,22 +56,29 @@ public sealed class AgentReply
 }
 public static class Wire
 {
-    public static async Task Write<T>(Stream stream,T value,CancellationToken ct)
+    public static async Task Write<T>(Stream stream, T value, CancellationToken ct)
     {
-        byte[] bytes=JsonSerializer.SerializeToUtf8Bytes(value);
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(value);
         try{
-            if(bytes.Length>Importer.MaxBytes)throw new SafeError("MESSAGE_TOO_LARGE");
-            byte[] header=new byte[4];BinaryPrimitives.WriteInt32LittleEndian(header,bytes.Length);
-            await stream.WriteAsync(header,ct);await stream.WriteAsync(bytes,ct);await stream.FlushAsync(ct);
+            if (bytes.Length > Importer.MaxBytes) throw new SafeError("MESSAGE_TOO_LARGE");
+            byte[] header = new byte[4]; BinaryPrimitives.WriteInt32LittleEndian(header, bytes.Length);
+            await stream.WriteAsync(header, ct); await stream.WriteAsync(bytes, ct); await stream.FlushAsync(ct);
         }finally{CryptographicOperations.ZeroMemory(bytes);}
     }
-    public static async Task<T> Read<T>(Stream stream,CancellationToken ct,int maxBytes=Importer.MaxBytes)
+    static void Unique(JsonElement element)
     {
-        byte[] header=new byte[4];await stream.ReadExactlyAsync(header,ct);int count=BinaryPrimitives.ReadInt32LittleEndian(header);
+        if(element.ValueKind==JsonValueKind.Object){var names=new HashSet<string>(StringComparer.Ordinal);foreach(var field in element.EnumerateObject()){if(!names.Add(field.Name))throw new SafeError("INVALID_MESSAGE");Unique(field.Value);}}
+        else if(element.ValueKind==JsonValueKind.Array)foreach(var item in element.EnumerateArray())Unique(item);
+    }
+    public static async Task<T> Read<T>(Stream stream, CancellationToken ct,int maxBytes=Importer.MaxBytes)
+    {
+        var header = new byte[4]; await stream.ReadExactlyAsync(header, ct); int count = BinaryPrimitives.ReadInt32LittleEndian(header);
         if(maxBytes is <1 or >Importer.MaxBytes||count<1||count>maxBytes)throw new SafeError("MESSAGE_TOO_LARGE");
-        byte[] bytes=new byte[count];
-        try{await stream.ReadExactlyAsync(bytes,ct);return JsonSerializer.Deserialize<T>(bytes,new JsonSerializerOptions{MaxDepth=16})??throw new SafeError("INVALID_MESSAGE");}
-        finally{CryptographicOperations.ZeroMemory(bytes);}
+        var bytes = new byte[count];
+        try{
+            await stream.ReadExactlyAsync(bytes, ct);
+            using var document=JsonDocument.Parse(bytes,new JsonDocumentOptions{MaxDepth=16});Unique(document.RootElement);
+            return document.RootElement.Deserialize<T>(new JsonSerializerOptions{MaxDepth=16,UnmappedMemberHandling=JsonUnmappedMemberHandling.Disallow})??throw new SafeError("INVALID_MESSAGE");
+        }catch(JsonException){throw new SafeError("INVALID_MESSAGE");}finally{CryptographicOperations.ZeroMemory(bytes);}
     }
 }
-
