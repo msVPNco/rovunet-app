@@ -8,4 +8,4 @@ commit=subprocess.check_output(['git','-C',str(source),'rev-parse','HEAD'],text=
 if commit!='3f27ef39f8c96bbfbc8b0b9bb10f5c9ef60149d8':raise RuntimeError('Mihomo source pin mismatch')
 overlay={'Replace':{str(source/'cmd/rovunet-awg/main.go'):str(mac/'native/extra/main.go'),str(source/'cmd/rovunet-awg/socks.go'):str(mac/'native/extra/socks.go'),str(source/'cmd/rovunet-awg/handshake.go'):str(mac/'native/extra/handshake.go'),str(source/'adapter/outbound/rovunet_handshake.go'):str(mac/'native/extra/handshake_outbound.go'),str(source/'cmd/rovunet-awg/runtime_test.go'):''}}
 temporary=mac/'artifacts/extra-overlay.json';temporary.parent.mkdir(parents=True,exist_ok=True);temporary.write_text(json.dumps(overlay),encoding='utf-8')
-subprocess.run([args.go,'build','-C',str(source),'-mod=vendor','-overlay',str(temporary),'-buildvcs=false','-trimpath','-ldflags=-s -w -checklinkname=0','-o',str(args.output),'./cmd/rovunet-awg'],check=True)
+subprocess.run([args.go,'build','-C',str(source),'-mod=readonly','-overlay',str(temporary),'-buildvcs=false','-trimpath','-ldflags=-s -w -checklinkname=0','-o',str(args.output),'./cmd/rovunet-awg'],check=True)

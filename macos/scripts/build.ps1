@@ -34,11 +34,11 @@ if(!$SkipNativeBuild){
     $transportSource=Join-Path $artifacts ("sources/macos-transports-"+[Guid]::NewGuid().ToString('N'))
     & $Python (Join-Path $PSScriptRoot 'prepare-macos-transports.py') --source (Join-Path $repoRoot 'windows/transports') --output $transportSource
     if($LASTEXITCODE -ne 0){throw 'macOS transport overlay failed'}
-    & $Go build -C $transportSource -mod=vendor -buildvcs=false -trimpath '-ldflags=-s -w' -o (Join-Path $engineRoot 'rovunet-transports') .
+    & $Go build -C $transportSource -mod=readonly -buildvcs=false -trimpath '-ldflags=-s -w' -o (Join-Path $engineRoot 'rovunet-transports') .
     if($LASTEXITCODE -ne 0){throw 'Transport build failed'}
     & $Go build -C (Join-Path $macRoot 'native/supervisor') -buildvcs=false -trimpath '-ldflags=-s -w' -o (Join-Path $engineRoot 'rovunet-supervisor') .
     if($LASTEXITCODE -ne 0){throw 'Supervisor build failed'}
-    & $Go build -C (Join-Path $macRoot 'native/slipcert') -mod=vendor -buildvcs=false -trimpath '-ldflags=-s -w' -o (Join-Path $engineRoot 'rovunet-slip-trust') .
+    & $Go build -C (Join-Path $macRoot 'native/slipcert') -mod=readonly -buildvcs=false -trimpath '-ldflags=-s -w' -o (Join-Path $engineRoot 'rovunet-slip-trust') .
     if($LASTEXITCODE -ne 0){throw 'Slipstream certificate discovery build failed'}
     if(!$MihomoSource){
         $MihomoSource=Join-Path $artifacts 'sources/mihomo'
@@ -54,7 +54,7 @@ if(!$SkipNativeBuild){
     if($LASTEXITCODE -ne 0){throw 'AmneziaWG build failed'}
     $openVpnSource=Join-Path $MihomoSource 'cmd/rovunet-openvpn';New-Item -ItemType Directory -Path $openVpnSource -Force|Out-Null
     Copy-Item -LiteralPath (Get-ChildItem -LiteralPath (Join-Path $macRoot 'native/openvpn') -File).FullName -Destination $openVpnSource -Force
-    & $Go build -C $MihomoSource -mod=vendor -buildvcs=false -trimpath '-ldflags=-s -w -checklinkname=0' -o (Join-Path $engineRoot 'rovunet-openvpn') ./cmd/rovunet-openvpn
+    & $Go build -C $MihomoSource -mod=readonly -buildvcs=false -trimpath '-ldflags=-s -w -checklinkname=0' -o (Join-Path $engineRoot 'rovunet-openvpn') ./cmd/rovunet-openvpn
     if($LASTEXITCODE -ne 0){throw 'OpenVPN build failed'}
     & $Python (Join-Path $PSScriptRoot 'build-extra.py') --source $MihomoSource --output (Join-Path $engineRoot 'rovunet-extra') --go $Go
     if($LASTEXITCODE -ne 0){throw 'Supplemental protocol engine build failed'}
@@ -86,7 +86,7 @@ if(!$SkipNativeBuild){
     if($LASTEXITCODE -ne 0){throw 'TrustTunnel corresponding source archive failed'}
     $tunSource=Join-Path $MihomoSource 'cmd/rovunet-tun';New-Item -ItemType Directory -Path $tunSource -Force|Out-Null
     Copy-Item -LiteralPath (Get-ChildItem -LiteralPath (Join-Path $macRoot 'native/tun') -File).FullName -Destination $tunSource -Force
-    & $Go build -C $MihomoSource -mod=vendor -tags with_gvisor -buildvcs=false -trimpath '-ldflags=-s -w -checklinkname=0' -o (Join-Path $engineRoot 'rovunet-tun') ./cmd/rovunet-tun
+    & $Go build -C $MihomoSource -mod=readonly -tags with_gvisor -buildvcs=false -trimpath '-ldflags=-s -w -checklinkname=0' -o (Join-Path $engineRoot 'rovunet-tun') ./cmd/rovunet-tun
     if($LASTEXITCODE -ne 0){throw 'TUN native client/service build failed'}
     & $Python (Join-Path $PSScriptRoot 'prepare-native-extensions.py') --rid $Rid --downloads $CacheRoot
     if($LASTEXITCODE -ne 0){throw 'Native extension preparation failed'}
