@@ -1,0 +1,44 @@
+name: Verify one-step macOS TUN upgrade
+on:
+  push:
+    branches: [qa/macos-beta34-tun-upgrade]
+    paths:
+      - 'macos/ci/tun-upgrade-run.json'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: rovunet-beta34-tun-upgrade
+  cancel-in-progress: false
+jobs:
+  upgrade:
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            rid: osx-arm64
+          - runner: macos-15-intel
+            rid: osx-x64
+    runs-on: ${{ matrix.runner }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: msVPNco/rovunet-app
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify upgrade from the previous release using exact accepted components
+        shell: bash
+        run: |
+          set -euo pipefail
+          read -r run sha < <(python3 -c 'import json; d=json.load(open("macos/ci/tun-upgrade-run.json")); print(d["run"],d["sha"])')
+          bash macos/scripts/test-one-step-tun-upgrade.sh '${{ matrix.rid }}' "$run" "$sha"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: success()
+        with:
+          name: mac-beta34-tun-upgrade-${{ matrix.rid }}
+          path: macos/artifacts/tun-upgrade/${{ matrix.rid }}
+          if-no-files-found: error
+          retention-days: 7
