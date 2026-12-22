@@ -6,5 +6,6 @@
     <Compile Include="../../../windows/src/Rovunet.Desktop/UiPolicy.cs" Link="Shared/UiPolicy.cs" />
     <Compile Include="../../../windows/src/Rovunet.Desktop/QrCodeReader.cs" Link="Shared/QrCodeReader.cs" />
     <PackageReference Include="ZXing.Net" Version="0.16.11" />
+    <EmbeddedResource Include="../../../windows/contracts/feed-fixtures-v1.json" LogicalName="Rovunet.ContractFixtures28" />
   </ItemGroup>
 </Project>

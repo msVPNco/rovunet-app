@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><AssemblyName>Rovunet.Core</AssemblyName></PropertyGroup>
   <ItemGroup>
-    <!-- The Beta33 root has StatusV2.cs but an older account model. Use the matching account DTOs from the Windows Preview20 source (e415af6) locally; retain macOS PanelAccount2 persistence. -->
-    <Compile Include="../../../windows/src/Rovunet.Core/*.cs" Exclude="../../../windows/src/Rovunet.Core/Wire.cs;../../../windows/src/Rovunet.Core/Accounts.cs;../../../windows/src/Rovunet.Core/AccountUsage.cs;../../../windows/src/Rovunet.Core/._*" Link="Shared/%(Filename)%(Extension)" />
+    <!-- The Beta33 root has StatusV2.cs but an older account model. Use the matching account DTOs from the Windows Preview20 source (e415af6) locally; retain macOS PanelAccount2 persistence. The local core also keeps Mac country/OpenVPN features while matching shared probe APIs. -->
+    <Compile Include="../../../windows/src/Rovunet.Core/*.cs" Exclude="../../../windows/src/Rovunet.Core/Wire.cs;../../../windows/src/Rovunet.Core/Accounts.cs;../../../windows/src/Rovunet.Core/AccountUsage.cs;../../../windows/src/Rovunet.Core/CollectionProbePlan.cs;../../../windows/src/Rovunet.Core/HttpsProbePolicy.cs;../../../windows/src/Rovunet.Core/Profiles.cs;../../../windows/src/Rovunet.Core/._*" Link="Shared/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

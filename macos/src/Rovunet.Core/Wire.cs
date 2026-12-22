@@ -64,12 +64,13 @@ public static class Wire
             await stream.WriteAsync(header,ct);await stream.WriteAsync(bytes,ct);await stream.FlushAsync(ct);
         }finally{CryptographicOperations.ZeroMemory(bytes);}
     }
-    public static async Task<T> Read<T>(Stream stream,CancellationToken ct)
+    public static async Task<T> Read<T>(Stream stream,CancellationToken ct,int maxBytes=Importer.MaxBytes)
     {
         byte[] header=new byte[4];await stream.ReadExactlyAsync(header,ct);int count=BinaryPrimitives.ReadInt32LittleEndian(header);
-        if(count is <1 or >Importer.MaxBytes)throw new SafeError("MESSAGE_TOO_LARGE");
+        if(maxBytes is <1 or >Importer.MaxBytes||count<1||count>maxBytes)throw new SafeError("MESSAGE_TOO_LARGE");
         byte[] bytes=new byte[count];
         try{await stream.ReadExactlyAsync(bytes,ct);return JsonSerializer.Deserialize<T>(bytes,new JsonSerializerOptions{MaxDepth=16})??throw new SafeError("INVALID_MESSAGE");}
         finally{CryptographicOperations.ZeroMemory(bytes);}
     }
 }
+
