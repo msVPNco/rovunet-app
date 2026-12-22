@@ -4,7 +4,7 @@ Runs on Windows or macOS; edits only the selected macos/engines directory.
 Modified Mach-O load commands require signing after this stage.
 """
 import argparse, hashlib, json, pathlib, posixpath, re, shutil, struct, tarfile
-import urllib.parse, urllib.request
+import urllib.error, urllib.parse, urllib.request
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--rid', choices=['osx-arm64', 'osx-x64'], required=True)
@@ -98,5 +98,13 @@ def tor_name(name):
     if clean.startswith('docs/') and clean.endswith('.txt'):
         return 'licenses/tor/' + posixpath.basename(clean)
     return None
-members(fetch(tor['archive'], tor['url'], tor['sha256']), tor_name)
+try:
+    tor_package = fetch(tor['archive'], tor['url'], tor['sha256'])
+except urllib.error.HTTPError as error:
+    prefix = 'https://dist.torproject.org/torbrowser/'
+    if error.code not in (404, 410) or not tor['url'].startswith(prefix):
+        raise
+    archive_url = 'https://archive.torproject.org/tor-package-archive/torbrowser/' + tor['url'][len(prefix):]
+    tor_package = fetch(tor['archive'], archive_url, tor['sha256'])
+members(tor_package, tor_name)
 print('Prepared pinned native extensions for ' + args.rid + '; sign before delivery.')
