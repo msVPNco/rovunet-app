@@ -131,6 +131,12 @@ jobs:
           mkdir -p "$managed"
           for entry in "$mac"/*; do
             name="$(basename "$entry")"
+            if [[ "$name" == engines ]]; then
+              # The privileged daemon verifies the kernel-reported client path.
+              # Keep the actual executable under Contents/MacOS/engines.
+              ln -s "../../MacOS/engines" "$managed/$name"
+              continue
+            fi
             if [[ -f "$entry" ]] && file -b "$entry" | grep -q 'Mach-O'; then
               # hostfxr follows the managed runtimeconfig's real directory; every native
               # runtime library and apphost must also resolve from that directory.
@@ -156,6 +162,8 @@ jobs:
           "macos/artifacts/dmg-stage/$rid/Rovunet.app/Contents/MacOS/Rovunet" --review-package-check | tee "macos/artifacts/ci/$rid/staged-package-smoke.json"
           "macos/artifacts/dmg-stage/$rid/Rovunet.app/Contents/MacOS/Rovunet.Agent" --review-package-check
           staged="macos/artifacts/dmg-stage/$rid/Rovunet.app/Contents"
+          test ! -L "$staged/MacOS/engines"
+          test ! -L "$staged/MacOS/engines/rovunet-tun"
           python3 macos/scripts/verify-tun-package.py "$staged/Resources/Rovunet-TUN.pkg" "$staged/MacOS/engines/rovunet-tun"
           hdiutil verify "macos/artifacts/review/$rid/Rovunet-0.2.1-beta.34-$rid-review.dmg"
           cp "macos/artifacts/trust22-corresponding-source-$rid.zip" "macos/artifacts/review/$rid/"
