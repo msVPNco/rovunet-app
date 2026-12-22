@@ -13,7 +13,7 @@ void Check(bool ok,string name){checks++;if(!ok){failures++;Console.WriteLine("F
 async Task Reject(Func<Task> action,string name,string? code=null){try{await action();Check(false,name);}catch(SafeError e){Check(code==null||code==e.Code,name);}catch(OperationCanceledException){Check(code=="CANCELLED",name);}}
 string Hash(byte[] bytes)=>Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
 var payload=Encoding.UTF8.GetBytes("Rovunet update fixture, not an installer");
-const string previousRelease="0.1.8-beta",v="0.2.1-beta.33",rid="osx-arm64";
+const string previousRelease="0.1.8-beta",v="0.2.1-beta.34",rid="osx-arm64";
 string Name(string version,string arch)=>$"Rovunet-macOS-{version}-{(arch=="osx-arm64"?"AppleSilicon-arm64":"Intel-x64")}.pkg";
 Uri Url(string version,string name)=>new($"https://github.com/msVPNco/rovunet-app/releases/download/macos-v{version}/{name}");
 JsonObject Asset(string version,string name,byte[] bytes)=>new(){["name"]=name,["state"]="uploaded",["size"]=bytes.Length,["digest"]="sha256:"+Hash(bytes),["browser_download_url"]=Url(version,name).AbsoluteUri};

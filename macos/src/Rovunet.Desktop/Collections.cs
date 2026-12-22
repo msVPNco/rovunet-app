@@ -147,7 +147,7 @@ public sealed partial class MainWindow
                     message=L.Text(tcp?"MAC_PING_DNS_OFFER":"MAC_GROUP_DNS_OFFER");messageTone="Muted";BuildCards();UpdateStatus();
                     return await Confirm(message,token);
                 },Phase,cancellation,tcp?profile=>QuickPing.Target(profile) is { Tcp:true }&&!ProfileEditing.IsDns(profile):null);
-                if(profiles.Count>1){
+                if(profiles.Count>1 && !cancellation.IsCancellationRequested && (tcp || !profiles.Any(p=>data.QuickMeasurements.TryGetValue(p.Id,out var quick) && quick.Passes>0 && DateTimeOffset.UtcNow-quick.SampledAt<TimeSpan.FromMinutes(5)))){
                     var ranked=profiles.OrderBy(p=>freshMeasurements.Contains(p.Id)&&(tcp?data.QuickMeasurements:data.Measurements).TryGetValue(p.Id,out var m)&&m.Passes>0?m.ElapsedMs:long.MaxValue).ToArray();
                     var ids=ranked.Select(p=>p.Id).ToHashSet();
                     Commit(d=>{int i=0;d.Profiles=d.Profiles.Select(p=>ids.Contains(p.Id)?ranked[i++]:p).ToList();});
@@ -190,7 +190,12 @@ public sealed partial class MainWindow
     }
     void ShowManagement()
     {
-        var panel=Page();var groups=data.Profiles.GroupBy(p=>p.SourceId.Length>0?"sub:"+p.SourceId:p.CollectionId).Select(g=>g.ToList()).ToList();var choose=Choice(panel,"COLLECTION",groups.Select(g=>g[0].CollectionName.Length>0?g[0].CollectionName:g[0].Name).ToArray(),"");List<Profile> Members()=>choose.SelectedIndex>=0?groups[choose.SelectedIndex]:[];
+        var panel=Page();var groups=data.Profiles.GroupBy(p=>CollectionViewState.Key(p)).Select(g=>g.ToList()).ToList();var choose=Choice(panel,"COLLECTION",groups.Select(g=>g[0].CollectionName.Length>0?g[0].CollectionName:g[0].Name).ToArray(),"");List<Profile> Members()
+        {
+            if(choose.SelectedIndex<0 || choose.SelectedIndex>=groups.Count)return [];
+            string key=CollectionViewState.Key(groups[choose.SelectedIndex][0]);
+            return CollectionProbeMembers(key,data.Profiles.Where(p=>CollectionViewState.Key(p)==key));
+        }
         var tests=new WrapPanel();
         tests.Children.Add(ActionButton("MAC_QUICK_PING",()=>_=TestCollection(Members(),tcp:true,phased:true)));
         tests.Children.Add(ActionButton("MAC_PRECISE_HTTPS",()=>_=TestCollection(Members(),phased:true)));

@@ -148,7 +148,7 @@ try {
         var prior=new Measurement(true,700,DateTimeOffset.UtcNow.AddMinutes(-1),"https",1,1);
         var kinds=new List<bool>();
         var quickWindow=new MainWindow(new AppState{Language="en",Profiles=[a,b],Measurements=new(){{a.Id,prior}},Expanded=new(){{"ping-fixture",true}}},true,testProbe:(p,quick,_)=>{
-            kinds.Add(quick);return Task.FromResult(new Measurement(!quick,p.Id==a.Id?200:100,DateTimeOffset.UtcNow,quick?"tcp":"https",1,1));
+            kinds.Add(quick);return Task.FromResult(new Measurement(!quick,(p.Id==a.Id)==quick?200:100,DateTimeOffset.UtcNow,quick?"tcp":"https",1,1));
         });quickWindow.Show();Settle(quickWindow);
         quickWindow.GetVisualDescendants().OfType<Button>().Single(b=>b.Name=="CollectionTest").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Settle(quickWindow);
         AppState Snapshot()=>(AppState)typeof(MainWindow).GetField("data",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(quickWindow)!;
@@ -162,6 +162,7 @@ try {
         Check(menu.Items.OfType<MenuItem>().Count(i=>i.Tag as string is "MAC_QUICK_PING" or "MAC_PRECISE_HTTPS")==2&&!menu.Items.OfType<MenuItem>().Any(i=>i.Tag as string=="TCP_CHECK"),"card-menu-has-explicit-quick-and-precise-actions-without-duplicate-TCP-command");
         menu.Items.OfType<MenuItem>().Single(i=>i.Tag as string=="MAC_PRECISE_HTTPS").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));Settle(quickWindow);
         Check(kinds.SequenceEqual(new[]{true,true,false,false})&&Snapshot().Measurements.Values.All(m=>m.Verified)&&Snapshot().QuickMeasurements.Count==2,"precise-menu-runs-HTTPS-and-keeps-quick-results-separate");
+        Check(Snapshot().Profiles[0].Id==b.Id && Snapshot().Measurements[a.Id].ElapsedMs<Snapshot().Measurements[b.Id].ElapsedMs,"precise-keeps-fresh-quick-order-until-explicit-sort");
         typeof(MainWindow).GetField("exiting",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(quickWindow,true);quickWindow.Close();
     }
 
