@@ -1,7 +1,20 @@
-name: Rovunet macOS Beta 34 review
+name: Rovunet macOS package and TUN acceptance
 on:
   push:
-    branches: [macos/beta34-test, macos/beta34-tun-repair]
+    branches: [main, 'macos/**']
+    paths:
+      - 'macos/**'
+      - 'windows/src/Rovunet.Core/**'
+      - 'windows/src/Rovunet.Desktop/**'
+      - 'windows/transports/resolverdata/**'
+      - '.github/workflows/rv-mac-beta34.yml'
+  pull_request:
+    paths:
+      - 'macos/**'
+      - 'windows/src/Rovunet.Core/**'
+      - 'windows/src/Rovunet.Desktop/**'
+      - 'windows/transports/resolverdata/**'
+      - '.github/workflows/rv-mac-beta34.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -163,10 +176,11 @@ jobs:
           "$mac/engines/xray" version
           "$mac/Rovunet" --review-package-check | tee "macos/artifacts/ci/$rid/package-smoke.json"
           "$mac/Rovunet.Agent" --review-package-check
+          version=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "macos/artifacts/ci/$rid/package-smoke.json")
           mkdir -p "macos/artifacts/review/$rid" "macos/artifacts/dmg-stage/$rid"
           ditto "$app" "macos/artifacts/dmg-stage/$rid/Rovunet.app"
           ln -s /Applications "macos/artifacts/dmg-stage/$rid/Applications"
-          hdiutil create -volname "Rovunet Beta 34 Review" -srcfolder "macos/artifacts/dmg-stage/$rid" -ov -format UDZO "macos/artifacts/review/$rid/Rovunet-0.2.1-beta.34-$rid-review.dmg"
+          hdiutil create -volname "Rovunet $version Review" -srcfolder "macos/artifacts/dmg-stage/$rid" -ov -format UDZO "macos/artifacts/review/$rid/Rovunet-$version-$rid-review.dmg"
           codesign --verify --deep --strict "macos/artifacts/dmg-stage/$rid/Rovunet.app"
           "macos/artifacts/dmg-stage/$rid/Rovunet.app/Contents/MacOS/Rovunet" --review-package-check | tee "macos/artifacts/ci/$rid/staged-package-smoke.json"
           "macos/artifacts/dmg-stage/$rid/Rovunet.app/Contents/MacOS/Rovunet.Agent" --review-package-check
@@ -174,9 +188,44 @@ jobs:
           test ! -L "$staged/MacOS/engines"
           test ! -L "$staged/MacOS/engines/rovunet-tun"
           python3 macos/scripts/verify-tun-package.py "$staged/Resources/Rovunet-TUN.pkg" "$staged/MacOS/engines/rovunet-tun"
-          hdiutil verify "macos/artifacts/review/$rid/Rovunet-0.2.1-beta.34-$rid-review.dmg"
+          hdiutil verify "macos/artifacts/review/$rid/Rovunet-$version-$rid-review.dmg"
           cp "macos/artifacts/trust22-corresponding-source-$rid.zip" "macos/artifacts/review/$rid/"
-          (cd "macos/artifacts/review/$rid"; shasum -a 256 *.dmg *.zip > SHA256SUMS.txt)
+      - name: Install exact release package and exercise system-wide TUN
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          rid='${{ matrix.rid }}'
+          case "$rid" in
+            osx-arm64) arch=AppleSilicon-arm64 ;;
+            osx-x64) arch=Intel-x64 ;;
+            *) exit 1 ;;
+          esac
+          review="macos/artifacts/review/$rid"
+          root="$(mktemp -d)"
+          trap 'sudo -n launchctl bootout system/org.rovunet.tun.helper 2>/dev/null || true; rm -rf "$root"' EXIT
+          ditto "macos/artifacts/dmg-stage/$rid/Rovunet.app" "$root/payload/Rovunet.app"
+          version=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "macos/artifacts/ci/$rid/package-smoke.json")
+          build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$root/payload/Rovunet.app/Contents/Info.plist")
+          pkgbuild --analyze --root "$root/payload" "$root/component.plist"
+          /usr/libexec/PlistBuddy -c 'Set :0:BundleIsRelocatable false' "$root/component.plist" ||
+            /usr/libexec/PlistBuddy -c 'Add :0:BundleIsRelocatable bool false' "$root/component.plist"
+          pkg="$review/Rovunet-macOS-$version-TUN-Verified-$arch.pkg"
+          pkgbuild --root "$root/payload" --component-plist "$root/component.plist" \
+            --install-location /Applications --identifier org.rovunet.macos.development.pkg \
+            --version "$build" "$pkg"
+          sudo -n installer -allowUntrusted -pkg "$pkg" -target /
+          app=/Applications/Rovunet.app
+          codesign --verify --deep --strict "$app"
+          "$app/Contents/MacOS/Rovunet" --review-package-check
+          sudo -n installer -allowUntrusted -pkg "$app/Contents/Resources/Rovunet-TUN.pkg" -target /
+          for attempt in {1..10}; do
+            if [[ -S /var/run/rovunet-tun/control.sock ]]; then break; fi
+            sleep 1
+          done
+          python3 macos/scripts/test-installed-tun.py | tee "macos/artifacts/ci/$rid/installed-tun.json"
+          (cd "$review"; shasum -a 256 *.dmg *.pkg *.zip > SHA256SUMS.txt)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
