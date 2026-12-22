@@ -12,25 +12,7 @@ concurrency:
   group: publish-macos-beta34-approved
   cancel-in-progress: false
 jobs:
-  package:
-    runs-on: macos-15-intel
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-      - name: Repackage exact CI-tested app artifacts as architecture-specific PKGs
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash macos/scripts/publish-approved-beta34.sh
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: mac-beta34-release-assets
-          path: dist-beta34/
-          if-no-files-found: error
-          retention-days: 7
   publish:
-    needs: package
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -46,17 +28,10 @@ jobs:
           set -euo pipefail
           tag='macos-v0.2.1-beta.34'
           source_sha='034b4e07d3f4430d74d6e00fd07740ba08eba77a'
-          gh run download "$GITHUB_RUN_ID" --name mac-beta34-release-assets --dir dist
+          gh run download 51071693094 --name mac-beta34-release-assets --dir dist
           (cd dist; sha256sum -c SHA256SUMS.txt)
-          if gh release view "$tag" --json isDraft,targetCommitish > existing.json 2>/dev/null; then
-            python3 - "$source_sha" <<'PY'
-          import json,sys
-          r=json.load(open('existing.json'))
-          assert r['isDraft'] and r['targetCommitish']==sys.argv[1], 'Refusing to change a public or different-source release'
-          PY
-          else
-            gh release create "$tag" --target "$source_sha" --draft --prerelease --latest=false --title 'Rovunet macOS 0.2.1 Beta 34' --notes-file dist/RELEASE-NOTES.md
-          fi
+          release_id=492910707
+          gh api "repos/$GH_REPO/releases/$release_id" > draft.json
           if gh api "repos/$GH_REPO/git/ref/tags/$tag" > tag.json 2>/dev/null; then
             python3 - "$source_sha" <<'PY'
           import json,sys
@@ -64,11 +39,9 @@ jobs:
           assert obj['type']=='commit' and obj['sha']==sys.argv[1], 'Tag does not identify the accepted source'
           PY
           fi
-          gh release upload "$tag" --clobber dist/*.pkg dist/*.zip dist/UPDATE-MANIFEST.json dist/README-RELEASE-FA.txt dist/SHA256SUMS.txt
-          gh api "repos/$GH_REPO/releases/tags/$tag" > draft.json
           python3 - "$source_sha" <<'PY'
           import hashlib,json,pathlib,sys
-          r=json.load(open('draft.json'));assert r['draft'] and r['prerelease'] and r['target_commitish']==sys.argv[1]
+          r=json.load(open('draft.json'));assert r['draft'] and r['prerelease'] and r['target_commitish']==sys.argv[1] and r['tag_name']=='macos-v0.2.1-beta.34'
           expected={p.name:p for p in pathlib.Path('dist').iterdir() if p.name!='RELEASE-NOTES.md'}
           assets={a['name']:a for a in r['assets']}
           assert assets.keys()==expected.keys(),(assets.keys(),expected.keys())
@@ -77,7 +50,7 @@ jobs:
               a=assets[name];assert a['state']=='uploaded' and a['size']==p.stat().st_size and a['digest']==digest,name
           print('All draft assets verified against GitHub digests.')
           PY
-          gh release edit "$tag" --draft=false --prerelease --latest=false
+          gh api --method PATCH "repos/$GH_REPO/releases/$release_id" -F draft=false -F prerelease=true -f make_latest=false > patch-result.json
           gh api "repos/$GH_REPO/releases/tags/$tag" > published.json
           gh api "repos/$GH_REPO/git/ref/tags/$tag" > published-tag.json
           python3 - "$source_sha" <<'PY'
