@@ -44,5 +44,5 @@ public sealed class Palette
         Color Lift(double a)=>Color.FromRgb((byte)(color.R+(255-color.R)*a),(byte)(color.G+(255-color.G)*a),(byte)(color.B+(255-color.B)*a));
         return new LinearGradientBrush{StartPoint=new RelativePoint(0,0,RelativeUnit.Relative),EndPoint=new RelativePoint(.7,1,RelativeUnit.Relative),GradientStops=[new GradientStop(Lift(Dark?.065:.05),0),new GradientStop(color,1)]};
     }
-    public IBrush Backdrop=>Black?this["Bg"]:new LinearGradientBrush{StartPoint=new RelativePoint(0,0,RelativeUnit.Relative),EndPoint=new RelativePoint(.8,1,RelativeUnit.Relative),GradientStops=[new GradientStop(Color.Parse(Dark?"#344264":"#EAE7F7"),0),new GradientStop(Color.Parse(Dark?"#23324A":"#F6F5FC"),.4),new GradientStop(Color.Parse(Dark?"#1B263D":"#EAEFF8"),1)]};
+    public IBrush Backdrop=>Black?this["Bg"]:new LinearGradientBrush{StartPoint=new RelativePoint(0,0,RelativeUnit.Relative),EndPoint=new RelativePoint(.8,1,RelativeUnit.Relative),GradientStops=[new GradientStop(Color.Parse(Dark?"#1E2129":"#F2F1F5"),0),new GradientStop(Color.Parse(Dark?"#191B22":"#F5F5F7"),.4),new GradientStop(Color.Parse(Dark?"#15171D":"#F5F5F7"),1)]};
 }
