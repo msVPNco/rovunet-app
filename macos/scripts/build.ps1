@@ -91,6 +91,18 @@ if(!$SkipNativeBuild){
     & $Python (Join-Path $PSScriptRoot 'prepare-native-extensions.py') --rid $Rid --downloads $CacheRoot
     if($LASTEXITCODE -ne 0){throw 'Native extension preparation failed'}
 }
+if($IsMacOS){
+    # Archive extraction by stream copy does not preserve Unix execute bits.
+    foreach($relative in @('xray','naive','slipstream-client','tor/tor','tor/pluggable_transports/lyrebird')){
+        & /bin/chmod 755 (Join-Path $engineRoot $relative)
+        if($LASTEXITCODE -ne 0){throw "Cannot make engine executable: $relative"}
+    }
+    # Relocation changed Mach-O load commands. Sign before testing and hashing.
+    foreach($relative in @('lib/libcrypto.3.dylib','lib/libssl.3.dylib','slipstream-client')){
+        & /usr/bin/codesign --force --sign - (Join-Path $engineRoot $relative)
+        if($LASTEXITCODE -ne 0){throw "Cannot sign relocated engine file: $relative"}
+    }
+}
 & (Join-Path $PSScriptRoot 'write-engine-manifest.ps1') -EngineRoot $engineRoot -Rid $Rid
 Push-Location $macRoot
 try {
