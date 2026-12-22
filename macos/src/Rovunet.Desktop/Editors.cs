@@ -13,8 +13,8 @@ public sealed partial class MainWindow
     {
         var panel=Page();panel.Children.Add(Label(L.Text("CHOOSE_CONNECTION_TYPE"),16));
         void Section(string key,string[] names){panel.Children.Add(Label(L.Text(key),13,"Muted"));var choices=new WrapPanel();foreach(string name in names){var b=ActionButton("ADD",()=>NewProfile(name));b.Content=name;b.MinWidth=145;b.MinHeight=52;choices.Children.Add(b);}panel.Children.Add(Card(choices));}
-        Section("WEB_TCP_PATHS",["REALITY","XHTTP","VLESS WS","VLESS Encryption","gRPC","HTTPUpgrade","SSH","SOCKS5","Trojan","VMess","Shadowsocks","Shadowsocks 2022","AnyTLS","Mieru","NaiveProxy","Tor"]);
-        Section("DNS_FAMILIES",["DNSTT","NoizDNS","VayDNS","Soar","Slipstream","DoH"]);Section("UDP_PATHS",["Hysteria2","Hysteria2 hopping","WireGuard","AmneziaWG","TUIC","mKCP"]);Navigate("ADD_MANUAL",panel);
+        Section("WEB_TCP_PATHS",["REALITY","XHTTP","VLESS WS","VLESS Encryption","gRPC","HTTPUpgrade","SSH","SOCKS5","Trojan","VMess","Shadowsocks","Shadowsocks 2022","AnyTLS","Mieru","TrustTunnel","NaiveProxy","Tor"]);
+        Section("DNS_FAMILIES",["DNSTT","NoizDNS","VayDNS","Soar","Slipstream","DoH"]);Section("UDP_PATHS",["Hysteria2","Hysteria2 hopping","WireGuard","AmneziaWG","TUIC","TrustTunnel QUIC","mKCP"]);Navigate("ADD_MANUAL",panel);
     }
     void NewProfile(string kind)
     {
@@ -24,6 +24,7 @@ public sealed partial class MainWindow
         string transport=kind switch{"REALITY" or "VLESS Encryption"=>"tcp","XHTTP"=>"xhttp","gRPC"=>"grpc","HTTPUpgrade"=>"httpupgrade","mKCP"=>"kcp",_=>"ws"};string security=kind=="REALITY"?"reality":transport=="kcp"?"none":"tls";
         string raw=kind switch{
             "AnyTLS"=>"anytls://draft@server.example.invalid:443?sni=server.example.invalid#AnyTLS",
+            "TrustTunnel" or "TrustTunnel QUIC"=>"trusttunnel://draft:draft@server.example.invalid:443?sni=server.example.invalid&quic="+(kind=="TrustTunnel QUIC"?"true":"false")+"#"+Uri.EscapeDataString(kind),
             "TUIC"=>"tuic://00000000-0000-4000-8000-000000000001:draft@server.example.invalid:443?sni=server.example.invalid#TUIC",
             "Mieru"=>"mierus://draft:draft@server.example.invalid?profile=Mieru&port=8443&protocol=TCP#Mieru",
             "Trojan"=>"trojan://draft@server.example.invalid:443#Trojan",

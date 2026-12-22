@@ -1,0 +1,1 @@
+TrustTunnel helper: MetaCubeX/mihomo at 3f27ef39f8c96bbfbc8b0b9bb10f5c9ef60149d8; upstream patch 6780eeeb27c7eda5e79a6310a4f7f91ba7cb725d; Go 1.27.3. Port of Rovunet Windows Preview 20. See macos/native/trust22/BUILDING.md and corresponding source archive.

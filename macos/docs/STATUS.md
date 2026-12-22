@@ -171,3 +171,6 @@ Owner explicitly authorized publication: macos-v0.1.8-beta is public prerelease 
 ### Build 31 update delivery
 
 Build 31 update delivery contains both macOS installers and an architecture-aware update manifest. The app now identifies itself as 0.2.1-beta.31.
+
+## Beta 34 candidate (unvalidated)
+Exact starting commit: 26a7f1d7950bfba75e4a0da667660a2fc6f27084. Candidate implements source-scoped country filters, contextual wide UI, bounded TCP quick probes, TrustTunnel HTTP/2 and QUIC HTTP/3 parser, manual editor and a pinned native helper. Release and native acceptance remain blocked until the exact build is tested. TrustTunnel TUN is explicitly blocked pending privileged acceptance; no Free credential or signing identity is generated.

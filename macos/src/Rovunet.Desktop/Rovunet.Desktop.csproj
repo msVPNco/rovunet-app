@@ -6,7 +6,7 @@
     <PackageReference Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
     <PackageReference Include="ZXing.Net" Version="0.16.11" />
-    <Reference Include="BouncyCastle.Cryptography"><HintPath>../../../BouncyCastle.Cryptography.dll</HintPath></Reference>
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>RovunetFreeEd25519PublicKey</_Parameter1>
       <_Parameter2>$(RovunetFreePublicKey)</_Parameter2>

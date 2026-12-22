@@ -21,7 +21,7 @@ public sealed partial class MainWindow
     /// <see cref="Profile.CountryCode"/>; a stored row from an older build is
     /// re-read from its name. Never derived from the server address.
     /// </summary>
-    static string CountryOf(Profile profile)=>profile.CountryCode.Length>0?profile.CountryCode:CountryTag.From(profile.Name);
+    static string CountryOf(Profile profile)=>CountryTag.Knows(profile.CountryCode)?profile.CountryCode.ToUpperInvariant():CountryTag.From(profile.Name);
 
     string CountryName(string code)=>code.Length==0?L.Text("COUNTRY_UNKNOWN"):CountryTag.NameOf(code,CultureInfo.CurrentUICulture) is {Length:>0} name?name:code.ToUpperInvariant();
 
@@ -45,9 +45,39 @@ public sealed partial class MainWindow
     static bool CountryMatch(Profile profile,string code)
         =>CountryOf(profile)==(code==UnknownCountry?"":code);
 
+    bool CollectionCountryMatches(string key,Profile profile)
+        =>(!FilterActive||CountryMatch(profile,data.CountryFilter))
+        &&(!data.CollectionCountryFilters.TryGetValue(key,out var code)||CountryMatch(profile,code));
+
     bool CollectionCountryVisible(string key,Profile profile)
-        =>!data.CollectionCountryFilters.TryGetValue(key,out var code)
-        ||CountryMatch(profile,code)||profile.Id==activeId||profile.Id==connectingId;
+        =>CollectionCountryMatches(key,profile)||profile.Id==activeId||profile.Id==connectingId;
+
+    List<Profile> CollectionProbeMembers(string key,IEnumerable<Profile> profiles)
+        =>profiles.Where(p=>CollectionCountryMatches(key,p)).ToList();
+
+    void SetSourceCountryFilter(IEnumerable<string> sourceIds,string code)
+    {
+        Commit(d=>{
+            d.CountryFilter="";
+            foreach(string source in sourceIds){
+                string key="sub:"+source;
+                if(code.Length==0)d.CollectionCountryFilters.Remove(key);
+                else d.CollectionCountryFilters[key]=code;
+            }
+        });
+        BuildCards();
+    }
+
+    // Display fallback names only. Explicit user/provider names and stored IDs/URLs remain unchanged.
+    string CollectionDisplayName(Profile first,IReadOnlyList<Profile> allMembers)
+    {
+        string name=first.CollectionName.Length>0?first.CollectionName:first.Name;
+        var subscription=data.Subscriptions.FirstOrDefault(s=>s.Id==first.SourceId);
+        if(subscription==null||!Uri.TryCreate(subscription.Url,UriKind.Absolute,out var uri)
+            ||!string.Equals(name,uri.IdnHost,StringComparison.OrdinalIgnoreCase))return name;
+        var codes=allMembers.Select(CountryOf).Distinct(StringComparer.Ordinal).ToArray();
+        return codes.Length==1&&codes[0].Length>0?CountryChipText(codes[0]):name;
+    }
 
     void CountryMenu(ContextMenu menu,string key,IReadOnlyList<Profile> group)
     {

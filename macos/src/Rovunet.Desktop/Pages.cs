@@ -236,7 +236,8 @@ public sealed partial class MainWindow
                 var review=MacPanelStatus.ReadFeed(uri,payload.Body);RecordImportReview(review);if(review.Profiles.Count==0)throw new SafeError("NO_SUPPORTED_IMPORT");
                 if(review.RequiresConsent&&!await Confirm(ImportReviewSummary(review)+"\n\n"+L.Text("MAC_IMPORT_ACCEPT_PARTIAL"),cancellation.Token)){subscriptionUpdates[source]="cancelled";return;}
                 var status=await ReadPanelStatus(uri,cancellation.Token);
-                var plan=PrepareSubscription(uri,review,sub.Name,SubscriptionUsage20.Parse(payload.UserInfo,payload.Body,payload.Date),ProviderTitle(payload.Body),status,payload);
+                string provider=SubscriptionInput.ProviderName(payload.Title);if(provider.Length==0)provider=ProviderTitle(payload.Body);
+                var plan=PrepareSubscription(uri,review,sub.Name,SubscriptionUsage20.Parse(payload.UserInfo,payload.Body,payload.Date),provider,status,payload);
                 if(!await ApplySubscription(plan,cancellation.Token)){subscriptionUpdates[source]="cancelled";return;}
                 bool stale=MacPanelStatus.IsV2Feed(uri)&&status==null;subscriptionUpdates[source]=stale?"stale":"success";message=L.Text(stale?"MAC_STATUS_STALE":"SUBSCRIPTION_UPDATED");messageTone=stale?"Yellow":"Green";
             }catch(OperationCanceledException){subscriptionUpdates[source]="cancelled";throw;}
@@ -257,8 +258,8 @@ public sealed partial class MainWindow
                 var countries=paths.GroupBy(CountryOf).Select(group=>(Code:group.Key,Count:group.Count()))
                     .OrderBy(group=>group.Code.Length==0).ThenBy(group=>CountryName(group.Code),StringComparer.CurrentCulture).ToList();
                 var chips=new StackPanel{Orientation=Orientation.Horizontal,Spacing=6,FlowDirection=L.Direction};
-                chips.Children.Add(SourceChip("",L.Text("COUNTRY_ALL"),paths.Count));
-                foreach(var (code,count) in countries)chips.Children.Add(SourceChip(code,CountryChipText(code),count));
+                chips.Children.Add(SourceChip(sources,"",L.Text("COUNTRY_ALL"),paths.Count));
+                foreach(var (code,count) in countries)chips.Children.Add(SourceChip(sources,code.Length==0?UnknownCountry:code,CountryChipText(code),count));
                 body.Children.Add(new ScrollViewer{Content=chips,HorizontalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,VerticalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,Name="SourceCountries"});
                 // Fastest measured paths from this source first; unmeasured paths keep their order below.
                 var fastest=paths.Select(profile=>(Profile:profile,Measurement:DisplayedMeasurement(profile)))
@@ -284,17 +285,17 @@ public sealed partial class MainWindow
         Navigate("PUBLIC_SOURCES",p);
     }
 
-    /// <summary>Country chip on the free-source sheet: filters the home list and returns to it.</summary>
-    Button SourceChip(string code,string label,int count)
+    /// <summary>Country chip on the free-source sheet: filters only this source and returns home.</summary>
+    Button SourceChip(IReadOnlySet<string> sources,string code,string label,int count)
     {
-        bool selected=data.CountryFilter==code;
+        bool selected=sources.All(id=>data.CollectionCountryFilters.GetValueOrDefault("sub:"+id,"")==code);
         var button=new Button{Content=label+" · "+count,Name="SourceCountryChip",Tag=code,MinHeight=34,Padding=new(12,4),CornerRadius=new(17),FontSize=12,Margin=new(0),FlowDirection=L.Direction};
         button.Foreground=selected?Tone("OnAccent"):Tone("Ink");
         ButtonSurface(button,selected?Tone("Accent"):palette.Glass("Soft"),button.Foreground!);
         button.BorderBrush=selected?Tone("Accent"):Tone("Outline");button.BorderThickness=new(1);
         Avalonia.Automation.AutomationProperties.SetName(button,label);
         Avalonia.Automation.AutomationProperties.SetHelpText(button,label);
-        button.Click+=(_,_)=>{SetCountryFilter(selected?"":code);GoHome();};
+        button.Click+=(_,_)=>{SetSourceCountryFilter(sources,selected?"":code);GoHome();};
         return button;
     }
 

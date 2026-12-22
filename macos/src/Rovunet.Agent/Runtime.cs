@@ -29,6 +29,7 @@ public sealed class Runtime(bool probeOnly = false) : IDisposable
         profile = MacProtocols.Single(profile.Raw);
         if(tlsCertificatePin.Length>0&&!MacTlsPolicy.Supports(profile.Raw))throw new SafeError("MAC_TLS_EXCEPTION_INVALID");
         if (!profile.CanConnect) throw new SafeError(profile.BlockReason);
+        if(systemTun&&profile.Protocol=="TrustTunnel")throw new SafeError("TRUST_TUN_UNVERIFIED");
         if(systemTun&&MacProtocols.Extended(profile.Raw)?.Protocol=="DoH · DNS only")throw new SafeError("DNS_ONLY_NOT_VPN");
         if(TransportPlan.UsesNaive(profile.Raw)||SshHostKey.Required(profile))probeBudget=TimeSpan.FromSeconds(25);
         string exe = EnginePaths.Require("xray");
@@ -48,7 +49,7 @@ public sealed class Runtime(bool probeOnly = false) : IDisposable
             first.Start();httpPort=((IPEndPoint)first.LocalEndpoint).Port;
             second.Start();socksPort=((IPEndPoint)second.LocalEndpoint).Port;
             job = new ProcessJob();
-            int helperPort = 0, upstreamPort = 0;
+            int helperPort = 0, upstreamPort = 0;string helperUser="",helperPassword="";
             if(MacProtocols.Extended(profile.Raw)?.Protocol=="Tor"){
                 var reserved=new TcpListener(IPAddress.Loopback,0);reserved.Start();helperPort=((IPEndPoint)reserved.LocalEndpoint).Port;reserved.Stop();
                 string directory=Path.Combine(OperatingSystem.IsMacOS()?PrivateStore.Root:Path.GetTempPath(),"tor-session-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(directory);if(!OperatingSystem.IsWindows())File.SetUnixFileMode(directory,UnixFileMode.UserRead|UnixFileMode.UserWrite|UnixFileMode.UserExecute);
@@ -57,11 +58,13 @@ public sealed class Runtime(bool probeOnly = false) : IDisposable
                 while(await transport.StandardOutput.ReadLineAsync(bootstrap.Token) is {} line){if(line.Contains("Bootstrapped 100%",StringComparison.Ordinal)){ready=true;break;}if(transport.HasExited)break;}if(!ready)throw new SafeError("TOR_BOOTSTRAP_FAILED");_=Drain(transport.StandardOutput);transport.EnableRaisingEvents=true;transport.Exited+=OnCoreExit;probeBudget=TimeSpan.FromSeconds(40);
             }
             var extendedProtocol=MacProtocols.Extended(profile.Raw)?.Protocol;
-            if(extendedProtocol is "AnyTLS" or "Mieru" or "TUIC"){
+            if(extendedProtocol is "AnyTLS" or "Mieru" or "TUIC" or "TrustTunnel"){
+                bool trust=extendedProtocol=="TrustTunnel";
+                if(trust){helperUser=Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();helperPassword=Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();}
                 var reserved=new TcpListener(IPAddress.Loopback,0);reserved.Start();helperPort=((IPEndPoint)reserved.LocalEndpoint).Port;reserved.Stop();
-                transport=EngineProcess.Start(new ProcessStartInfo(EnginePaths.Require("rovunet-extra")){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true})??throw new SafeError("CORE_START_FAILED");job.Assign(transport);_=Drain(transport.StandardError);
-                await transport.StandardInput.WriteAsync(MacSupplemental.Runtime(profile,helperPort).AsMemory(),ct);transport.StandardInput.Close();using var started=CancellationTokenSource.CreateLinkedTokenSource(ct);started.CancelAfter(TimeSpan.FromSeconds(30));
-                if(await ReadStatusLine(transport.StandardOutput,started.Token)!="ROVUNET_EXTRA_READY")throw new SafeError("CORE_START_FAILED");
+                transport=EngineProcess.Start(new ProcessStartInfo(EnginePaths.Require(trust?"rovunet-trust":"rovunet-extra")){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true})??throw new SafeError("CORE_START_FAILED");job.Assign(transport);_=Drain(transport.StandardError);
+                await transport.StandardInput.WriteAsync(MacSupplemental.Runtime(profile,helperPort,helperUser,helperPassword).AsMemory(),ct);transport.StandardInput.Close();using var started=CancellationTokenSource.CreateLinkedTokenSource(ct);started.CancelAfter(TimeSpan.FromSeconds(30));
+                if(await ReadStatusLine(transport.StandardOutput,started.Token)!=(trust?"ROVUNET_TRUST_READY":"ROVUNET_EXTRA_READY"))throw new SafeError("CORE_START_FAILED");
                 _=Drain(transport.StandardOutput);transport.EnableRaisingEvents=true;transport.Exited+=OnCoreExit;
             }
             if(extendedProtocol=="AmneziaWG"){
@@ -133,7 +136,7 @@ public sealed class Runtime(bool probeOnly = false) : IDisposable
             }
             var statsReservation=new TcpListener(IPAddress.Loopback,0);statsReservation.Start();statsPort=((IPEndPoint)statsReservation.LocalEndpoint).Port;statsReservation.Stop();
             string tunUser=systemTun?Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant():"",tunPassword=systemTun?Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant():"";
-            string config = MacProtocols.Runtime(profile, httpPort, socksPort, helperPort,statsPort,tunUser,tunPassword,tlsCertificatePin);
+            string config = MacProtocols.Runtime(profile, httpPort, socksPort, helperPort,statsPort,tunUser,tunPassword,tlsCertificatePin,helperUser,helperPassword);
             IPAddress[] tunPeers=[];
             if(systemTun){var prepared=await MacTunBootstrap.PrepareWithPeers(config,ct);config=prepared.Config;tunPeers=prepared.Peers;}
             first.Stop(); second.Stop();

@@ -41,7 +41,7 @@ public static class QuickPing
             if(string.IsNullOrWhiteSpace(host)||server?["port"] is not {} portNode||!int.TryParse(portNode.ToString(),out int port)||port is <1 or >65535)return null;
             string network=outbound["streamSettings"]?["network"]?.ToString()??"";
             string protocol=outbound["protocol"]?.ToString()??"";
-            bool udp=ext?.Protocol is "AmneziaWG" or "WireGuard"||network is "quic" or "kcp" or "hysteria" or "hysteria2"||protocol is "wireguard" or "hysteria2" or "tuic"||settings?["transport"]?.ToString().Equals("UDP",StringComparison.OrdinalIgnoreCase)==true;
+            bool udp=(ext?.Protocol=="TrustTunnel"&&settings?["quic"]?.GetValue<bool>()==true)||ext?.Protocol is "AmneziaWG" or "WireGuard"||network is "quic" or "kcp" or "hysteria" or "hysteria2"||protocol is "wireguard" or "hysteria2" or "tuic"||settings?["transport"]?.ToString().Equals("UDP",StringComparison.OrdinalIgnoreCase)==true;
             return new(host.Trim('[',']'),port,!udp);
         }catch{return null;}
     }

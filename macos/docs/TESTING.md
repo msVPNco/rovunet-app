@@ -177,3 +177,6 @@ GitHub independently returns draft=false, prerelease=true, five uploaded assets.
 ### Build 31 update delivery
 
 Build 31 update delivery: update fixtures 57/57, Apple Silicon local network checks 29/29, both package payloads match staging. Intel was cross-built; no physical Intel runtime test.
+
+## Beta 34 candidate tests
+New deterministic fixtures: source country scoping (unrelated source remains visible), bounded TCP probe concurrency 12 and no dropped attempts, TrustTunnel parser/editor/HTTP2/QUIC distinction, secure authenticated loopback and verification refusal. Go relay tests ported from Windows Preview 20. These additions are test definitions, not passing evidence until the exact CI run completes.

@@ -11,7 +11,7 @@ mkdir -p "$out"
 mac="$app/Contents/MacOS"
 entitlements="$app/Contents/Resources/Rovunet.entitlements"
 while IFS= read -r -d '' library; do codesign --force --timestamp --options runtime --sign "$identity" "$library"; done < <(find "$mac" -type f -name '*.dylib' -print0)
-for name in xray naive rovunet-transports rovunet-supervisor slipstream-client rovunet-awg rovunet-openvpn rovunet-tun rovunet-extra rovunet-slip-trust tor/tor tor/pluggable_transports/lyrebird; do codesign --force --timestamp --options runtime --sign "$identity" "$mac/engines/$name"; done
+for name in xray naive rovunet-transports rovunet-supervisor slipstream-client rovunet-awg rovunet-openvpn rovunet-tun rovunet-extra rovunet-trust rovunet-slip-trust tor/tor tor/pluggable_transports/lyrebird; do codesign --force --timestamp --options runtime --sign "$identity" "$mac/engines/$name"; done
 codesign --verify --strict -R='anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists' "$mac/engines/rovunet-tun"
 # Re-signing changes the client's CDHash: recreate its embedded helper policy
 # after signing so upgrading the helper authorizes exactly the shipped client.

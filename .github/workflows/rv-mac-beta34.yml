@@ -1,0 +1,122 @@
+name: Rovunet macOS Beta 34 review
+on:
+  push:
+    branches: [macos/beta34-test]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rovunet-mac-beta34-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native:
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            rid: osx-arm64
+          - runner: macos-15-intel
+            rid: osx-x64
+    runs-on: ${{ matrix.runner }}
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          dotnet-version: '10.0.403'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+          cache: false
+      - name: Compile and test managed fixtures
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $out=Join-Path $PWD 'macos/artifacts/ci/${{ matrix.rid }}'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          foreach($suite in @('Tests','ProxyTests','SharedRegression','UpdateTests','UiTests','ProtocolTests','FeedTests')) {
+            dotnet run --project "macos/tests/Rovunet.$suite" -c Release -- $out
+            if($LASTEXITCODE -ne 0){throw "Failed: $suite"}
+          }
+          dotnet run --project macos/tests/Rovunet.QuickPingTests -c Release
+          if($LASTEXITCODE -ne 0){throw 'Quick ping fixtures failed'}
+      - name: Build native engines and run TrustTunnel encrypted relay tests
+        shell: pwsh
+        run: ./macos/scripts/build.ps1 -Rid '${{ matrix.rid }}' -Dotnet dotnet -Go go -Python python3
+      - name: Validate native protocol and network fixtures
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $rid='${{ matrix.rid }}'
+          $out=Join-Path $PWD "macos/artifacts/ci/$rid"
+          $engines=Join-Path $PWD "macos/engines/$rid"
+          dotnet run --project macos/tests/Rovunet.ProtocolTests -c Release -- $out $engines
+          if($LASTEXITCODE -ne 0){throw 'Native protocol fixtures failed'}
+          foreach($suite in @('NetworkTests','DnsTests')){
+            dotnet run --project "macos/tests/Rovunet.$suite" -c Release -- $engines $out
+            if($LASTEXITCODE -ne 0){throw "Failed: $suite"}
+          }
+      - name: Build desktop with existing approved distributable Free metadata
+        shell: pwsh
+        env:
+          ROVUNET_FREE_PUBLIC_JSON: ${{ secrets.ROVUNET_FREE_PUBLIC_JSON }}
+        run: |
+          $ErrorActionPreference='Stop'
+          if([string]::IsNullOrWhiteSpace($env:ROVUNET_FREE_PUBLIC_JSON)){throw 'Existing approved Free metadata missing; do not create incomplete installer'}
+          $free=$env:ROVUNET_FREE_PUBLIC_JSON|ConvertFrom-Json
+          if([Convert]::FromBase64String($free.aes_key_base64).Length -ne 32 -or [Convert]::FromBase64String($free.public_key_base64).Length -notin @(32,44) -or !$free.key_id -or $free.catalog_address -notmatch '^https://raw\.githubusercontent\.com/msVPNco/.+/catalog\.json$'){throw 'Free metadata invalid'}
+          $env:RovunetFreePublicKey=$free.public_key_base64
+          $env:RovunetFreeAesKey=$free.aes_key_base64
+          $env:RovunetFreeCatalogAddress=$free.catalog_address
+          $env:RovunetFreeKeyId=$free.key_id
+          $rid='${{ matrix.rid }}'
+          $out=Join-Path $PWD "macos/artifacts/production/$rid"
+          dotnet publish macos/src/Rovunet.Desktop/Rovunet.Desktop.csproj -c Release -r $rid --self-contained true -p:UseAppHost=true -p:PublishTrimmed=false -p:PublishSingleFile=false -o $out --nologo
+          if($LASTEXITCODE -ne 0){throw 'Free-enabled desktop publish failed'}
+          Copy-Item "$out/*" "macos/artifacts/bundles/$rid/Rovunet.app/Contents/MacOS" -Recurse -Force
+          '{"metadata_present":true,"live_free_test":false}' | Set-Content "macos/artifacts/ci/$rid/free-metadata.json"
+      - name: Prepare ad-hoc signed review disk image (not notarized)
+        shell: bash
+        run: |
+          set -euo pipefail
+          rid='${{ matrix.rid }}'
+          app="macos/artifacts/bundles/$rid/Rovunet.app"
+          mac="$app/Contents/MacOS"
+          ent="macos/packaging/Rovunet.entitlements"
+          while IFS= read -r -d '' f; do
+            if [[ "$f" != "$mac/Rovunet" && "$f" != "$mac/Rovunet.Agent" ]] && file -b "$f" | grep -q 'Mach-O'; then
+              codesign --force --sign - "$f"
+            fi
+          done < <(find "$mac" -type f -print0)
+          bash macos/scripts/write-engine-manifest.sh "$mac/engines" "$rid"
+          codesign --force --sign - --entitlements "$ent" "$mac/Rovunet.Agent"
+          codesign --force --sign - --entitlements "$ent" "$app"
+          codesign --verify --deep --strict "$app"
+          file "$mac/Rovunet" "$mac/engines/rovunet-trust" | tee "macos/artifacts/ci/$rid/architecture.txt"
+          "$mac/engines/xray" version
+          mkdir -p "macos/artifacts/review/$rid" "macos/artifacts/dmg-stage/$rid"
+          ditto "$app" "macos/artifacts/dmg-stage/$rid/Rovunet.app"
+          ln -s /Applications "macos/artifacts/dmg-stage/$rid/Applications"
+          hdiutil create -volname "Rovunet Beta 34 Review" -srcfolder "macos/artifacts/dmg-stage/$rid" -ov -format UDZO "macos/artifacts/review/$rid/Rovunet-0.2.1-beta.34-$rid-review.dmg"
+          hdiutil verify "macos/artifacts/review/$rid/Rovunet-0.2.1-beta.34-$rid-review.dmg"
+          cp "macos/artifacts/trust22-corresponding-source-$rid.zip" "macos/artifacts/review/$rid/"
+          (cd "macos/artifacts/review/$rid"; shasum -a 256 *.dmg *.zip > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: mac-beta34-evidence-${{ matrix.rid }}
+          path: macos/artifacts/ci/${{ matrix.rid }}
+          if-no-files-found: warn
+          retention-days: 7
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mac-beta34-review-${{ matrix.rid }}
+          path: macos/artifacts/review/${{ matrix.rid }}
+          if-no-files-found: error
+          retention-days: 7

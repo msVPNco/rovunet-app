@@ -19,7 +19,7 @@ public sealed partial class MainWindow
                 "multiplexing"=>["","MULTIPLEXING_OFF","MULTIPLEXING_LOW","MULTIPLEXING_MIDDLE","MULTIPLEXING_HIGH"],
                 "handshake-mode"=>["","HANDSHAKE_DEFAULT","HANDSHAKE_STANDARD","HANDSHAKE_NO_WAIT"],
                 "congestion_control"=>["","cubic","new_reno","bbr"],
-                "udp_relay_mode"=>["","native","quic"],_=>null};
+                "udp_relay_mode"=>["","native","quic"],"quic"=>["false","true"],_=>null};
             if(supported!=null){var select=Choice(target,LabelKey(key),supported,value);values[key]=()=>select.SelectedItem?.ToString()??"";}
             else if(key=="method"){
                 var choice=Choice(target,"SHADOWSOCKS_METHOD",["2022-blake3-aes-128-gcm","2022-blake3-aes-256-gcm","2022-blake3-chacha20-poly1305"],value);values[key]=()=>choice.SelectedItem?.ToString()??"";

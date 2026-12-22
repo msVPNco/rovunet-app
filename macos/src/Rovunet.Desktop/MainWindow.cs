@@ -53,6 +53,7 @@ public sealed partial class MainWindow : Window
     long connectedTick,lastProbeTick;
     DateTimeOffset lastTick=DateTimeOffset.UtcNow;
     TextBlock statusText=null!,statusDetail=null!,statusTraffic=null!,notice=null!,heroTitle=null!,heroDetail=null!;
+    TextBlock wideState=null!,widePath=null!,wideTraffic=null!;
     Border hero=null!,sidebar=null!;
     Border heroSpacer=null!;
     Button heroPower=null!;
@@ -148,23 +149,45 @@ public sealed partial class MainWindow : Window
         host=new ContentControl{HorizontalContentAlignment=HorizontalAlignment.Stretch,VerticalContentAlignment=VerticalAlignment.Stretch,ClipToBounds=true};Grid.SetRow(host,2);main.Children.Add(host);
         cards=new StackPanel{Margin=new(24,10,24,100),Spacing=0,FlowDirection=L.Direction};homeScroll=new ScrollViewer{Content=cards,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         heroSpacer=new Border{Height=0,IsHitTestVisible=false};
-        homeScroll.ScrollChanged+=(_,_)=>{if(currentBody==null){double collapse=Math.Clamp(homeScroll.Offset.Y,0,48),fraction=collapse/48,size=96-48*fraction;hero.Height=128-collapse;heroSpacer.Height=collapse;heroPower.MinWidth=heroPower.MinHeight=heroPower.Width=heroPower.Height=size;heroPower.CornerRadius=new(size/2);powerRing.Width=powerRing.Height=size+12;powerRing.CornerRadius=new((size+12)/2);if(heroPower.Content is ShapePath powerIcon){powerIcon.Width=powerIcon.Height=40-18*fraction;}heroPowerColumn.Width=new(120-48*fraction);heroTitle.FontSize=24-4*fraction;heroDetailLine.IsVisible=fraction<.9;}};
+        homeScroll.ScrollChanged+=(_,_)=>UpdateHeroGeometry();
         var home=new Grid{FlowDirection=FlowDirection.LeftToRight};home.Children.Add(homeScroll);
-        var add=IconButton("ADD","M12,2 V22 M2,12 H22",ShowAddHub,64);add.Name="AddButton";ButtonSurface(add,Tone("AddSurface"),Brush.Parse("#252C46"));add.CornerRadius=new(22);add.HorizontalAlignment=HorizontalAlignment.Right;add.VerticalAlignment=VerticalAlignment.Bottom;add.Margin=new(0,0,26,18);home.Children.Add(add);
+        var add=IconButton("ADD","M12,2 V22 M2,12 H22",ShowAddHub,64);add.Name="AddButton";ButtonSurface(add,Tone("AddSurface"),Brush.Parse("#252C46"));add.CornerRadius=new(22);add.BorderBrush=Tone("Accent");add.BorderThickness=new(1);add.HorizontalAlignment=HorizontalAlignment.Right;add.VerticalAlignment=VerticalAlignment.Bottom;add.Margin=new(0,0,26,18);home.Children.Add(add);
         addAnchor=add;
         host.Content=currentBody??home;
         var status=BuildStatus();status.ZIndex=10;Grid.SetRow(status,3);main.Children.Add(status);Content=shell;
         BuildCards();UpdateStatus();UpdateWidth();InstallNativeMenu();
     }
-    void UpdateWidth(){if(shell==null)return;shell.ColumnDefinitions[0].Width=new(Compact?0:260);sidebar.IsVisible=!Compact;if(headerIdentity!=null&&currentBody==null)headerIdentity.Content=Compact?Brand():Label(L.Text("HOME"),24);}
+    void UpdateWidth(){
+        if(shell==null)return;
+        bool showContext=!Compact&&currentBody==null;
+        shell.ColumnDefinitions[0].Width=new(showContext?260:0);sidebar.IsVisible=showContext;
+        if(headerIdentity!=null&&currentBody==null)headerIdentity.Content=Brand();
+        UpdateHeroGeometry();
+    }
+    void UpdateHeroGeometry()
+    {
+        if(hero==null||heroPower==null||homeScroll==null||currentBody!=null)return;
+        double collapse=Math.Clamp(homeScroll.Offset.Y,0,48),fraction=collapse/48;
+        double expanded=Compact?96:124,size=expanded-(expanded-48)*fraction;
+        hero.Height=(Compact?128:160)-((Compact?48:80)*fraction);
+        heroSpacer.Height=collapse;
+        heroPower.MinWidth=heroPower.MinHeight=heroPower.Width=heroPower.Height=size;
+        heroPower.CornerRadius=new(size/2);
+        powerRing.Width=powerRing.Height=size+12;powerRing.CornerRadius=new((size+12)/2);
+        if(heroPower.Content is ShapePath icon)icon.Width=icon.Height=(Compact?40:48)-(Compact?18:26)*fraction;
+        heroPowerColumn.Width=new(size+24);heroTitle.FontSize=(Compact?24:28)-4*fraction;
+        heroDetailLine.IsVisible=fraction<.9;
+    }
     Border BuildSidebar()
     {
         var grid=new Grid{RowDefinitions=new("Auto,*,Auto"),Background=palette.Glass("Sidebar")};
         var brand=Brand();brand.Margin=new(18,16,12,12);grid.Children.Add(brand);
-        var list=new StackPanel{Margin=new(8,0,8,0),Spacing=2};
-        list.Children.Add(NavButton("HOME",GoHome));list.Children.Add(Label(L.Text("SECTION_GENERAL"),14,"Muted"));
-        foreach(var (key,action) in new (string,Action)[]{("SETTINGS",ShowSettings),("CONNECTION_DETAILS",ShowConnectionDetails),("MANAGE_COLLECTIONS",ShowManagement),("BACKUP_EXPORT",ShowBackup),("DIAGNOSTICS",ShowDiagnostics)})list.Children.Add(NavButton(key,action));
-        list.Children.Add(Label(L.Text("NAV_TOOLS"),14,"Muted"));list.Children.Add(NavButton("DNS_SCANNER",()=>ShowScanner(Selected)));
+        var list=new StackPanel{Margin=new(12,0,12,0),Spacing=12,FlowDirection=L.Direction};
+        wideState=Label("",18);wideState.FontWeight=FontWeight.SemiBold;
+        widePath=Label("",14,"Muted");wideTraffic=Label("",14,"Muted",true);
+        list.Children.Add(Card(new StackPanel{Spacing=8,Children={wideState,widePath,wideTraffic}}));
+        list.Children.Add(ActionButton("CONNECTION_DETAILS",ShowConnectionDetails));
+        list.Children.Add(ActionButton("DNS_SCANNER",()=>ShowScanner(Selected)));
         var scroll=new ScrollViewer{Content=list,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};Grid.SetRow(scroll,1);grid.Children.Add(scroll);
         var footer=new StackPanel{Margin=new(8,0,8,12)};footer.Children.Add(NavButton("HELP",ShowHelp));footer.Children.Add(NavButton("ABOUT",ShowAbout));footer.Children.Add(Label("Rovunet "+BuildVersion.Text,10,"Muted",true));Grid.SetRow(footer,2);grid.Children.Add(footer);
         return new Border{Child=grid,BorderBrush=Tone("Outline"),BorderThickness=new(0,0,1,0)};
@@ -173,7 +196,7 @@ public sealed partial class MainWindow : Window
     {
         if(currentBody!=null)return InternalHeader();
         var grid=new Grid{ColumnDefinitions=new("*,Auto"),Margin=new(18,8,12,6),FlowDirection=FlowDirection.LeftToRight};
-        headerIdentity=new ContentControl{Content=Compact?Brand():Label(L.Text("HOME"),24),HorizontalContentAlignment=HorizontalAlignment.Stretch,VerticalContentAlignment=VerticalAlignment.Center};
+        headerIdentity=new ContentControl{Content=Brand(),HorizontalContentAlignment=HorizontalAlignment.Stretch,VerticalContentAlignment=VerticalAlignment.Center};
         grid.Children.Add(headerIdentity);
         var actions=new StackPanel{Orientation=Orientation.Horizontal,Spacing=2};
         searchAction=IconButton("SEARCH",Icons.PathFor("SEARCH"),ActivateSearch);searchAction.Name="HeaderSearch";UpdateSearchAction();actions.Children.Add(searchAction);actions.Children.Add(IconButton("SETTINGS",Icons.PathFor("SETTINGS"),ShowSettings));actions.Children.Add(More(GeneralMenu));
@@ -276,30 +299,31 @@ public sealed partial class MainWindow : Window
         foreach(var group in data.Profiles.Where(CountryVisible).OrderByDescending(p=>state.State=="connected"&&p.Id==activeId)
             .ThenByDescending(p=>p.Id==last)
             .ThenByDescending(p=>data.Pinned.Contains(p.Id)).GroupBy(p=>p.SourceId.Length>0?"sub:"+p.SourceId:p.CollectionId)){
-            var allMembers=group.ToList();
-            var members=allMembers.Where(p=>CollectionCountryVisible(group.Key,p)).ToList();
-            if(members.Count==0)members=allMembers;
+            var allMembers=data.Profiles.Where(p=>CollectionViewState.Key(p)==group.Key).ToList();
+            var members=group.Where(p=>CollectionCountryVisible(group.Key,p)).ToList();
+            var probeMembers=CollectionProbeMembers(group.Key,allMembers);
             if(members.Any(p=>freshMeasurements.Contains(p.Id)))
                 members=members.OrderByDescending(p=>state.State=="connected"&&p.Id==activeId)
                     .ThenByDescending(p=>p.Id==last).ThenBy(p=>data.Profiles.IndexOf(p)).ToList();
-            var first=members[0];string key=group.Key;bool expanded=data.Expanded.GetValueOrDefault(key,false);string toggleKey=expanded?"HIDE_PATHS":"SHOW_PATHS";var body=new StackPanel{Spacing=0};
+            var first=members.FirstOrDefault()??allMembers[0];string key=group.Key;bool expanded=data.Expanded.GetValueOrDefault(key,false);string toggleKey=expanded?"HIDE_PATHS":"SHOW_PATHS";var body=new StackPanel{Spacing=0};
             var header=new Grid{ColumnDefinitions=new("*,Auto"),MinHeight=40,Margin=new(8,3,6,3)};
-            var names=new StackPanel();names.Children.Add(new OverflowMarquee(Label(first.CollectionName.Length>0?first.CollectionName:first.Name,15),20));names.Children.Add(new OverflowMarquee(Label(L.Text(first.SourceId.Length>0?"COLLECTION_SUBSCRIPTION":"COLLECTION_MANUAL")+" · "+string.Format(L.Text("PATH_COUNT"),members.Count),11,"Muted"),16));
+            var names=new StackPanel();names.Children.Add(new OverflowMarquee(Label(CollectionDisplayName(first,allMembers),15),20));names.Children.Add(new OverflowMarquee(Label(L.Text(first.SourceId.Length>0?"COLLECTION_SUBSCRIPTION":"COLLECTION_MANUAL")+" · "+string.Format(L.Text("PATH_COUNT"),probeMembers.Count),11,"Muted"),16));
             var identity=new Grid{ColumnDefinitions=new("Auto,*")};var folder=VectorIcon(Icons.PathFor(first.SourceId.Length>0?"MANAGE_COLLECTIONS":"FOLDER"),21);folder.Margin=new(0,0,7,0);identity.Children.Add(folder);Grid.SetColumn(names,1);identity.Children.Add(names);
             var open=ActionButton(toggleKey,()=>{ToggleCollection(key);});open.Content=identity;open.HorizontalAlignment=HorizontalAlignment.Stretch;open.HorizontalContentAlignment=HorizontalAlignment.Stretch;open.Padding=new(4,0);open.MinHeight=40;header.Children.Add(open);
-            var actions=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};var toggle=IconButton(toggleKey,expanded?"M4,16 L12,8 L20,16":"M4,8 L12,16 L20,8",()=>{ToggleCollection(key);});toggle.Name="CollectionToggle";actions.Children.Add(toggle);bool testing=collectionStop!=null&&collectionTestKey==key;var test=IconButton(testing?collectionStop!.IsCancellationRequested?"CANCELLING":"STOP_TEST":"MAC_QUICK_PING",testing?"M6,6 H18 V18 H6 Z":Icons.PathFor("TEST_COLLECTION"),()=>{if(testing)StopCollectionTest();else _=TestCollection(members,tcp:true,phased:true);});if(!testing)test.Content=Label(L.Text("MAC_PING_SHORT"),11);test.Name="CollectionTest";test.IsEnabled=collectionStop==null&&!busy||testing&&!collectionStop!.IsCancellationRequested;if(testing)test.Foreground=Tone("Red");actions.Children.Add(test);var connect=IconButton("CONNECT","M12,2 V11 M6,5 A9,9 0 1 0 18,5",()=>_=ConnectCollection(members[0]));
+            var actions=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};var toggle=IconButton(toggleKey,expanded?"M4,16 L12,8 L20,16":"M4,8 L12,16 L20,8",()=>{ToggleCollection(key);});toggle.Name="CollectionToggle";actions.Children.Add(toggle);bool testing=collectionStop!=null&&collectionTestKey==key;var test=IconButton(testing?collectionStop!.IsCancellationRequested?"CANCELLING":"STOP_TEST":"MAC_QUICK_PING",testing?"M6,6 H18 V18 H6 Z":Icons.PathFor("TEST_COLLECTION"),()=>{if(testing)StopCollectionTest();else _=TestCollection(probeMembers,tcp:true,phased:true);});test.Name="CollectionTest";test.IsEnabled=probeMembers.Count>0&&collectionStop==null&&!busy||testing&&!collectionStop!.IsCancellationRequested;if(testing)test.Foreground=Tone("Red");actions.Children.Add(test);var connect=IconButton("CONNECT","M12,2 V11 M6,5 A9,9 0 1 0 18,5",()=>_=ConnectCollection(members.FirstOrDefault()??first));
             connect.Name="CollectionConnect";connect.Tag=key;collectionConnections[key]=connect;actions.Children.Add(connect);
             if(first.SourceId.Length>0){
                 var update=SubscriptionUpdateButton(first.SourceId);
                 update.Content=VectorIcon("M20,11 A8,8 0 1 0 18,17 M20,5 V11 H14",17);
                 update.Padding=new(0);actions.Children.Add(update);
             }
-            actions.Children.Add(More(()=>FilteredCollectionMenu(members,allMembers)));
+            actions.Children.Add(More(()=>FilteredCollectionMenu(probeMembers,allMembers)));
             foreach(var button in actions.Children.OfType<Button>()){
-                button.MinWidth=36;button.Width=36;button.MinHeight=40;button.Height=40;
+                button.MinWidth=36;button.Width=36;button.MinHeight=36;button.Height=36;button.Padding=new(3);button.HorizontalContentAlignment=HorizontalAlignment.Center;button.VerticalContentAlignment=VerticalAlignment.Center;
             }
             Grid.SetColumn(actions,1);header.Children.Add(actions);body.Children.Add(header);
-            var summaryLabel=Label(ResultSummary(members),11,"Muted");resultSummaries[AutomaticPathPolicy.Collection(first)]=summaryLabel;var summary=new OverflowMarquee(summaryLabel,17){Margin=new(12,0,10,3)};
+            var summaryLabel=Label(ResultSummary(probeMembers),11,"Muted");resultSummaries[AutomaticPathPolicy.Collection(first)]=summaryLabel;var summary=new OverflowMarquee(summaryLabel,17){Margin=new(12,0,10,3)};
+            if(probeMembers.Count==0)body.Children.Add(Label(L.Text("COUNTRY_NO_MATCH"),12,"Muted"));
             if(testing||expanded&&GroupMeasurements(members).Count>0)body.Children.Add(summary);
             if(testing){var progress=Label(L.Text(collectionTestPhase)+" · "+collectionTestCompleted+" / "+collectionTestTotal,11,"Muted");progress.Name="CollectionTestProgress";progress.Margin=new(18,0,14,4);body.Children.Add(progress);}
             if(first.SourceId.Length>0){
@@ -331,7 +355,7 @@ public sealed partial class MainWindow : Window
             string action=connected?"DISCONNECT":connecting?"CANCEL":"CONNECT";
             string label=L.Text(action)+(connected?" · "+L.Text(ConnectionStatusKey()):failed?" · "+L.Text("FAILED"):"");
             AutomationProperties.SetName(button,label);ToolTip.SetTip(button,label);
-            button.IsEnabled=!busy||connected||connecting;
+            button.IsEnabled=connected||connecting||!busy&&CollectionProbeMembers(key,data.Profiles.Where(p=>CollectionViewState.Key(p)==key)).Count>0;
             var background=connected?Tone("PowerSurface"):connecting?Tone("PendingSurface"):Brushes.Transparent;
             var foreground=connected||connecting?Brush.Parse("#1B263D"):Tone(failed?"Red":"Ink");
             ButtonSurface(button,background,foreground);
@@ -379,6 +403,7 @@ public sealed partial class MainWindow : Window
         heroPower.Background=state.State=="connected"?Tone("PowerSurface"):Tone("Accent");heroPower.Foreground=state.State=="connected"||palette.Dark?Brush.Parse("#1B263D"):Brushes.White;ToolTip.SetTip(heroPower,L.Text(state.State=="connected"?"DISCONNECT":state.State is "connecting" or "engine-started"?"CANCEL":"CONNECT"));
         ButtonSurface(heroPower,heroPower.Background!,heroPower.Foreground!);
         statusTraffic.Text=state.TrafficAvailable&&measuredTraffic.Length>0?measuredTraffic:"↑ — B/s   ↓ — B/s · "+L.Text("MAC_NO_FAKE_METRICS");
+        wideState.Text=statusText.Text;wideState.Foreground=statusText.Foreground;widePath.Text=state.State=="connected"?data.Profiles.FirstOrDefault(p=>p.Id==activeId)?.Name??statusDetail.Text:Selected?.Name??statusDetail.Text;wideTraffic.Text=statusTraffic.Text;
         RefreshTray();RefreshCollectionConnections();
         RefreshAppProxyPages();
     }
@@ -552,7 +577,7 @@ public sealed partial class MainWindow : Window
     }
     void ButtonSurface(Button button,IBrush background,IBrush foreground){button.Background=background;button.Foreground=foreground;foreach(string state in new[]{"PointerOver","Pressed","Disabled"}){button.Resources["ButtonBackground"+state]=background;button.Resources["ButtonForeground"+state]=foreground;button.Resources["ButtonBorderBrush"+state]=background;}}
     Button NavButton(string key,Action action){var b=ActionButton(key,action);b.Classes.Add("navigation-action");b.MinHeight=52;b.HorizontalContentAlignment=HorizontalAlignment.Stretch;b.Background=route==key?palette.Glass("Selected"):Brushes.Transparent;var row=new StackPanel{Orientation=Orientation.Horizontal,Spacing=12};row.Children.Add(VectorIcon(Icons.PathFor(key),24));row.Children.Add(Label(L.Text(key),17));b.Content=row;AutomationProperties.SetAutomationId(b,"nav:"+key);return b;}
-    Button IconButton(string key,string path,Action action,double size=44){var b=ActionButton(key,action);b.Width=b.Height=size;b.MinHeight=size;b.Padding=new(10);b.Margin=new(0);if(path=="M12,3 V5 M12,11 V13 M12,19 V21")path="M12,3 A1,1 0 1 0 12,5 A1,1 0 1 0 12,3 M12,11 A1,1 0 1 0 12,13 A1,1 0 1 0 12,11 M12,19 A1,1 0 1 0 12,21 A1,1 0 1 0 12,19";var icon=VectorIcon(path,size>64?40:24);icon.Bind(ShapePath.StrokeProperty,new Avalonia.Data.Binding("Foreground"){Source=b});b.Content=icon;return b;}
+    Button IconButton(string key,string path,Action action,double size=44){var b=ActionButton(key,action);b.Width=b.Height=size;b.MinHeight=size;b.MinWidth=size;b.Padding=new(6);b.Margin=new(0);b.HorizontalContentAlignment=HorizontalAlignment.Center;b.VerticalContentAlignment=VerticalAlignment.Center;if(path=="M12,3 V5 M12,11 V13 M12,19 V21")path="M12,3 A1,1 0 1 0 12,5 A1,1 0 1 0 12,3 M12,11 A1,1 0 1 0 12,13 A1,1 0 1 0 12,11 M12,19 A1,1 0 1 0 12,21 A1,1 0 1 0 12,19";var icon=VectorIcon(path,size>64?40:24);icon.Bind(ShapePath.StrokeProperty,new Avalonia.Data.Binding("Foreground"){Source=b});b.Content=icon;return b;}
     ShapePath VectorIcon(string geometry,double size=24,string tone="Ink",bool fill=false)=>new(){Data=Geometry.Parse(geometry),Width=size,Height=size,Stretch=Stretch.Uniform,Stroke=fill?null:Tone(tone),Fill=fill?Tone(tone):null,StrokeThickness=1.8,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
     TextBlock Label(string text,double size=14,string tone="Ink",bool technical=false)=>new(){Text=text,FontSize=size,Foreground=Tone(tone),Margin=new(2),TextWrapping=TextWrapping.Wrap,FlowDirection=technical?FlowDirection.LeftToRight:L.Direction,FontFamily=technical?L.TechnicalFont:L.Font};
     Border Card(Control child,double radius=18,Thickness? margin=null,double height=double.NaN)=>new(){Child=child,CornerRadius=new(radius),Padding=new(12),Margin=margin??new(0,6),Background=palette.Glass("Card"),BorderBrush=Tone("Outline"),BorderThickness=new(1),Height=height,BoxShadow=BoxShadows.Parse(palette.Dark?"0 6 20 0 #50020812":"0 6 20 0 #30485880")};

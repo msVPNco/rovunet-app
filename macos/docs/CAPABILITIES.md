@@ -218,3 +218,6 @@ Public assets reuse installed internal20 bytes. ARM installation/UI checks and o
 ### Build 31 update delivery
 
 Update delivery targets macOS 15+ on Apple Silicon and Intel. Intel includes rebuilt TUN/OpenVPN, with the remaining native engines inherited from the earlier Intel bundle; runtime parity is unverified.
+
+## Beta 34 candidate only
+TrustTunnel (HTTP/2 & QUIC HTTP/3): import, manual editor, separate isolated native helper and authenticated SOCKS relay wired. Native test status pending. System TUN deliberately blocked for TrustTunnel; existing TUN behavior for other protocols remains unchanged.

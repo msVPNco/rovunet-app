@@ -103,6 +103,7 @@ try {
         var germany=Importer.Single(profile.Raw.Replace("#VLESS%20WS","#Germany"));
         var france=Importer.Single(profile.Raw.Replace("#VLESS%20WS","#France"));
         var sourceState=SubscriptionMerge.Apply(new AppState{Language="en"},new Uri(PublicFeed.MahsaUrl),[germany,france],"Mahsa",null,"");
+        var separate=Importer.Single(profile.Raw.Replace("#VLESS%20WS","#Canada"));separate.CollectionId="separate";sourceState.Profiles.Add(separate);
         var storedGermany=sourceState.Profiles.Single(storedProfile=>storedProfile.Name=="Germany");
         var storedFrance=sourceState.Profiles.Single(storedProfile=>storedProfile.Name=="France");
         sourceState.Measurements[storedGermany.Id]=new(true,120,DateTimeOffset.UtcNow,"https",1,1);
@@ -121,7 +122,7 @@ try {
         Invoke(sheet,"ShowPublic");Settle(sheet);
         sheet.GetVisualDescendants().OfType<Button>().Single(b=>b.Name=="SourceCountryChip"&&(b.Tag as string)=="FR").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Settle(sheet);
         sheetData=(AppState)typeof(MainWindow).GetField("data",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(sheet)!;
-        Check(sheetData.CountryFilter=="FR"&&((string)typeof(MainWindow).GetField("route",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(sheet)!)=="HOME","free-source-country-chip-filters-home-by-country");
+        Check(sheetData.CountryFilter==""&&sheetData.CollectionCountryFilters.GetValueOrDefault("sub:"+storedFrance.SourceId)=="FR"&&!sheetData.CollectionCountryFilters.ContainsKey("separate")&&((string)typeof(MainWindow).GetField("route",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(sheet)!)=="HOME","free-source-country-chip-filters-only-selected-source");
         typeof(MainWindow).GetField("exiting",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(sheet,true);sheet.Close();
     }
 
@@ -367,6 +368,17 @@ try {
         using var cancelled=new CancellationTokenSource();offered=0;
         try{CollectionTestPolicy.Run(paths,true,(p,ct)=>{cancelled.Cancel();return Task.FromResult(false);},Offer,(_,_)=>{},cancelled.Token).GetAwaiter().GetResult();Check(false,"stop-group-test-cancels-before-dns");}
         catch(OperationCanceledException){Check(offered==0,"stop-group-test-cancels-before-dns");}
+    }
+    {
+        var paths=Enumerable.Range(0,26).Select(i=>new Profile{Id=i.ToString(),Raw=profile.Raw,Protocol=profile.Protocol}).ToArray();
+        int running=0,peak=0,seen=0;
+        var task=CollectionTestPolicy.Run(paths,false,async(_,token)=>{
+            int count=Interlocked.Increment(ref running);int observed;
+            do{observed=Volatile.Read(ref peak);if(count<=observed)break;}while(Interlocked.CompareExchange(ref peak,count,observed)!=observed);
+            try{await Task.Delay(20,token);Interlocked.Increment(ref seen);return true;}finally{Interlocked.Decrement(ref running);}
+        },_=>Task.FromResult(false),(_,_)=>{},CancellationToken.None,_=>true);
+        var watch=System.Diagnostics.Stopwatch.StartNew();while(!task.IsCompleted&&watch.ElapsedMilliseconds<5000){Dispatcher.UIThread.RunJobs();Thread.Sleep(2);}
+        Check(task.IsCompletedSuccessfully&&task.Result==26&&seen==26&&peak==CollectionTestPolicy.MaximumParallelTcpProbes,"bounded-parallel-quick-probe-no-drops");
     }
     foreach(string language in L.Options.Select(option=>option.Code)){
         var nav=new MainWindow(new AppState{Language=language,Profiles=[profile,second]},true);nav.Show();Settle(nav);
@@ -971,7 +983,7 @@ try {
             }
             Invoke(window,"ShowEditor",profile,false);Dispatcher.UIThread.RunJobs();Capture(window,$"vless-editor-{language}-{width}");
             Check(window.GetVisualDescendants().OfType<TextBox>().Any(b=>b.PasswordChar!='\0'),$"masked-auth-{language}-{width}");Invoke(window,"GoHome");
-            if(width==560)foreach(string kind in new[]{"Shadowsocks 2022","Hysteria2 hopping","AmneziaWG","Tor","DoH","AnyTLS","Mieru","TUIC"}){
+            if(width==560)foreach(string kind in new[]{"Shadowsocks 2022","Hysteria2 hopping","AmneziaWG","Tor","DoH","AnyTLS","Mieru","TUIC","TrustTunnel","TrustTunnel QUIC"}){
                 Invoke(window,"NewProfile",kind);Settle(window);Check(window.GetVisualDescendants().OfType<Button>().Any(b=>b.Content as string==L.Text("SAVE")),"extended-editor-opens-"+kind+"-"+language);
                 Check(!window.GetVisualDescendants().OfType<TextBlock>().Any(t=>t.Text?.StartsWith("MAC_",StringComparison.Ordinal)==true),"extended-editor-localized-"+kind+"-"+language);
                 Capture(window,$"extended-editor-{kind.Replace(' ','-')}-{language}");Invoke(window,"GoHome");

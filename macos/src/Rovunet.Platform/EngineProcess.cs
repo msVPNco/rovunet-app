@@ -11,7 +11,7 @@ public static class EnginePaths
     public static string Root {get;set;}=Path.Combine(AppContext.BaseDirectory,"engines");
     public static string Require(string name)
     {
-        if(name is not("xray" or "rovunet-transports" or "rovunet-supervisor" or "naive" or "slipstream-client" or "rovunet-slip-trust" or "rovunet-extra" or "rovunet-awg" or "rovunet-openvpn" or "rovunet-tun" or "tor" or "lyrebird"))throw new SafeError("ENGINE_NOT_READY");
+        if(name is not("xray" or "rovunet-transports" or "rovunet-supervisor" or "naive" or "slipstream-client" or "rovunet-slip-trust" or "rovunet-extra" or "rovunet-trust" or "rovunet-awg" or "rovunet-openvpn" or "rovunet-tun" or "tor" or "lyrebird"))throw new SafeError("ENGINE_NOT_READY");
         string relative=name switch{"tor"=>Path.Combine("tor","tor"),"lyrebird"=>Path.Combine("tor","pluggable_transports","lyrebird"),_=>name};string filename=Path.Combine(Root,relative+(OperatingSystem.IsWindows()?".exe":""));
         if(!File.Exists(filename))throw new SafeError("MAC_ENGINE_MISSING");
         try {

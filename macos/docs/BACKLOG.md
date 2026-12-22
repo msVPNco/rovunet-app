@@ -161,3 +161,9 @@ Publication and four-language public installation guidance are complete. Still o
 ### Build 31 update delivery
 
 Validate physical Intel runtime and perform a live download from public 0.1.8-beta after both PKGs and the update manifest are uploaded.
+
+## Beta 34 gates
+- [ ] Both native architecture builds, protocol/HTTPS and relay tests.
+- [ ] Real TUN/UDP and app install/update verification on each architecture.
+- [ ] Compare real 80-path test latency and outcomes with Beta 33 (not inferred from bounded concurrency).
+- [ ] Owner-approved Free catalog metadata and signed/notarized installation.

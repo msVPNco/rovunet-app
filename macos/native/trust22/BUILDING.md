@@ -1,0 +1,3 @@
+# TrustTunnel macOS adapter candidate
+Ported from the authorized Rovunet Windows Preview 20 (source e415af691a813b65d20aa312382e0c9f80bf8edc, overlay SHA a6c969990c94e78c587d40446ff4bfefd141b652). Go 1.27.3 and Mihomo 3f27ef39f8c96bbfbc8b0b9bb10f5c9ef60149d8 plus 6780eeeb SOCKS fix. Build with macos/scripts/build.ps1; the isolated worktree generates the corresponding GPL source archive.
+The helper accepts credentials only over stdin and requires randomized authenticated loopback SOCKS; server TLS verification cannot be disabled. No macOS system TUN until privileged acceptance. Native relay tests are included; no macOS execution claimed yet.

@@ -58,6 +58,32 @@ if(!$SkipNativeBuild){
     if($LASTEXITCODE -ne 0){throw 'OpenVPN build failed'}
     & $Python (Join-Path $PSScriptRoot 'build-extra.py') --source $MihomoSource --output (Join-Path $engineRoot 'rovunet-extra') --go $Go
     if($LASTEXITCODE -ne 0){throw 'Supplemental protocol engine build failed'}
+    # TrustTunnel uses the independently tested Windows adapter and SOCKS fix,
+    # isolated from the other pinned native engine checkout.
+    $trustSource=Join-Path $artifacts ("sources/trust22-"+[Guid]::NewGuid().ToString('N'))
+    & git -C $MihomoSource worktree add --detach $trustSource 3f27ef39f8c96bbfbc8b0b9bb10f5c9ef60149d8
+    if($LASTEXITCODE -ne 0){throw 'TrustTunnel worktree failed'}
+    $trustPatch=Join-Path $artifacts ("trust22-"+[Guid]::NewGuid().ToString('N')+".patch")
+    $patchText=[IO.File]::ReadAllText((Join-Path $macRoot 'native/trust22/6780eeeb.patch')).Replace("`r`n","`n").Replace("diff --git a/adapter/inbound/util_test.go b/adapter/inbound/util_test.go`n--- /dev/null","diff --git a/adapter/inbound/util_test.go b/adapter/inbound/util_test.go`nnew file mode 100644`n--- /dev/null")
+    [IO.File]::WriteAllText($trustPatch,$patchText,[Text.UTF8Encoding]::new($false))
+    & git -C $trustSource apply --check $trustPatch
+    if($LASTEXITCODE -ne 0){throw 'TrustTunnel SOCKS patch preflight failed'}
+    & git -C $trustSource apply $trustPatch
+    if($LASTEXITCODE -ne 0){throw 'TrustTunnel SOCKS patch failed'}
+    $trustCommand=Join-Path $trustSource 'cmd/rovunet-trust';New-Item -ItemType Directory -Path $trustCommand -Force|Out-Null
+    Copy-Item -LiteralPath (Join-Path $macRoot 'native/trust22/main.go'),(Join-Path $macRoot 'native/trust22/socks.go'),(Join-Path $macRoot 'native/trust22/relay_test.go') -Destination $trustCommand -Force
+    if([Runtime.InteropServices.RuntimeInformation]::IsOSPlatform([Runtime.InteropServices.OSPlatform]::OSX) -and (($Rid -eq 'osx-arm64' -and [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq 'Arm64') -or ($Rid -eq 'osx-x64' -and [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq 'X64'))){
+        & $Go test -C $trustSource -mod=readonly -count=1 -v -timeout 8m ./cmd/rovunet-trust
+        if($LASTEXITCODE -ne 0){throw 'TrustTunnel native relay tests failed'}
+    }
+    & $Go build -C $trustSource -mod=readonly -buildvcs=false -trimpath '-ldflags=-s -w -checklinkname=0' -o (Join-Path $engineRoot 'rovunet-trust') ./cmd/rovunet-trust
+    if($LASTEXITCODE -ne 0){throw 'TrustTunnel build failed'}
+    & git -C $trustSource add -A
+    if($LASTEXITCODE -ne 0){throw 'TrustTunnel source staging failed'}
+    $trustTree=(& git -C $trustSource write-tree).Trim()
+    if($LASTEXITCODE -ne 0){throw 'TrustTunnel source tree failed'}
+    & git -C $trustSource archive --format=zip -o (Join-Path $artifacts "trust22-corresponding-source-$Rid.zip") $trustTree
+    if($LASTEXITCODE -ne 0){throw 'TrustTunnel corresponding source archive failed'}
     $tunSource=Join-Path $MihomoSource 'cmd/rovunet-tun';New-Item -ItemType Directory -Path $tunSource -Force|Out-Null
     Copy-Item -LiteralPath (Get-ChildItem -LiteralPath (Join-Path $macRoot 'native/tun') -File).FullName -Destination $tunSource -Force
     & $Go build -C $MihomoSource -mod=vendor -tags with_gvisor -buildvcs=false -trimpath '-ldflags=-s -w -checklinkname=0' -o (Join-Path $engineRoot 'rovunet-tun') ./cmd/rovunet-tun
@@ -97,7 +123,7 @@ New-Item -ItemType Directory -Path $bundledEngines -Force|Out-Null
 Get-ChildItem -LiteralPath $engineRoot -Force|ForEach-Object{Copy-Item -LiteralPath $_.FullName -Destination $bundledEngines -Recurse -Force}
 Copy-Item -LiteralPath (Join-Path $macRoot 'packaging/Info.plist') -Destination (Join-Path $app 'Contents/Info.plist') -Force
 Copy-Item -LiteralPath (Join-Path $macRoot 'packaging/Rovunet.entitlements') -Destination $resources -Force
-@{version='0.1.7-beta.1';rid=$Rid;macSourceCommit=$macSourceCommit;windowsSource='562a3d71670ceb7de909146bf68116d5cc614496';androidBinarySource='e6359aae2e2e19164ad7e9ec87267f09a0c1152d';androidSupplementalSource='5e66f167c85aecac26008d930a7a24df6f2a31f2';minimumMacOS='15.0';macRuntimeValidated=$false;appleSiliconFunctionalBaseAcceptedByOwner=$true;acceptedFunctionalBase='0.1.0-dev.6';releaseChange='Updater, About, direct public feeds, status colors and encrypted-store concurrency hardening; native engines unchanged';intelTesting='limited; host checks only';developerIdSigned=$false;notarized=$false;networkMode='system-proxy-optional; system-tun-opt-in; local per-app proxy';nativeEngineBuild='All eleven native engines reused byte-for-byte from the same-architecture dev.6 package';tunServiceVersion='0.1.0-dev.5';tunServiceCompatibility='Helper and app both require 0.1.0-dev.5; split tunnelling, bypass LAN, DNS protection and the opt-in pf kill switch; helper install required after update';ownerReportedDev1Launch=$true;ownerReportedDev1OwnProfileConnect=$true}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $resources 'BUILD-INFO.json') -Encoding utf8
+@{version='0.2.1-beta.34';rid=$Rid;macSourceCommit=$macSourceCommit;minimumMacOS='15.0';macRuntimeValidated=$false;developerIdSigned=$false;notarized=$false;networkMode='system-proxy-optional; system-tun-opt-in; local per-app proxy; TrustTunnel system TUN blocked pending native acceptance';nativeEngineBuild=if($SkipNativeBuild){'Existing engines reused; not a native rebuild'}else{'Built from pinned sources and verified upstream assets'}}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $resources 'BUILD-INFO.json') -Encoding utf8
 Copy-Item -LiteralPath (Join-Path $repoRoot 'LICENSE'),(Join-Path $repoRoot 'NOTICE.md') -Destination $resources -Force
 $licenses=Join-Path $resources 'licenses'
 New-Item -ItemType Directory -Path $licenses -Force|Out-Null

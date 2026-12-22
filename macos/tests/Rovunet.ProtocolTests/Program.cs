@@ -83,12 +83,30 @@ foreach(string invalid in new[]{
  string tlsExternal="{\"outbounds\":[{\"protocol\":\"trojan\",\"settings\":{\"servers\":[{\"address\":\"server.example.invalid\",\"port\":443,\"password\":\"fixture\"}]},\"streamSettings\":{\"network\":\"tcp\",\"security\":\"tls\",\"tlsSettings\":{\"allowInsecure\":true}}}]}";
  Check(ImportReview.Read(tlsExternal,reviewTlsRequests:true).TlsAdjustedCount==1,"tls-external-json-review-normalizes-certificate-request");
 }
+var trustProfiles=new List<Profile>();string localUser=new string('a',64),localPassword=new string('b',64);
+foreach(bool quic in new[]{false,true}){
+ string raw="trusttunnel://fixture%3Auser:fixture%2Bsecret@server.example.invalid:443?sni=server.example.invalid&quic="+(quic?"true":"false")+"#🇺🇸%20United%20States";
+ var profile=MacImport.Read(raw).Single();trustProfiles.Add(profile);var settings=MacProtocols.Extended(profile.Raw)!.Outbound["settings"]!;
+ Check(profile.Protocol=="TrustTunnel"&&profile.CountryCode=="US"&&profile.Raw==raw,"trust-import-country-transport-"+quic);
+ Check(settings["username"]!.ToString()=="fixture:user"&&settings["password"]!.ToString()=="fixture+secret"&&settings["quic"]!.GetValue<bool>()==quic&&!settings["skip-cert-verify"]!.GetValue<bool>(),"trust-exact-credentials-and-verified-TLS-"+quic);
+ Check(QuickPing.Target(profile)?.Tcp==!quic,"trust-quick-TCP-vs-QUIC-"+quic);
+ var form=MacProfileEditing.Read(profile)!;var edits=form.Fields.ToDictionary();edits["port"]="8443";var updated=MacProfileEditing.Apply(profile,"🇺🇸 Updated",edits);
+ Check(MacProtocols.Extended(updated.Raw)!.Outbound["settings"]!["quic"]!.GetValue<bool>()==quic&&updated.Id==profile.Id,"trust-edit-preserves-mode-and-id-"+quic);
+ var helper=JsonNode.Parse(MacSupplemental.Runtime(profile,18999,localUser,localPassword))!;
+ Check(helper["inbounds"]![0]!["settings"]!["auth"]!.ToString()=="password"&&helper["inbounds"]![0]!["settings"]!["accounts"]![0]!["pass"]!.ToString()==localPassword,"trust-authenticated-loopback-"+quic);
+ var xray=JsonNode.Parse(MacProtocols.Runtime(profile,18080,10808,18999,helperUser:localUser,helperPassword:localPassword))!;
+ Check(xray["outbounds"]![0]!["protocol"]!.ToString()=="socks","trust-xray-routes-through-helper-"+quic);
+ Reject(()=>MacSupplemental.Runtime(profile,18999),"trust-no-anonymous-helper-"+quic);
+ Reject(()=>MacImport.Read(raw.Replace("?","?insecure=1&")),"trust-forbids-insecure-"+quic);
+}
+Check(ImportReview.Read(string.Join('\n',trustProfiles.Select(p=>p.Raw))).Profiles.Count==2,"trust-subscription-both-modes");
 if(args.Length>1){
  EnginePaths.Root=Path.GetFullPath(args[1]);
  async Task Validate(string exe,string text,string name,params string[] command){
   var start=new ProcessStartInfo(exe){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true};foreach(string a in command)start.ArgumentList.Add(a);using var process=Process.Start(start)!;var output=process.StandardOutput.ReadToEndAsync();var errors=process.StandardError.ReadToEndAsync();await process.StandardInput.WriteAsync(text);process.StandardInput.Close();using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(15));await process.WaitForExitAsync(deadline.Token);Check(process.ExitCode==0,name);if(process.ExitCode!=0)Console.WriteLine((await output)+" "+(await errors));
  }
  foreach(var p in new[]{hy,trojan,vm,vmuri,doh,tor})await Validate(EnginePaths.Require("xray"),MacProtocols.Runtime(p,18080,10808,p.Protocol=="Tor"?10809:0),"real-xray-config-accepts-"+p.Protocol+"-"+p.Name,"run","-test","-c","stdin:");
+ foreach(var p in trustProfiles)await Validate(EnginePaths.Require("rovunet-trust"),MacSupplemental.Runtime(p,18999,localUser,localPassword),"real-trust-helper-config-"+QuickPing.Target(p)!.Tcp,"--check");
  foreach(var p in supplemental)await Validate(EnginePaths.Require("rovunet-extra"),MacSupplemental.Runtime(p,18999),"real-mihomo-config-accepts-"+p.Protocol,"--check");
  string privateDir=Path.Combine(Path.GetFullPath(args[0]),"tor-config-check");Directory.CreateDirectory(privateDir);await Validate(EnginePaths.Require("tor"),TorRuntime.Config(tor.Raw,10809,privateDir),"real-tor-verifies-default-snowflake-config","--verify-config","-f","-");
 }
