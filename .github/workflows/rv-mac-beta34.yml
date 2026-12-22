@@ -68,8 +68,24 @@ jobs:
           ROVUNET_FREE_PUBLIC_JSON: ${{ secrets.ROVUNET_FREE_PUBLIC_JSON }}
         run: |
           $ErrorActionPreference='Stop'
-          if([string]::IsNullOrWhiteSpace($env:ROVUNET_FREE_PUBLIC_JSON)){throw 'Existing approved Free metadata missing; do not create incomplete installer'}
-          $free=$env:ROVUNET_FREE_PUBLIC_JSON|ConvertFrom-Json
+          if([string]::IsNullOrWhiteSpace($env:ROVUNET_FREE_PUBLIC_JSON)){
+            $temp=Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString('N'))
+            New-Item -ItemType Directory -Path $temp | Out-Null
+            try {
+              $pkg=Join-Path $temp 'baseline.pkg'
+              $expanded=Join-Path $temp 'expanded'
+              $metadata=Join-Path $temp 'metadata.json'
+              Invoke-WebRequest -Uri 'https://github.com/msVPNco/rovunet-app/releases/download/macos-v0.2.1-beta.33/Rovunet-macOS-0.2.1-beta.33-AppleSilicon-arm64.pkg' -OutFile $pkg
+              if((Get-FileHash $pkg -Algorithm SHA256).Hash -ne 'bcf694168ab9d39aa3b9100ab7f022ce5bb93c22a26a9453630ecd5aa21f0f9f'){throw 'Official Beta 33 digest mismatch'}
+              & /usr/sbin/pkgutil --expand-full $pkg $expanded
+              if($LASTEXITCODE){throw 'Baseline expansion failed'}
+              $dll=@(Get-ChildItem $expanded -Recurse -File -Filter Rovunet.dll)
+              if($dll.Count -ne 1){throw 'Expected one baseline desktop assembly'}
+              dotnet run --project macos/tools/PublicMetadata -c Release -- $dll[0].FullName $metadata
+              if($LASTEXITCODE){throw 'Public metadata validation failed'}
+              $free=Get-Content -LiteralPath $metadata -Raw | ConvertFrom-Json
+            } finally { Remove-Item -LiteralPath $temp -Force -Recurse }
+          } else { $free=$env:ROVUNET_FREE_PUBLIC_JSON|ConvertFrom-Json }
           if([Convert]::FromBase64String($free.aes_key_base64).Length -ne 32 -or [Convert]::FromBase64String($free.public_key_base64).Length -notin @(32,44) -or !$free.key_id -or $free.catalog_address -notmatch '^https://raw\.githubusercontent\.com/msVPNco/.+/catalog\.json$'){throw 'Free metadata invalid'}
           $env:RovunetFreePublicKey=$free.public_key_base64
           $env:RovunetFreeAesKey=$free.aes_key_base64
