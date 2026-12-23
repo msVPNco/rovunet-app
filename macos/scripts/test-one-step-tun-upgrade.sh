@@ -7,11 +7,11 @@ rid="$1"
 source_run="$2"
 source_sha="$3"
 case "$rid" in
-  osx-arm64) arch=AppleSilicon-arm64; old_sha=8430c5b9f773b6bc4437b01d5e457ed4dc185653d57220c2fb8a512a4a9c2a73 ;;
-  osx-x64) arch=Intel-x64; old_sha=6dafe54c4f9faae2d4745043fe3e587caa64711431c1fc7957a7261426b33c95 ;;
+  osx-arm64) machine=arm64; arch=AppleSilicon-arm64; old_sha=8430c5b9f773b6bc4437b01d5e457ed4dc185653d57220c2fb8a512a4a9c2a73 ;;
+  osx-x64) machine=x86_64; arch=Intel-x64; old_sha=6dafe54c4f9faae2d4745043fe3e587caa64711431c1fc7957a7261426b33c95 ;;
   *) exit 2 ;;
 esac
-test "$(uname -m)" = "$(case "$rid" in osx-arm64) echo arm64;; osx-x64) echo x86_64;; esac)"
+test "$(uname -m)" = "$machine"
 work="$(mktemp -d)"
 trap 'sudo -n launchctl bootout system/org.rovunet.tun.helper >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
 out="$PWD/macos/artifacts/tun-upgrade/$rid"
