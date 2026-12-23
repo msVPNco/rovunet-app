@@ -1,0 +1,49 @@
+name: Windows Preview20 TUN throughput audit
+on:
+  push:
+    branches: [qa/windows-preview20-tun-performance]
+    paths: ['rv008/tun-perf24*', 'rv008/UiTunPerformance24.cs', '.github/workflows/rv-win-tun-performance.yml']
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: rv008
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          dotnet-version: '10.0.403'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+          cache: false
+      - name: Reproduce reviewed Preview20 source and pinned engines
+        run: ./rv008/prepare.ps1
+      - name: Build original pinned TrustTunnel engine
+        run: ./rv008/trust22.ps1
+      - name: Apply exact QA-only instrumentation
+        run: python rv008/tun-perf24.py work8/source
+      - name: Build and verify core tests
+        run: ./rv008/build.ps1
+      - name: Install pinned NSIS
+        run: choco install nsis --version=3.09 --allow-downgrade --yes --no-progress
+      - name: Build disposable installer
+        run: ./rv008/package.ps1
+        env:
+          ROVUNET_FREE_PUBLIC_JSON: ${{ secrets.ROVUNET_FREE_PUBLIC_JSON }}
+      - name: Paired installed SOCKS/TUN body throughput
+        run: ./rv008/tun-perf24.ps1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: windows-preview20-tun-performance-evidence
+          path: work8/reports/tun-perf24*.json
+          retention-days: 7
+          if-no-files-found: warn
