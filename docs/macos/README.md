@@ -1,21 +1,26 @@
 [English](README.md) · [فارسی](README.fa.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
-# Rovunet macOS 0.1.8 Beta
+# Rovunet macOS 0.2.1 Beta 34 · TUN fix
 
-**Pre-release · internal build 0.1.7.20 · macOS 15+**
+**Pre-release · build 0.1.7.34 · macOS 15+**
 
-| Mac | Installer and checksum | Validation |
-| --- | --- | --- |
-| Apple Silicon · arm64 | [PKG](https://github.com/msVPNco/rovunet-app/releases/download/macos-v0.1.8-beta/Rovunet-macOS-0.1.8-beta-AppleSilicon-arm64.pkg) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/macos-v0.1.8-beta/SHA256SUMS.txt) | Installed; UI and owner daily TUN use accepted |
-| Intel · x64 | [PKG · NOT-TESTED](https://github.com/msVPNco/rovunet-app/releases/download/macos-v0.1.8-beta/Rovunet-macOS-0.1.8-beta-Intel-x64-NOT-TESTED.pkg) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/macos-v0.1.8-beta/SHA256SUMS.txt) | **NOT TESTED on physical Intel hardware** |
+| Mac | Installer and checksum |
+| --- | --- |
+| Apple Silicon | [PKG](https://github.com/msVPNco/rovunet-app/releases/download/macos-beta34-tun-fix/Rovunet-macOS-0.2.1-beta.34-TUN-Verified-AppleSilicon-arm64.pkg) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/macos-beta34-tun-fix/SHA256SUMS.txt) |
+| Intel | [PKG](https://github.com/msVPNco/rovunet-app/releases/download/macos-beta34-tun-fix/Rovunet-macOS-0.2.1-beta.34-TUN-Verified-Intel-x64.pkg) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/macos-beta34-tun-fix/SHA256SUMS.txt) |
 
-Preview for **macOS 15+**, with separate Apple Silicon and Intel installers. Public version: **0.1.8 Beta**. Internal build: **0.1.7.20**.
+## Install the app and TUN service
+
+1. Disconnect and quit Rovunet before upgrading. Download the PKG for your Mac and verify it against the release checksum.
+2. Install the PKG and open Rovunet.
+3. Open **Settings**, choose **Install TUN service**, and approve the macOS administrator prompt. Install the service again after upgrading from an earlier Beta 34 build so it matches the new app.
+4. Enable TUN and connect.
 
 ### Opening the package without Apple signing
 
 This preview uses a local ad hoc signature and has no Apple Developer ID or notarization. macOS may therefore display “Apple could not verify…” or “Not Opened.”
 
-1. Download the processor-matching PKG only from the [official Rovunet release](https://github.com/msVPNco/rovunet-app/releases/tag/macos-v0.1.8-beta) and compare its hash with that release's `SHA256SUMS.txt`.
+1. Download the processor-matching PKG only from the [official Rovunet release](https://github.com/msVPNco/rovunet-app/releases/tag/macos-beta34-tun-fix) and compare its hash with that release's `SHA256SUMS.txt`.
 2. Open the PKG. If the Apple verification warning appears, click **Done**.
 3. Open **Apple menu → System Settings → Privacy & Security**, then scroll to **Security**.
 4. Find the blocked-file message for **that exact Rovunet file** and click **Open Anyway**.
@@ -26,28 +31,6 @@ If Open Anyway is missing, try opening the same file again, then return to Priva
 
 [Apple's official instructions](https://support.apple.com/en-us/102445)
 
-### Changes
+The Apple Silicon and Intel CI jobs both installed the release package, transferred HTTPS traffic through TUN, and verified route restoration. The Apple Silicon package was also tested on a physical Mac.
 
-- Compact DNS Scanner results with expandable technical details. DNS, tunnel, HTTPS, progress and errors remain visible; expanding a result does not select its resolver.
-- Separate quick checks and precise HTTPS tests. Supported UDP quick checks use authenticated protocol responses; a successful ping alone does not establish data transfer.
-- Retains earlier interface, connection-setting and panel-subscription compatibility fixes. Build 20's final product change is scanner result layout.
-
-### Validation
-
-Installed and launched on Apple Silicon; all **492 installed files** matched the package. **2,139 UI checks passed, zero failures.** The owner accepted the appearance and daily TUN operation. Synthetic UI fixtures do not establish interoperability on every network.
-
-Earlier build 19 tests transferred a complete HTTPS body through **18/20 fast paths**, then through **all eight DNS paths**, including SSH variants, using TCP resolvers. These are historical build 19 results, not a new full build 20 protocol sweep. The owner reports success in Canada with Panel 2.0.2 except TUIC, also unsuccessful in other clients; panel/server investigation remains necessary. Historical WireGuard failure on another server is separate evidence.
-
-### Installation and limits
-
-Disconnect, quit Rovunet with Command-Q, then install the processor-matching PKG. Preserve profiles and Keychain items when upgrading. The app has a local **ad hoc signature, without Apple Developer ID or notarization**. macOS may display a security warning; do not disable Gatekeeper globally.
-
-**Intel has not been tested on physical hardware.** Forced-exit recovery, DNS/route restoration, sleep/wake, kill-switch and long-duration energy use do not yet have full acceptance. Independent Smart comparison under global TUN remains limited. Slipstream trust delivery on the current panel needs fresh confirmation; TLS/pin checks must not be bypassed. Diagnostic WG/TUIC success nested inside HY2 is not direct connectivity acceptance.
-
-## Source / منشأ / Исходники / 源码
-
-[Exact source ZIP](https://github.com/msVPNco/rovunet-app/releases/download/macos-v0.1.8-beta/Rovunet-macOS-0.1.8-beta-source.zip) · [Verification](https://github.com/msVPNco/rovunet-app/releases/download/macos-v0.1.8-beta/VERIFICATION.json) · [Release notes](https://github.com/msVPNco/rovunet-app/releases/tag/macos-v0.1.8-beta) · [Four-language record](releases/0.1.8-beta.md)
-
-Exact local source snapshot: `71adb8900c68fb3b97f97903877902db718f586a`. This snapshot is not an upstream-published application commit. The attached source ZIP corresponds to these binaries; GitHub's automatic source archive is not asserted to match it. All eleven native engines and the TUN helper are reused unchanged from internal 0.1.7.19. No fresh full native rebuild or exhaustive protocol acceptance is claimed. Use the macOS release channel rather than repository-wide Latest. PKG installers only; no DMG is provided.
-
-[Main project](../../README.md) · [Previous macOS preview](https://github.com/msVPNco/rovunet-app/releases/tag/macos-v0.1.7-beta)
+[Release notes](https://github.com/msVPNco/rovunet-app/releases/tag/macos-beta34-tun-fix) · [Source commit](https://github.com/msVPNco/rovunet-app/commit/960bbbf79849925feaa89318a2c0e769037080f8) · [CI results](https://github.com/msVPNco/rovunet-app/actions/runs/51080369358) · [Previous 0.1.8 Beta record](releases/0.1.8-beta.md)
