@@ -1,0 +1,61 @@
+name: macOS Apple Silicon installed TUN throughput
+on:
+  push:
+    branches: [qa/macos-beta34-tun-performance]
+    paths:
+      - '.github/workflows/rv-mac-tun-throughput.yml'
+      - 'macos/scripts/test-installed-tun-throughput.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  benchmark:
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: msVPNco/rovunet-app
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Install exact independently verified ARM candidate with matching helper
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          test "${RUNNER_ENVIRONMENT:-}" = github-hosted
+          mkdir -p "$RUNNER_TEMP/rv-review" macos/artifacts/tun-throughput
+          gh run download 51080369358 --name mac-beta34-review-osx-arm64 --dir "$RUNNER_TEMP/rv-review"
+          cd "$RUNNER_TEMP/rv-review"
+          shasum -a 256 -c SHA256SUMS.txt
+          pkg=Rovunet-macOS-0.2.1-beta.34-TUN-Verified-AppleSilicon-arm64.pkg
+          printf '%s  %s\n' 15a3949d7729add46ffa390d44a887f6d88a78bbb27e7ae55eb26b850fd3c209 "$pkg" | shasum -a 256 -c -
+          sudo -n installer -allowUntrusted -pkg "$pkg" -target /
+          app=/Applications/Rovunet.app
+          codesign --verify --deep --strict "$app"
+          sudo -n installer -allowUntrusted -pkg "$app/Contents/Resources/Rovunet-TUN.pkg" -target /
+          cmp "$app/Contents/MacOS/engines/rovunet-tun" /Library/PrivilegedHelperTools/org.rovunet.tun.helper
+          for i in {1..10}; do
+            if [[ -S /var/run/rovunet-tun/control.sock ]]; then break; fi
+            sleep 1
+          done
+          "$app/Contents/MacOS/Rovunet" --review-package-check
+      - name: Preserve original installed 128 KiB gate
+        run: |
+          set -o pipefail
+          python3 macos/scripts/test-installed-tun.py | tee macos/artifacts/tun-throughput/installed-tun.json
+      - name: Paired 8 MiB authenticated SOCKS and utun data transfers
+        run: |
+          set -o pipefail
+          python3 macos/scripts/test-installed-tun-throughput.py | tee macos/artifacts/tun-throughput/throughput.json
+      - name: Clean up disposable runner
+        if: always()
+        run: sudo -n launchctl bootout system/org.rovunet.tun.helper >/dev/null 2>&1 || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: mac-beta34-arm64-tun-throughput
+          path: macos/artifacts/tun-throughput/*.json
+          if-no-files-found: warn
+          retention-days: 7
