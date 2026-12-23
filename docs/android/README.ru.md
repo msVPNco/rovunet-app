@@ -1,21 +1,15 @@
-**Выпуск Android:** [alpha23.1 Full / код58](https://github.com/msVPNco/rovunet-app/releases/tag/v0.3.0-alpha23.1-code58) — Тот же пакет и та же производственная подпись, что у alpha22: ставится как обычное обновление. Плавная прокрутка, бегущий текст в полях и без мигания экрана языка. TUIC не исправлен; см. ограничения выпуска.
+**0.3.0 Alpha 23.9 · code 71 · Предварительный выпуск:** [Универсальный APK](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/Rovunet-v0.3.0-alpha23.9-full-release-universal.apk) · [Предварительный выпуск](https://github.com/msVPNco/rovunet-app/releases/tag/v0.3.0-alpha23.9-code71) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/SHA256SUMS.txt)
 
 <p align="center"><img src="../../assets/rovunet-logo.png" alt="Rovunet" width="140"></p>
 
-Alpha23.1 Full / код58 добавляет бесплатное подключение Rovunet и исправления пути обновления: каталог расшифровывается, уведомление при запуске появляется само, а «Настройки» могут начать загрузку. AES-ключ находится внутри APK, поэтому любой владелец файла может прочитать ссылки каталога; каталог действует до 2026-12-23.
-
-Alpha23 Full / код57 заменяет alpha22 / код49 на установленных устройствах: тот же пакет, та же производственная подпись, больший version code, поэтому ставится как обычное обновление и сохраняет профили и настройки. Сборка минифицирована R8 — плавность прокрутки release-сборок вернулась; три правки кода также снизили нагрузку на кадр: счётчики трафика вынесены из основного UI-состояния, часы измерений больше не читаются на этапе группировки списка, а идут только когда список неподвижен.
-
-Длинный текст снова прокручивается внутри своего поля: имя конфига, адрес, строка протокола/статуса, результат теста, имя и подпись группы; при быстром пролистывании прокрутка останавливается. Экран выбора языка при первом запуске больше не мигает: `recreate()` удалён, три стадии запуска сменяются через Crossfade. Официальный адрес каталога Free v2 и закреплённый открытый ключ Ed25519 вкомпилированы; опубликованный каталог проверен офлайн по отдельной подписи и контракту AEAD до этой сборки.
-
-В этой сборке намеренно нет отладочного AES-ключа, поэтому официальный Free v2 остаётся отключённым, пока не появятся контролируемый владельцем брокер ключей и финальные ключи. Расход батареи и поведение у оператора на реальном телефоне для этой сборки не измерялись; владелец проверил эквивалентный код на своём телефоне прежде, чем сборка была создана из того же исходника. Новых Lite/desktop-файлов нет.
+[История ранних выпусков Android](../releases/alpha23.md).
 
 <h1 align="center">Rovunet для Android</h1>
 
 <p align="center"><b>Несколько путей к вашему серверу в одном Android-приложении</b><br>DNS-туннели, SSH, HTTPS-прокси и профили Xray в именованных группах, с прямым подключением и настоящими тестами HTTPS.</p>
 
 <p align="center">
-  <a href="https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.1-code58/Rovunet-v0.3.0-alpha23.1-code58-Full.apk"><img alt="Release" src="https://img.shields.io/badge/Android-alpha23.1%20Full%20%C2%B7%20code58-0E7C86"></a>
+  <a href="https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/Rovunet-v0.3.0-alpha23.9-full-release-universal.apk"><img alt="Release" src="https://img.shields.io/badge/Android-alpha23.9%20Full%20%C2%B7%20code71-0E7C86"></a>
   <img alt="Platform" src="https://img.shields.io/badge/platform-Android%207%2B-14304D">
   <a href="../../LICENSE"><img alt="License" src="https://img.shields.io/badge/license-AGPL--3.0-6D4AFF"></a>
   <a href="https://t.me/RovunetVPN"><img alt="Telegram" src="https://img.shields.io/badge/Telegram-RovunetVPN-2F6FEB?logo=telegram&logoColor=white"></a>
@@ -25,27 +19,27 @@ Alpha23 Full / код57 заменяет alpha22 / код49 на установ�
 
 <p align="center"><a href="../../README.md">← Все приложения Rovunet</a></p>
 
-<p align="center">📥 <a href="https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.1-code58/Rovunet-v0.3.0-alpha23.1-code58-Full.apk">Скачать</a> · 📘 <a href="../guides/Rovunet-App-Guide-RU.pdf">Полное руководство (PDF)</a> · <a href="../USER_GUIDE.ru.md">Руководство</a> · <a href="https://github.com/msVPNco/rovunet-panel">Серверная панель</a></p>
+<p align="center">📥 <a href="https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/Rovunet-v0.3.0-alpha23.9-full-release-universal.apk">Скачать</a> · 📘 <a href="../guides/Rovunet-App-Guide-RU.pdf">Полное руководство (PDF)</a> · <a href="../USER_GUIDE.ru.md">Руководство</a> · <a href="https://github.com/msVPNco/rovunet-panel">Серверная панель</a></p>
 
 ---
 
 **Многопротокольный VPN-клиент Android для нескольких путей к собственному серверу.** Объединяет DNS-туннели, транспорты SSH, HTTPS-прокси и профили Xray. Связанные пути хранятся в коллекциях: подключайте выбранный напрямую или отдельно измеряйте HTTPS через настоящий туннель.
 
-Общий репозиторий приложений Rovunet для Android, Windows и будущей macOS. Android alpha23 опубликован; проверенного публичного GUI-выпуска для настольных систем пока нет. [Платформы и каналы выпуска](../PLATFORMS.md).
+Android, Windows и macOS находятся в общем репозитории с отдельными выпусками и возможностями. [Platforms / Releases](../PLATFORMS.md).
 
 ## Состояние выпуска
 
-Текущий выпуск — **0.3.0-alpha23.1 Full, код 58**. Сохранены пакет и [производственная подпись alpha14](../SIGNING-IDENTITY.md): устанавливается поверх публичной alpha14 и более поздних, включая alpha22, без удаления. У старой alpha11 и приватной Rovunet Test другие идентичности. [Скачать Full APK](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.1-code58/Rovunet-v0.3.0-alpha23.1-code58-Full.apk) · [Запись выпуска](https://github.com/msVPNco/rovunet-app/releases/tag/v0.3.0-alpha23.1-code58) · [Состояние](../STATUS.md).
+**0.3.0 Alpha 23.9 · code 71 · Предварительный выпуск:** Подписанный универсальный APK для ARM64, ARMv7 и x86_64; Rovunet Free V2 включён. Обновление каталога и установка поверх кода 70 проверены на эмуляторе Android; исправлены русский и китайский переводы. [Универсальный APK](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/Rovunet-v0.3.0-alpha23.9-full-release-universal.apk) · [Предварительный выпуск](https://github.com/msVPNco/rovunet-app/releases/tag/v0.3.0-alpha23.9-code71) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/SHA256SUMS.txt) · [CI](https://github.com/msVPNco/rovunet-app/actions/runs/50696314591) · [Signing](../SIGNING-IDENTITY.md) · [Status](../STATUS.md).
 
 **Подписки:** Update на карточке обновляет её без перехода; повторные нажатия блокируются, результат остаётся на главной. Для замены профилей VPN должен быть отключён. Имя необязательно: введённое/сохранённое, затем безопасный заголовок провайдера, затем hostname. `subscription-userinfo` из того же ответа содержит суммарный расход, лимит и срок; отсутствующие поля неизвестны. Показываются давность и происхождение данных; это не независимый учёт. Нового периодического скачивания всей подписки нет.
 
 **Импорт:** совместимые `cs`/`fm` VLESS/VMess/Trojan сохраняются при проверяемом TLS; неподдерживаемые настройки/скрипты отклоняются явно. Для Shadowsocks 2022 проверяется длина ключа; Hy2 поддерживает ограниченные `mport` и `hop-interval`. Поддержаны совместимые WireGuard URI и AmneziaWG `.conf`/параметры URI с одним peer. AWG использует отдельный аутентифицированный userspace-процесс; по одному адресу семейства IP, без скриптов, нескольких peer и диапазона keepalive. Произвольный YAML не выполняется.
 
-**Для публичных alpha14–alpha16 (до кода32) нужна прямая установка:** скачайте [Full APK](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.1-code58/Rovunet-v0.3.0-alpha23.1-code58-Full.apk) и установите поверх **без удаления приложения или данных**. Старый обновлятор содержит прежний адрес; веб-перенаправление не исправляет встроенную проверку. Пакет и производственная подпись сохранены.
+**Исторический путь обновления (alpha14–alpha16):** [См. руководство по обновлению](../UPGRADE.md).
 
 ## Быстрый старт
 
-1. **Скачайте** Full APK из [Releases](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.1-code58/Rovunet-v0.3.0-alpha23.1-code58-Full.apk) и установите. Публичные alpha14 и новее ставятся поверх без удаления.
+1. **Скачайте** Full APK из [Releases](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/Rovunet-v0.3.0-alpha23.9-full-release-universal.apk) и установите.
 2. **Откройте** Rovunet, выберите язык и тему и дайте Android разрешение VPN.
 3. **Импорт**: Подписки → вставьте HTTPS-ссылку подписки → **Импорт**, или **+ → Импорт** для ссылки, QR-кода или файла.
 4. **Подключение**: раскройте группу, коснитесь пути, чтобы выбрать, и ещё раз — чтобы подключиться.
@@ -99,7 +93,7 @@ Soar предлагает Quick, Advanced, E2E и Prism. Повторные ру
 
 ## Панель и ограничения
 
-[Панель](https://github.com/msVPNco/rovunet-panel) управляет поддерживаемыми службами Linux и экспортирует профили. Поддержка клиентом не означает автоматическую установку панелью; некоторым `core-plan` путям нужно ручное развёртывание. Требуются сервер и действительные учётные данные; бесплатных аккаунтов нет.
+[Панель](https://github.com/msVPNco/rovunet-panel) управляет поддерживаемыми службами Linux и экспортирует профили. Поддержка клиентом не означает автоматическую установку панелью; некоторым `core-plan` путям нужно ручное развёртывание. Для собственного сервера нужны действующие учётные данные. Rovunet Free V2 доступен в поддерживаемых выпусках при наличии каталога; ни один протокол не гарантирует доступ через любую сеть.
 
 Автовосстановление включается явно и ограничено; ручной режим не переключает путь. Тест пропускной способности и новые настольные/магазинные версии не включены. Режим auto Soar и данные удалённого SOCKS в сообщённой сети требуют полевых свидетельств. Нет гарантии доступности в любой сети.
 

@@ -1,14 +1,8 @@
 <div dir="rtl">
 
-**انتشار اندروید:** [آلفا۲۳٫۱ Full / کد۵۸](https://github.com/msVPNco/rovunet-app/releases/tag/v0.3.0-alpha23.1-code58) — همان بسته و همان امضای تولیدی آلفا۲۲؛ مثل یک به‌روزرسانی عادی روی آن نصب می‌شود. پیمایش روان، بازگشت چرخش متن‌های بلند و رفع پرش صفحهٔ زبان. TUIC هنوز رفع نشده؛ محدودیت‌ها در توضیحات انتشار آمده‌اند.
+**0.3.0 Alpha 23.9 · code 71 · پری‌ریلیز:** [APK کامل یونیورسال](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/Rovunet-v0.3.0-alpha23.9-full-release-universal.apk) · [پری‌ریلیز](https://github.com/msVPNco/rovunet-app/releases/tag/v0.3.0-alpha23.9-code71) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/SHA256SUMS.txt)
 
-آلفا۲۳٫۱ Full، کد ۵۸ روی همین بیلد، اتصال رایگان رووُنت و اصلاح مسیر به‌روزرسانی را اضافه می‌کند: فهرست رایگان باز می‌شود، اعلان به‌روزرسانی خودش می‌آید و تنظیمات می‌تواند دانلود را شروع کند. کلید AES همراه APK است، پس هر کسی این فایل را داشته باشد لینک‌های فهرست را می‌بیند؛ فهرست در ۲۰۲۶-۱۲-۲۳ منقضی می‌شود.
-
-آلفا۲۳ Full، کد ۵۷ جای آلفا۲۲ / کد ۴۹ را روی دستگاه‌های نصب‌شده می‌گیرد: همان بسته، همان امضای تولیدی و کد نسخهٔ بالاتر، پس مثل یک به‌روزرسانی عادی نصب می‌شود و پروفایل‌ها و تنظیمات می‌مانند. با R8 کوچک‌سازی شده و روانی پیمایش بیلدهای release قبلی را برمی‌گرداند؛ سه اصلاح کد هم کار هر فریم را کم کرده: آمار زندهٔ ترافیک از state اصلی جدا شد، زمان اندازه‌گیری از مرحلهٔ گروه‌بندی لیست بیرون رفت و ساعت فقط وقتی لیست ساکن است جلو می‌رود.
-
-متن‌های بلند دوباره داخل کادرشان می‌چرخند: نام کانفیگ، مقصد، خط پروتکل/وضعیت، نتیجهٔ تست و نام و زیرنویس گروه؛ هنگام پرتاب سریع لیست خودش را متوقف می‌کند. صفحهٔ انتخاب زبان در اولین ورود دیگر پرش نمی‌زند: `recreate()` حذف شد و هر سه مرحلهٔ راه‌اندازی با Crossfade جابه‌جا می‌شوند. نشانی رسمی کاتالوگ Free v2 و کلید عمومی پین‌شدهٔ Ed25519 در بیلد قرار گرفته‌اند؛ کاتالوگ منتشرشده پیش از این بیلد به‌صورت آفلاین با امضای جداگانه و قرارداد AEAD بررسی شد.
-
-این بیلد به‌عمد کلید AES دیباگ را همراه ندارد، پس Free v2 رسمی تا وقتی کارگزار کلید تحت کنترل مالک و کلیدهای نهایی ساخته شوند غیرفعال می‌ماند. مصرف باتری و رفتار اپراتور روی گوشی واقعی برای این بیلد اندازه‌گیری نشد؛ مالک کد معادل را روی گوشی خودش پیش از ساخت همین بیلد از همین سورس تست کرد. بستهٔ Lite یا دسکتاپ تازه‌ای منتشر نمی‌شود.
+[تاریخچهٔ نسخه‌های قدیمی اندروید](../releases/alpha23.md).
 
 <p align="center"><img src="../../assets/rovunet-logo.png" alt="Rovunet" width="140"></p>
 
@@ -17,7 +11,7 @@
 <p align="center"><b>چند مسیر به سرور خودتان، در یک اپ اندروید</b><br>تونل‌های DNS، SSH، پروکسی‌های HTTPS و پروفایل‌های Xray در مجموعه‌های نام‌دار، با اتصال مستقیم و تست واقعی HTTPS.</p>
 
 <p align="center" dir="ltr">
-  <a href="https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.1-code58/Rovunet-v0.3.0-alpha23.1-code58-Full.apk"><img alt="Release" src="https://img.shields.io/badge/Android-alpha23.1%20Full%20%C2%B7%20code58-0E7C86"></a>
+  <a href="https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/Rovunet-v0.3.0-alpha23.9-full-release-universal.apk"><img alt="Release" src="https://img.shields.io/badge/Android-alpha23.9%20Full%20%C2%B7%20code71-0E7C86"></a>
   <img alt="Platform" src="https://img.shields.io/badge/platform-Android%207%2B-14304D">
   <a href="../../LICENSE"><img alt="License" src="https://img.shields.io/badge/license-AGPL--3.0-6D4AFF"></a>
   <a href="https://t.me/RovunetVPN"><img alt="Telegram" src="https://img.shields.io/badge/Telegram-RovunetVPN-2F6FEB?logo=telegram&logoColor=white"></a>
@@ -27,27 +21,27 @@
 
 <p align="center"><a href="../../README.md">→ همهٔ برنامه‌های رووُنت</a></p>
 
-<p align="center">📥 <a href="https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.1-code58/Rovunet-v0.3.0-alpha23.1-code58-Full.apk">دانلود</a> · 📘 <a href="../guides/Rovunet-App-Guide-FA.pdf">راهنمای جامع (PDF)</a> · <a href="../USER_GUIDE.md">راهنمای کاربر</a> · <a href="https://github.com/msVPNco/rovunet-panel">پنل سرور</a></p>
+<p align="center">📥 <a href="https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/Rovunet-v0.3.0-alpha23.9-full-release-universal.apk">دانلود</a> · 📘 <a href="../guides/Rovunet-App-Guide-FA.pdf">راهنمای جامع (PDF)</a> · <a href="../USER_GUIDE.md">راهنمای کاربر</a> · <a href="https://github.com/msVPNco/rovunet-panel">پنل سرور</a></p>
 
 ---
 
 **کلاینت چندپروتکلی اندروید برای دسترسی به سرور شخصی از چند مسیر متفاوت.** رووُنت تونل‌های DNS، روش‌های اتصال SSH، پراکسی‌های HTTPS و کانفیگ‌های مبتنی بر Xray را در یک رابط جمع می‌کند. مسیرهای مرتبط در مجموعه‌های نام‌دار کنار هم می‌مانند؛ مسیر دلخواه را مستقیم وصل کنید یا جداگانه HTTPS را از داخل تونل اندازه بگیرید.
 
-این مخزن مشترک اپ‌های Rovunet برای اندروید، ویندوز و در آینده macOS است. آلفا۲۳ اندروید منتشر شده؛ هنوز انتشار عمومیِ تأییدشده‌ای از رابط دسکتاپ ثبت نشده است. [پلتفرم‌ها و کانال‌های انتشار](../PLATFORMS.md).
+اندروید، ویندوز و مک در همین مخزن با نسخه‌ها و قابلیت‌های مستقل منتشر می‌شوند. [Platforms / Releases](../PLATFORMS.md).
 
 ## وضعیت نسخه
 
-نسخهٔ فعلی **آلفا۲۳٫۱ Full با کد نسخهٔ ۵۸** است؛ بسته و [امضای تولیدی آلفا۱۴](../SIGNING-IDENTITY.md) را حفظ می‌کند و روی آلفا۱۴ عمومی و پس از آن — از جمله آلفا۲۲ — بدون حذف برنامه نصب می‌شود. آلفا۱۱ تاریخی و بستهٔ خصوصی Rovunet Test هویت متفاوت دارند. [دانلود مستقیم APK کامل](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.1-code58/Rovunet-v0.3.0-alpha23.1-code58-Full.apk) · [ثبت انتشار](https://github.com/msVPNco/rovunet-app/releases/tag/v0.3.0-alpha23.1-code58) · [وضعیت فعلی](../STATUS.md).
+**0.3.0 Alpha 23.9 · code 71 · پری‌ریلیز:** APK یونیورسال امضاشده برای ARM64، ARMv7 و x86_64؛ روونت رایگان V2 فعال است. تازه‌سازی زندهٔ کاتالوگ و ارتقا از کد ۷۰ روی شبیه‌ساز اندروید تأیید شده؛ اصلاح ترجمه‌های روسی و چینی. [APK کامل یونیورسال](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/Rovunet-v0.3.0-alpha23.9-full-release-universal.apk) · [پری‌ریلیز](https://github.com/msVPNco/rovunet-app/releases/tag/v0.3.0-alpha23.9-code71) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/SHA256SUMS.txt) · [CI](https://github.com/msVPNco/rovunet-app/actions/runs/50696314591) · [Signing](../SIGNING-IDENTITY.md) · [Status](../STATUS.md).
 
 **اشتراک‌ها:** آپدیت روی کارت، همان‌جا انجام می‌شود؛ پیشرفت جلوی کلیک تکراری را می‌گیرد و نتیجه در صفحهٔ اصلی می‌ماند. جایگزینی پروفایل موجود همچنان به قطع VPN نیاز دارد. نام اختیاری است: نام واردشده یا ذخیره‌شده، سپس عنوان امن ارائه‌دهنده و در نهایت نام میزبان. هدر `subscription-userinfo` مجموع ارسال و دریافت، حجم و انقضا را از همان پاسخ می‌خواند؛ دادهٔ غایب «نامشخص» می‌ماند. سن داده و اعلامی‌بودن آن مشخص است؛ این شمارش مستقل اپ نیست. دانلود دوره‌ای تازه‌ای برای کل اشتراک اضافه نشده است. قرارداد وضعیت پنل جدا حفظ شده است.
 
 **ورودی‌ها:** گزینه‌های سازگار `cs` و `fm` در VLESS/VMess/Trojan با TLS معتبر حفظ می‌شوند؛ ماسک، اسکریپت یا تنظیم ناسازگار صریحاً رد می‌شود. طول کلید Shadowsocks 2022 بررسی می‌شود. Hy2 از فهرست محدود `mport` و `hop-interval` پشتیبانی می‌کند. لینک‌های سازگار WireGuard و فایل `.conf` تک‌همتای AmneziaWG با پارامترهای سازگار وارد می‌شوند. AWG موتور فضای کاربر مستقل با احراز هویت دارد؛ یک آدرس برای هر خانوادهٔ IP؛ اسکریپت، چند همتا و keepalive بازه‌ای پشتیبانی نمی‌شوند. YAML دلخواه هسته/Mihomo اجرا نمی‌شود.
 
-**ارتقای مستقیم برای آلفا۱۴ تا آلفا۱۶ عمومی (تا کد۳۲):** [APK کامل](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.1-code58/Rovunet-v0.3.0-alpha23.1-code58-Full.apk) را **بدون حذف اپ یا پاک‌کردن داده‌ها** روی برنامهٔ فعلی نصب کنید. آپدیتر قدیمی نشانی قبلی مخزن را درون خود دارد و تغییر مسیر وب آن بررسی را اصلاح نمی‌کند. بسته و امضای تولیدی ثابت‌اند.
+**مسیر تاریخی سازگاری (آلفا۱۴ تا آلفا۱۶):** [راهنمای ارتقا](../UPGRADE.md).
 
 ## شروع سریع
 
-1. **دانلود**: APK کامل را از [Releases](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.1-code58/Rovunet-v0.3.0-alpha23.1-code58-Full.apk) بگیرید و نصب کنید. نسخه‌های عمومی آلفا۱۴ به بعد بدون حذف برنامه روی هم نصب می‌شوند.
+1. **دانلود**: APK کامل را از [Releases](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/Rovunet-v0.3.0-alpha23.9-full-release-universal.apk) بگیرید و نصب کنید.
 2. **باز کردن**: زبان و تم را انتخاب کنید و مجوز VPN اندروید را بدهید.
 3. **ورود کانفیگ**: اشتراک‌ها ← لینک اشتراک HTTPS را بچسبانید ← **ایمپورت**؛ یا **+ ← ورود** برای لینک، QR یا فایل.
 4. **اتصال**: مجموعه را باز کنید، مسیر را یک بار لمس کنید تا انتخاب شود و دوباره لمس کنید تا وصل شود.

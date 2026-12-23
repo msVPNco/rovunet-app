@@ -5,10 +5,10 @@ The original repository was renamed; its numeric identity remains 1445854036.
 
 | Platform | Current status | Release channel | Installable asset |
 | --- | --- | --- | --- |
-| Android | alpha19/code40 public; owner-approved public subscriptions and broader imports | Existing `v<version>` tags | Signed Full/Lite `.apk`, when provided |
-| Windows | Public **0.1.3 Beta x64** (pre-release); [scope and limits](../windows/README.md) | `windows-v0.1.3-beta` (prerelease) | [Windows installer/source](https://github.com/msVPNco/rovunet-app/releases/tag/windows-v0.1.3-beta) |
+| Android | **0.3.0 Alpha 23.9 / code71**, signed universal APK; Free V2 enabled | [v0.3.0-alpha23.9-code71 (prerelease)](https://github.com/msVPNco/rovunet-app/releases/tag/v0.3.0-alpha23.9-code71) | [APK](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/Rovunet-v0.3.0-alpha23.9-full-release-universal.apk) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/SHA256SUMS.txt) |
+| Windows | **0.2.5 Preview 20 x64**; [scope and limits](../windows/README.md) | [windows-v0.2.5-preview.20 (prerelease)](https://github.com/msVPNco/rovunet-app/releases/tag/windows-v0.2.5-preview.20) | [Installer](https://github.com/msVPNco/rovunet-app/releases/download/windows-v0.2.5-preview.20/Rovunet-Windows-0.2.5-preview.20-x64-Setup.exe) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/windows-v0.2.5-preview.20/SHA256.txt) |
 | Linux | Planned for this repository | `linux-v<version>` (proposed; not yet used) | Linux-specific package, when implemented |
-| macOS | **0.1.7-beta Local Preview**, internal build0.1.7.14; Apple Silicon local proxy/UI evidence; **Intel: not tested on physical hardware**; macOS 15+; global TUN experimental | `macos-v0.1.7-beta` (prerelease) | [arm64 / Intel PKG](https://github.com/msVPNco/rovunet-app/releases/tag/macos-v0.1.7-beta) · [scope and installation](macos/README.md) |
+| macOS | **0.2.1 Beta 34 TUN fix**, macOS 15+; both hosted CI architectures passed | [macos-beta34-tun-fix (prerelease)](https://github.com/msVPNco/rovunet-app/releases/tag/macos-beta34-tun-fix) | [arm64 PKG](https://github.com/msVPNco/rovunet-app/releases/download/macos-beta34-tun-fix/Rovunet-macOS-0.2.1-beta.34-TUN-Verified-AppleSilicon-arm64.pkg) · [Intel PKG](https://github.com/msVPNco/rovunet-app/releases/download/macos-beta34-tun-fix/Rovunet-macOS-0.2.1-beta.34-TUN-Verified-Intel-x64.pkg) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/macos-beta34-tun-fix/SHA256SUMS.txt) · [Guide](macos/README.md) |
 
 This records repository organization, not a claim of desktop protocol support,
 installation testing, code signing or a completed installer. Desktop work must
@@ -39,7 +39,7 @@ appropriate for new desktop code; coordinate its path with the existing work.
 ## فارسی
 
 همهٔ کلاینت‌ها در همین مخزن قرار می‌گیرند؛ مخزن مستقل ویندوز ساخته نمی‌شود.
-توسعهٔ اندروید با دستور مالک از سر گرفته شده و آلفا۱۹ با کد ۴۰ شامل اصلاح اشتراک‌ها و سازگاری پروتکل‌هاست. نسخه‌های ویندوز و مک، برچسب، فایل و امضای مخصوص خود را دارند.
+نسخه‌های فعلی: اندروید آلفا 23.9 کد 71، ویندوز پریویو 20 و مک بتا 34 با اصلاح TUN. هر سه پری‌ریلیز هستند و برچسب، فایل و امضای مستقل دارند.
 «آخرین انتشار» گیت‌هاب می‌تواند متعلق به هر پلتفرم باشد؛ آپدیتر و لینک دانلود هر
 کلاینت باید نسخهٔ سازگار خودش را انتخاب کند. انتشار نسخهٔ تازه به تأیید مالک نیاز
 دارد. قالب فعلی READMEها و سابقهٔ انتشارهای قبلی حفظ می‌شوند.
@@ -50,12 +50,12 @@ appropriate for new desktop code; coordinate its path with the existing work.
 
 Android, Windows и macOS находятся в одном репозитории. У каждой платформы
 свои теги, файлы, хеши и подпись; общий Latest не является каналом Android.
-Разработка Android приостановлена, кроме явно запрошенной совместимости с новым
-именем. Новая публикация требует одобрения владельца; оформление README и история
+Текущие предварительные выпуски: Android alpha23.9/code71, Windows Preview 20
+и macOS Beta 34 TUN fix. Новая публикация требует одобрения владельца; оформление README и история
 старых выпусков сохраняются.
 
 ## 简体中文
 
 Android、Windows 与 macOS 共用此仓库，各平台使用独立标签、文件、校验和及签名。
-全仓库 Latest 不是 Android 专用更新渠道。所有者已恢复 Android 开发并批准 alpha19；后续反馈进入待办。新版本须经所有者批准发布，保留 README 版式与历史发布证据。
+全仓库 Latest 不是 Android 专用更新渠道。目前预发布为 Android alpha23.9/code71、Windows Preview 20 和 macOS Beta 34 TUN fix。新版本须经所有者批准发布，保留 README 版式与历史发布证据。
 

@@ -1,21 +1,15 @@
-**Android 发布:** [alpha23.1 Full / 代码58](https://github.com/msVPNco/rovunet-app/releases/tag/v0.3.0-alpha23.1-code58) — 与 alpha22 同一包名、同一生产签名，可作为常规更新直接覆盖安装。滚动流畅、溢出文字恢复滚动、语言页不再闪烁。TUIC 仍未解决；请查看发行限制。
+**0.3.0 Alpha 23.9 · code 71 · 预发布:** [通用 APK](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/Rovunet-v0.3.0-alpha23.9-full-release-universal.apk) · [预发布](https://github.com/msVPNco/rovunet-app/releases/tag/v0.3.0-alpha23.9-code71) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/SHA256SUMS.txt)
 
 <p align="center"><img src="../../assets/rovunet-logo.png" alt="Rovunet" width="140"></p>
 
-Alpha23.1 Full / 代码58 在此构建上启用 Rovunet 免费连接并修复更新路径：免费目录可解密，启动时自动提示更新，设置页可直接开始下载。AES 密钥随 APK 一起发布，任何持有该文件的人都能读取目录链接；目录于 2026-12-23 过期。
-
-Alpha23 Full / 代码57 在已安装设备上取代 alpha22 / 代码49：同一包名、同一生产签名、更高的版本代码，因此作为普通更新安装，并保留配置和设置。使用 R8 压缩，恢复了此前 release 构建的滚动流畅度；三处代码改动还减少了每帧工作量：实时流量计数移出主界面状态，测量时钟不再在列表分组步骤中读取，且仅在列表静止时推进。
-
-溢出的文字重新在自己的框内滚动：配置名称、目标地址、协议/状态行、测试结果、分组名称与副标题；快速滑动列表时会自动暂停。首次启动的语言选择页不再闪烁：已删除 `recreate()`，三个启动阶段使用 Crossfade 切换。官方 Free v2 目录地址和固定的 Ed25519 公钥已内置；发布目录在本次构建前已离线校验分离签名与 AEAD 约定。
-
-本构建有意不包含调试 AES 密钥，因此在所有者控制的密钥代理和最终密钥就绪之前，官方 Free v2 保持禁用。本构建未在实体手机上测量耗电和运营商表现；所有者在此构建从同一源码生成前，已在手机上测试了等效代码。没有新的 Lite 或桌面安装包。
+[旧版 Android 发布历史](../releases/alpha23.md).
 
 <h1 align="center">Rovunet 安卓版</h1>
 
 <p align="center"><b>一个安卓应用，多条通往你自己服务器的路径</b><br>DNS 隧道、SSH、HTTPS 代理和 Xray 配置归入命名配置组，支持直接连接和真实 HTTPS 测试。</p>
 
 <p align="center">
-  <a href="https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.1-code58/Rovunet-v0.3.0-alpha23.1-code58-Full.apk"><img alt="Release" src="https://img.shields.io/badge/Android-alpha23.1%20Full%20%C2%B7%20code58-0E7C86"></a>
+  <a href="https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/Rovunet-v0.3.0-alpha23.9-full-release-universal.apk"><img alt="Release" src="https://img.shields.io/badge/Android-alpha23.9%20Full%20%C2%B7%20code71-0E7C86"></a>
   <img alt="Platform" src="https://img.shields.io/badge/platform-Android%207%2B-14304D">
   <a href="../../LICENSE"><img alt="License" src="https://img.shields.io/badge/license-AGPL--3.0-6D4AFF"></a>
   <a href="https://t.me/RovunetVPN"><img alt="Telegram" src="https://img.shields.io/badge/Telegram-RovunetVPN-2F6FEB?logo=telegram&logoColor=white"></a>
@@ -25,27 +19,27 @@ Alpha23 Full / 代码57 在已安装设备上取代 alpha22 / 代码49：同一�
 
 <p align="center"><a href="../../README.md">← 所有 Rovunet 应用</a></p>
 
-<p align="center">📥 <a href="https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.1-code58/Rovunet-v0.3.0-alpha23.1-code58-Full.apk">下载</a> · 📘 <a href="../guides/Rovunet-App-Guide-ZH.pdf">完整指南（PDF）</a> · <a href="../USER_GUIDE.zh-CN.md">用户指南</a> · <a href="https://github.com/msVPNco/rovunet-panel">服务器面板</a></p>
+<p align="center">📥 <a href="https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/Rovunet-v0.3.0-alpha23.9-full-release-universal.apk">下载</a> · 📘 <a href="../guides/Rovunet-App-Guide-ZH.pdf">完整指南（PDF）</a> · <a href="../USER_GUIDE.zh-CN.md">用户指南</a> · <a href="https://github.com/msVPNco/rovunet-panel">服务器面板</a></p>
 
 ---
 
 **通过多种路径访问自有服务器的 Android 多协议 VPN 客户端。** Rovunet 集成 DNS 隧道、SSH 传输、HTTPS 代理和 Xray 配置。相关路径归入命名集合，可直接连接，也可单独运行经过真实隧道的 HTTPS 测试。
 
-此仓库统一承载 Rovunet 的 Android、Windows 及未来 macOS 客户端。Android alpha23 已发布；桌面图形客户端尚无经过验证的公开版本。[平台与发布渠道](../PLATFORMS.md)。
+Android、Windows 和 macOS 共用本仓库，各自具有独立发布和功能。 [Platforms / Releases](../PLATFORMS.md).
 
 ## 发布状态
 
-当前版本为 **0.3.0-alpha23.1 Full，版本代码 58**，沿用 alpha14 的[生产签名](../SIGNING-IDENTITY.md)，可直接覆盖公开 alpha14，无需卸载。旧 alpha11 和私有 Rovunet Test 的身份不同。[下载 Full APK](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.1-code58/Rovunet-v0.3.0-alpha23.1-code58-Full.apk) · [发布记录](https://github.com/msVPNco/rovunet-app/releases/tag/v0.3.0-alpha23.1-code58) · [状态](../STATUS.md)。
+**0.3.0 Alpha 23.9 · code 71 · 预发布:** 适用于 ARM64、ARMv7 和 x86_64 的签名通用 APK；已启用 Rovunet Free V2，在 Android 模拟器验证实时目录刷新及从代码 70 覆盖升级，并修复俄语和简体中文翻译。 [通用 APK](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/Rovunet-v0.3.0-alpha23.9-full-release-universal.apk) · [预发布](https://github.com/msVPNco/rovunet-app/releases/tag/v0.3.0-alpha23.9-code71) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/SHA256SUMS.txt) · [CI](https://github.com/msVPNco/rovunet-app/actions/runs/50696314591) · [Signing](../SIGNING-IDENTITY.md) · [Status](../STATUS.md).
 
 **订阅：**在集合卡片选择更新即可原地更新；进度会阻止重复点击，结果留在首页。替换现有配置仍需断开 VPN。名称可留空：依次使用显式/已存名称、安全的提供方标题、主机名。同一响应的 `subscription-userinfo` 提供双向总流量、上限和到期时间；缺失字段保持未知，显示快照时间及来源，不是独立审计计量。没有新增定期下载整个订阅的任务。
 
 **导入：**保留经验证 TLS 的兼容 VLESS/VMess/Trojan `cs`/`fm`；不支持的掩码、脚本和设置会明确拒绝。检查 Shadowsocks 2022 密钥长度；Hy2 支持有界 `mport` 和 `hop-interval`。接受兼容 WireGuard URI 与单对端 AmneziaWG `.conf`/URI 参数。AWG 使用独立、经认证的用户空间进程；每个 IP 地址族一个地址，不支持脚本、多对端或范围 keepalive。不执行任意内核/Mihomo YAML。
 
-**公开 alpha14 至 alpha16（截至代码32）需要直接升级：**下载 [Full APK](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.1-code58/Rovunet-v0.3.0-alpha23.1-code58-Full.apk) 并覆盖安装，**不要卸载或清除数据**。旧更新器内置原仓库地址，网页重定向不能修复该检查。包名与生产签名不变。
+**历史兼容升级路径（alpha14–alpha16）：** [参阅升级指南](../UPGRADE.md).
 
 ## 快速开始
 
-1. **下载**：从 [Releases](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.1-code58/Rovunet-v0.3.0-alpha23.1-code58-Full.apk) 获取 Full APK 并安装。公开 alpha14 及以上版本可直接覆盖安装，无需卸载。
+1. **下载**：从 [Releases](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/Rovunet-v0.3.0-alpha23.9-full-release-universal.apk) 获取 Full APK 并安装。
 2. **打开**：选择语言和主题，并在提示时授予安卓 VPN 权限。
 3. **导入**：订阅 → 粘贴 HTTPS 订阅链接 → **导入**；或使用 **+ → 导入** 导入链接、二维码或文件。
 4. **连接**：展开配置组，点击一次路径将其选中，再点击一次即可连接。
@@ -98,7 +92,7 @@ Soar 提供快速、高级、E2E 和 Prism。重复握手及 BOTH 等待 UDP/TCP
 
 ## 面板与限制
 
-[面板](https://github.com/msVPNco/rovunet-panel)管理支持的 Linux 服务并导出配置；客户端支持不等于面板自动安装，部分 `core-plan` 路径须手动部署。需自有服务器和有效凭据，不提供免费账号。
+[面板](https://github.com/msVPNco/rovunet-panel)管理支持的 Linux 服务并导出配置；客户端支持不等于面板自动安装，部分 `core-plan` 路径须手动部署。自有服务器需要有效凭据。受支持的版本可使用 Rovunet Free V2，具体取决于目录可用性；没有协议能保证在所有网络中可用。
 
 自动恢复需主动启用且有次数限制；手动模式不会自动切换。没有下载吞吐量基准或新的桌面/商店安装包。Soar 自动模式差异和远程 SOCKS 数据路径仍需实测。任何协议均不保证在所有网络可用。
 

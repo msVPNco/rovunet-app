@@ -6,7 +6,7 @@
 <p align="center"><b>Several routes to your own server, on every device</b><br>DNS tunnels, SSH, HTTPS proxies and Xray profiles in named collections, with direct connection and real HTTPS tests.</p>
 
 <p align="center">  
-<a href="https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.8-code70/Rovunet-v0.3.0-alpha23.8-full-release-universal.apk"><img alt="Android release" src="https://img.shields.io/badge/Android-alpha23.8%20Full%20%C2%B7%20code70-0E7C86"></a>  
+<a href="https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/Rovunet-v0.3.0-alpha23.9-full-release-universal.apk"><img alt="Android release" src="https://img.shields.io/badge/Android-alpha23.9%20Full%20%C2%B7%20code71-0E7C86"></a>  
 <img alt="Platforms" src="https://img.shields.io/badge/platforms-Android%20%C2%B7%20Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-14304D">  
 <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-AGPL--3.0-6D4AFF"></a>  
 <a href="https://t.me/RovunetVPN"><img alt="Telegram" src="https://img.shields.io/badge/Telegram-RovunetVPN-2F6FEB?logo=telegram&logoColor=white"></a>
@@ -26,18 +26,18 @@
 
 | Platform | Version | Download and details |
 | --- | --- | --- |
-| **Android** | **0.3.0 Alpha 23.8 · code 70** | [Universal APK](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.8-code70/Rovunet-v0.3.0-alpha23.8-full-release-universal.apk) · [Release and all APKs](https://github.com/msVPNco/rovunet-app/releases/tag/v0.3.0-alpha23.8-code70) · [Android page](docs/android/README.md) |
-| **Windows** | **0.2.5 Preview 8 · x64** | [x64 installer](https://github.com/msVPNco/rovunet-app/releases/download/windows-v0.2.5-preview.8/Rovunet-Windows-0.2.5-preview.8-x64-Setup.exe) · [Release](https://github.com/msVPNco/rovunet-app/releases/tag/windows-v0.2.5-preview.8) · [Windows page](windows/README.md) |
+| **Android** | **0.3.0 Alpha 23.9 · code 71 · Prerelease** | [Universal APK](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/Rovunet-v0.3.0-alpha23.9-full-release-universal.apk) · [Prerelease](https://github.com/msVPNco/rovunet-app/releases/tag/v0.3.0-alpha23.9-code71) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/SHA256SUMS.txt) · [Android guide](docs/android/README.md) |
+| **Windows** | **0.2.5 Preview 20 · x64 · Prerelease** | [x64 installer](https://github.com/msVPNco/rovunet-app/releases/download/windows-v0.2.5-preview.20/Rovunet-Windows-0.2.5-preview.20-x64-Setup.exe) · [Prerelease](https://github.com/msVPNco/rovunet-app/releases/tag/windows-v0.2.5-preview.20) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/windows-v0.2.5-preview.20/SHA256.txt) · [Windows guide](windows/README.md) |
 | **Linux** | Planned | No release yet |
-| **macOS** | **0.2.1 Beta 34 · TUN fix · macOS 15+** | [Apple Silicon](https://github.com/msVPNco/rovunet-app/releases/download/macos-beta34-tun-fix/Rovunet-macOS-0.2.1-beta.34-TUN-Verified-AppleSilicon-arm64.pkg) · [Intel](https://github.com/msVPNco/rovunet-app/releases/download/macos-beta34-tun-fix/Rovunet-macOS-0.2.1-beta.34-TUN-Verified-Intel-x64.pkg) · [Release](https://github.com/msVPNco/rovunet-app/releases/tag/macos-beta34-tun-fix) · [Mac guide](docs/macos/README.md) |
+| **macOS** | **0.2.1 Beta 34 · TUN fix · macOS 15+ · Prerelease** | [Apple Silicon](https://github.com/msVPNco/rovunet-app/releases/download/macos-beta34-tun-fix/Rovunet-macOS-0.2.1-beta.34-TUN-Verified-AppleSilicon-arm64.pkg) · [Intel](https://github.com/msVPNco/rovunet-app/releases/download/macos-beta34-tun-fix/Rovunet-macOS-0.2.1-beta.34-TUN-Verified-Intel-x64.pkg) · [Prerelease](https://github.com/msVPNco/rovunet-app/releases/tag/macos-beta34-tun-fix) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/macos-beta34-tun-fix/SHA256SUMS.txt) · [Mac guide](docs/macos/README.md) |
 
-**macOS TUN setup.** After installing Rovunet, open **Settings** and choose **Install TUN service**. Approve the macOS administrator prompt, then enable TUN and connect.
+**macOS TUN setup.** Install the processor-matching TUN-Verified PKG, then open Settings → **Install TUN service**, approve the administrator prompt, enable TUN and reconnect. Both architectures passed hosted CI; physical Intel testing is still pending.
 
 Each platform has its own tags, files, checksums and signing. The repository-wide “Latest” badge on GitHub is not a per-platform feed, so always download from the release that names your platform. Rules for tags and updates: [Platforms and release channels](docs/PLATFORMS.md). Nothing in this table is a claim of desktop protocol support or installer testing until a release says so.
 
 ## What Rovunet does
 
-Described for Android today; other platforms are listed above only once they have a release.
+These features are described primarily for Android; see each platform guide and release limits for desktop support.
 
 - **Collections**: group related paths by server and account; explicit choices and finished measurements are remembered.
 - **Direct connection**: tap a path to select it, tap again to connect. No mandatory ping or resolver scan first.
@@ -46,11 +46,11 @@ Described for Android today; other platforms are listed above only once they hav
 - **Subscriptions and sharing**: HTTPS subscriptions, `rovunet://` links, QR codes, files and password-encrypted backups.
 - **Four languages**: Persian, English, Russian and Simplified Chinese.
 
-Full lists, limits and caveats are on the [Android page](docs/android/README.md). A server and valid credentials are required; the apps do not provide free accounts, and no protocol guarantees access through every network.
+Full lists, limits and caveats are on the [Android page](docs/android/README.md). For personal servers, valid credentials are required. Rovunet Free V2 is available in supported releases, subject to catalog availability; no protocol guarantees access through every network.
 
 ## Get started on Android
 
-1. **Download** the [universal Full APK](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.8-code70/Rovunet-v0.3.0-alpha23.8-full-release-universal.apk) and install it. Public alpha14 and later install in place, without uninstalling.
+1. **Download** the [universal Full APK](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/Rovunet-v0.3.0-alpha23.9-full-release-universal.apk) and install it. Public code70 → code71 was verified on an emulator; keep the existing app and data.
 2. **Open** Rovunet, choose language and theme, and grant the Android VPN permission when asked.
 3. **Import**: Subscriptions → paste your HTTPS subscription link → **Import**, or **+ → Import** for a link, QR code or file.
 4. **Connect**: expand the collection, tap a path to select it and tap it again to connect.

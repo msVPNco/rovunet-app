@@ -6,7 +6,7 @@
 <p align="center"><b>多条通往你自己服务器的路径，覆盖每一台设备</b><br>DNS 隧道、SSH、HTTPS 代理和 Xray 配置归入命名配置组，支持直接连接和真实 HTTPS 测试。</p>
 
 <p align="center">
-  <a href="https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.1-code58/Rovunet-v0.3.0-alpha23.1-code58-Full.apk"><img alt="Android release" src="https://img.shields.io/badge/Android-alpha23.1%20Full%20%C2%B7%20code58-0E7C86"></a>
+  <a href="https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/Rovunet-v0.3.0-alpha23.9-full-release-universal.apk"><img alt="Android release" src="https://img.shields.io/badge/Android-alpha23.9%20Full%20%C2%B7%20code71-0E7C86"></a>
   <img alt="Platforms" src="https://img.shields.io/badge/platforms-Android%20%C2%B7%20Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-14304D">
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-AGPL--3.0-6D4AFF"></a>
   <a href="https://t.me/RovunetVPN"><img alt="Telegram" src="https://img.shields.io/badge/Telegram-RovunetVPN-2F6FEB?logo=telegram&logoColor=white"></a>
@@ -20,31 +20,25 @@
 
 **Rovunet 是一组 VPN 客户端，用多条不同路径连接你自己的服务器。** 它把 DNS 隧道、SSH、HTTPS 代理和基于 Xray 的配置整合到同一界面。相关路径按命名配置组放在一起：可直接连接选中的路径，也可单独测量经过真实隧道的 HTTPS。所有客户端都在本仓库；对应的服务器端是 [Rovunet Panel](https://github.com/msVPNco/rovunet-panel)。
 
-**Android 发布:** [alpha23.1 Full / 代码58](https://github.com/msVPNco/rovunet-app/releases/tag/v0.3.0-alpha23.1-code58) — 与 alpha22 同一包名、同一生产签名，可作为常规更新直接覆盖安装。已启用 Rovunet 免费连接，并修复应用内更新提示。TUIC 仍未解决；请查看发行限制。
-
-**macOS Beta：** [0.1.8 Beta](https://github.com/msVPNco/rovunet-app/releases/tag/macos-v0.1.8-beta) · macOS 15+ · 紧凑 DNS 结果，快速与 HTTPS 测试分开。Apple Silicon 安装及日常 TUN 已获用户确认；**Intel 未经实体设备测试**。本地 ad hoc 签名，无 Apple Developer ID 或公证。[Mac 指南](docs/macos/README.zh-CN.md)。
-
-**Windows 发布：** [0.2.0](https://github.com/msVPNco/rovunet-app/releases/tag/windows-v0.2.0) · Windows 10 1809+ 与 Windows 11，x64 · 包内含官方 Rovunet 免费源，深色主题更亮，大型集合打开不再卡顿。安装程序无 Authenticode 签名。
-
 <a id="apps"></a>
 
-<!-- android-code58-release -->
-**Android code58 · Release:** [Signed Full APK](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.1-code58/Rovunet-v0.3.0-alpha23.1-code58-Full.apk) · [Release / limitations](https://github.com/msVPNco/rovunet-app/releases/tag/v0.3.0-alpha23.1-code58)
 
 ## 应用
 
 | 平台 | 状态 | 下载与详情 |
 | --- | --- | --- |
-| **Android** | **alpha23.1 Full / 代码58 · Release** | [下载](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.1-code58/Rovunet-v0.3.0-alpha23.1-code58-Full.apk) · [Android 页面](docs/android/README.zh-CN.md) |
-| **Windows** | **0.2.0 · x64 · 正式发布** | [下载](https://github.com/msVPNco/rovunet-app/releases/download/windows-v0.2.0/Rovunet-Windows-0.2.0-x64-Setup.exe) · [Windows 页面](windows/README.md) |
+| **Android** | **0.3.0 Alpha 23.9 · code 71 · 预发布** | [通用 APK](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/Rovunet-v0.3.0-alpha23.9-full-release-universal.apk) · [预发布](https://github.com/msVPNco/rovunet-app/releases/tag/v0.3.0-alpha23.9-code71) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/SHA256SUMS.txt) · [Android 指南](docs/android/README.zh-CN.md) |
+| **Windows** | **0.2.5 Preview 20 · x64 · 预发布** | [x64 安装包](https://github.com/msVPNco/rovunet-app/releases/download/windows-v0.2.5-preview.20/Rovunet-Windows-0.2.5-preview.20-x64-Setup.exe) · [预发布](https://github.com/msVPNco/rovunet-app/releases/tag/windows-v0.2.5-preview.20) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/windows-v0.2.5-preview.20/SHA256.txt) · [Windows 指南](windows/README.md) |
 | **Linux** | 计划中 | 暂无发布 |
-| **macOS** | **0.1.8-beta · Apple Silicon / Intel · 预发布** | [下载](https://github.com/msVPNco/rovunet-app/releases/tag/macos-v0.1.8-beta) · [Mac 页面](docs/macos/README.zh-CN.md) · Intel：**未在真实 Intel Mac 上测试** |
+| **macOS** | **0.2.1 Beta 34 · TUN fix · macOS 15+ · 预发布** | [Apple Silicon](https://github.com/msVPNco/rovunet-app/releases/download/macos-beta34-tun-fix/Rovunet-macOS-0.2.1-beta.34-TUN-Verified-AppleSilicon-arm64.pkg) · [Intel](https://github.com/msVPNco/rovunet-app/releases/download/macos-beta34-tun-fix/Rovunet-macOS-0.2.1-beta.34-TUN-Verified-Intel-x64.pkg) · [预发布](https://github.com/msVPNco/rovunet-app/releases/tag/macos-beta34-tun-fix) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/macos-beta34-tun-fix/SHA256SUMS.txt) · [Mac 指南](docs/macos/README.zh-CN.md) |
+
+**macOS TUN 设置：**安装与处理器匹配的 TUN-Verified PKG，然后在设置中选择 **Install TUN service**，确认管理员提示，启用 TUN 并重新连接。两种架构的 CI 均通过；尚未在实体 Intel Mac 上测试。
 
 每个平台都有各自的标签、文件、校验和与签名。GitHub 的“Latest”针对整个仓库，并非各平台专属更新源，请从名称包含你所用平台的发布下载。标签与更新规则见[平台与发布渠道](docs/PLATFORMS.md)。在某个发布明确说明之前，此表中的任何内容都不代表桌面端的协议支持或安装测试结论。
 
 ## Rovunet 能做什么
 
-以下目前针对 Android；其他平台有发布后才会加入此列表。
+下文主要描述 Android 功能；桌面功能与限制请参阅各平台指南和发布说明。
 
 - **配置组**：按服务器和账户归并相关路径；记住明确选择和已完成的测量结果。
 - **直接连接**：第一次点按选中路径，再点按即连接。连接前没有强制的 ping 或解析器扫描。
@@ -53,11 +47,11 @@
 - **订阅与分享**：HTTPS 订阅、`rovunet://` 链接、二维码、文件和密码加密备份。
 - **四种语言**：波斯语、英语、俄语和简体中文。
 
-完整列表、限制与注意事项见 [Android 页面](docs/android/README.zh-CN.md)。需要服务器和有效凭据；应用不提供免费账户，也没有任何协议能保证在所有网络中可用。
+完整列表、限制与注意事项见 [Android 页面](docs/android/README.zh-CN.md)。 自有服务器需要有效凭据。受支持的版本可使用 Rovunet Free V2，具体取决于目录可用性；没有协议能保证在所有网络中可用。
 
 ## Android 快速开始
 
-1. **下载**：从[发布页](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.1-code58/Rovunet-v0.3.0-alpha23.1-code58-Full.apk)获取 Full APK 并安装。公开 alpha14 及更新版本可直接覆盖安装，无需卸载。
+1. **下载**：从[发布页](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/Rovunet-v0.3.0-alpha23.9-full-release-universal.apk)获取 Full APK 并安装。已在模拟器验证从代码 70 覆盖升级；不要卸载现有应用或清除数据。
 2. **打开**：选择语言和主题，并在提示时授予 Android VPN 权限。
 3. **导入**：订阅 → 粘贴 HTTPS 订阅链接 → **导入**；或 **+ → 导入** 链接、二维码或文件。
 4. **连接**：展开配置组，点按路径选中，再点按一次连接。

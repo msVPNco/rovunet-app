@@ -1,5 +1,9 @@
 # Signing and upgrade guide / راهنمای امضا و ارتقا
 
+**Current downloads (prereleases):** [Android code71](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/Rovunet-v0.3.0-alpha23.9-full-release-universal.apk) · [Windows Preview 20](https://github.com/msVPNco/rovunet-app/releases/download/windows-v0.2.5-preview.20/Rovunet-Windows-0.2.5-preview.20-x64-Setup.exe) · [macOS Beta 34 TUN fix](https://github.com/msVPNco/rovunet-app/releases/tag/macos-beta34-tun-fix). Android code70 → code71 was verified on an emulator. Windows Preview 11 → Preview 20 preserved settings in CI. For macOS, install the matching TUN-Verified PKG, then install its matching TUN service from Settings with admin approval. Do not remove profiles or Keychain. One-step helper-service upgrade is not established by this release. See [platform release and checksum links](PLATFORMS.md).
+
+## Historical Android upgrade records
+
 **Alpha23 Full / code57 · public alpha release:** Same package and production signer as alpha22, so it installs as a normal update with profiles and settings kept. R8-minified; smooth scrolling, marquee text back inside its box, and no first-launch language flash. [Release, download and limitations](https://github.com/msVPNco/rovunet-app/releases/tag/v0.3.0-alpha23.1-code58) · [Full notes](releases/alpha23.md). No debug AES key is included, so official Free v2 stays disabled until the owner-controlled key broker and final keys exist. Physical-device battery, carrier and Doze measurements were not repeated for this build.
 
 

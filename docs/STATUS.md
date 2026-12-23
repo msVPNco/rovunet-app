@@ -1,6 +1,16 @@
-# Current Android alpha23 release/code58 — 2026-11-24
+# Current platform prereleases — 2026-12-23
 
-**Alpha23 Full / code57 · public alpha release:** Same package and production signer as alpha22, so it installs as a normal update with profiles and settings kept. R8-minified; smooth scrolling, marquee text back inside its box, and no first-launch language flash. [Release, download and limitations](https://github.com/msVPNco/rovunet-app/releases/tag/v0.3.0-alpha23.1-code58) · [Full notes](releases/alpha23.md). No debug AES key is included, so official Free v2 stays disabled until the owner-controlled key broker and final keys exist. Physical-device battery, carrier and Doze measurements were not repeated for this build.
+| Platform | Published download | Evidence |
+| --- | --- | --- |
+| Android code71 | [Signed universal APK](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/Rovunet-v0.3.0-alpha23.9-full-release-universal.apk) · [Release](https://github.com/msVPNco/rovunet-app/releases/tag/v0.3.0-alpha23.9-code71) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/SHA256SUMS.txt) | [CI](https://github.com/msVPNco/rovunet-app/actions/runs/50696314591); emulator upgrade from code70, Free V2 catalog refresh |
+| Windows Preview 20 | [x64 Setup](https://github.com/msVPNco/rovunet-app/releases/download/windows-v0.2.5-preview.20/Rovunet-Windows-0.2.5-preview.20-x64-Setup.exe) · [Release](https://github.com/msVPNco/rovunet-app/releases/tag/windows-v0.2.5-preview.20) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/windows-v0.2.5-preview.20/SHA256.txt) | [CI](https://github.com/msVPNco/rovunet-app/actions/runs/50679606112); actual TUN, WARP UDP, upgrade from Preview 11 |
+| macOS Beta 34 TUN fix | [Apple Silicon](https://github.com/msVPNco/rovunet-app/releases/download/macos-beta34-tun-fix/Rovunet-macOS-0.2.1-beta.34-TUN-Verified-AppleSilicon-arm64.pkg) · [Intel](https://github.com/msVPNco/rovunet-app/releases/download/macos-beta34-tun-fix/Rovunet-macOS-0.2.1-beta.34-TUN-Verified-Intel-x64.pkg) · [Release](https://github.com/msVPNco/rovunet-app/releases/tag/macos-beta34-tun-fix) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/macos-beta34-tun-fix/SHA256SUMS.txt) | [CI](https://github.com/msVPNco/rovunet-app/actions/runs/51080369358); both architectures installed, HTTPS 128 KiB via utun, routes restored |
+
+These are prereleases, not a claim of full physical-device or long-duration performance acceptance. Windows installer unsigned, macOS app ad hoc signed and PKG unsigned/unnotarized. macOS requires manual installation of the matching TUN service in Settings; one-step upgrade is not established by this release. See [Android](android/README.md), [Windows](../windows/README.md) and [macOS](macos/README.md).
+
+# Historical Android alpha23 release/code58 — 2026-11-24
+
+**Historical alpha23 Full / code57 · public alpha release:** Same package and production signer as alpha22, so it installs as a normal update with profiles and settings kept. R8-minified; smooth scrolling, marquee text back inside its box, and no first-launch language flash. [Release, download and limitations](https://github.com/msVPNco/rovunet-app/releases/tag/v0.3.0-alpha23.1-code58) · [Full notes](releases/alpha23.md). No debug AES key is included, so official Free v2 stays disabled until the owner-controlled key broker and final keys exist. Physical-device battery, carrier and Doze measurements were not repeated for this build.
 
 # Historical Android alpha21/code46 — 2026-11-14
 
@@ -20,11 +30,11 @@ Owner accepted exact review03 APK for publication. [Release notes](releases/alph
 
 Subscription refresh/reimport, direct-first DNS fallback, moving labels, manual controls and AnyTLS/TUIC/Mieru are implemented. [Notes](releases/alpha19.md), [validation](releases/alpha19-completion.md) and [provenance](releases/alpha19-provenance.json). No new physical-phone, carrier or screen-off battery/data measurement is claimed. Panel WireGuard/Hy2 remains a separate investigation.
 
-## macOS 0.1.6 Beta
+## Historical macOS 0.1.6 Beta
 
 Apple Silicon's dev.6 functional base was tested and accepted by the owner on a real Mac. **Intel: limited testing**, with host and package validation only. Both require macOS 15+. This Beta changes version and packaging metadata, retaining the functional base. [Mac guide](macos/README.md). [Pre-release](https://github.com/msVPNco/rovunet-app/releases/tag/macos-v0.1.6-beta).
 
-## Windows 0.2.0
+## Historical Windows 0.2.0
 
 Windows x64 [release](https://github.com/msVPNco/rovunet-app/releases/tag/windows-v0.2.0): [installer, source and notes](../windows/docs/releases/windows-0.2.0.md) · [Windows page](../windows/README.md). Installs on Windows 10 1809 (build 17763) and later, and on Windows 11. Ships the official Rovunet Free source in the public package, with a lighter dark theme, and large collections that open without a stall: card taps are ~65 ms and theme switches ~300 ms at 500 paths in the WebView2 shell. The installer self-tests passed 34/34 (`--exercise`) and 66/66 (`--preview`); 529 portable/protocol/Amnezia/Free-contract tests and the 119-check UI fixture passed. Unsigned installer; no device-wide TUN.
 
