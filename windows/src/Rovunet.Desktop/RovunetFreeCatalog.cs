@@ -155,8 +155,8 @@ internal static class RovunetFreeCatalog
 
     // ------------------------------------------------------------------ entries
 
-    internal sealed record Entry(string Id, string DonationId, string CreatedAt, string ExpiresAt,
-        DateTimeOffset Expires, string KeyId, string Path, string Sha256);
+    internal sealed record Entry(string Id, string DonationId, string CreatedAt, string? ExpiresAt,
+        DateTimeOffset? Expires, string KeyId, string Path, string Sha256);
 
     // -------------------------------------------------------------------- fetch
 
@@ -199,7 +199,7 @@ internal static class RovunetFreeCatalog
         foreach (var entry in entries)
         {
             cancellation.ThrowIfCancellationRequested();
-            if (entry.Expires <= DateTimeOffset.UtcNow) { Report(entry, "expired"); continue; }
+            if (entry.Expires is { } deadline && deadline <= DateTimeOffset.UtcNow) { Report(entry, "expired"); continue; }
             if (revoked.Contains(entry.Id) || revoked.Contains(entry.DonationId)) { Report(entry, "revoked"); continue; }
             if (pinnedKeyId.Length > 0 && !string.Equals(entry.KeyId, pinnedKeyId, StringComparison.Ordinal)) { Report(entry, "key-id"); continue; }
             string address;
@@ -286,13 +286,13 @@ internal static class RovunetFreeCatalog
         string donation = node.GetProperty("donation_id").GetString() ?? "";
         string keyId = node.GetProperty("key_id").GetString() ?? "";
         string created = node.GetProperty("created_at").GetString() ?? "";
-        string expires = node.GetProperty("expires_at").GetString() ?? "";
+        string? expires = node.GetProperty("expires_at").GetString();
         if (!IdPattern.IsMatch(id) || !IdPattern.IsMatch(donation) || !KeyIdPattern.IsMatch(keyId))
             throw new SafeError("ROVUNET_FREE_UNVERIFIED");
         if (node.GetProperty("quota_gib").GetInt32() != QuotaGiB) throw new SafeError("ROVUNET_FREE_UNVERIFIED");
         var createdAt = ParseTime(created);
-        var expiresAt = ParseTime(expires);
-        if (expiresAt - createdAt != TimeSpan.FromDays(30)) throw new SafeError("ROVUNET_FREE_UNVERIFIED");
+        DateTimeOffset? expiresAt = expires is null ? null : ParseTime(expires);
+        if (expiresAt is { } end && end - createdAt != TimeSpan.FromDays(30)) throw new SafeError("ROVUNET_FREE_UNVERIFIED");
         if (node.GetProperty("path").GetString() != "configs/" + id + ".json")
             throw new SafeError("ROVUNET_FREE_UNVERIFIED");
         string sha = node.GetProperty("sha256").GetString() ?? "";
@@ -326,7 +326,7 @@ internal static class RovunetFreeCatalog
     {
         link = null;
         if (aesKey.Length != 32) return "key";
-        if (entry.Expires <= (now ?? DateTimeOffset.UtcNow)) return "expired";
+        if (entry.Expires is { } deadline && deadline <= (now ?? DateTimeOffset.UtcNow)) return "expired";
         byte[] raw = Encoding.UTF8.GetBytes(envelopeJson);
         if (raw.Length is < 1 or > MaxEnvelopeBytes) return "size";
         // The signed hash covers the exact ciphertext-file bytes.
@@ -355,7 +355,7 @@ internal static class RovunetFreeCatalog
         if (nonce.Length != 12 || ciphertext.Length < 17) return "encoding";
 
         byte[] aad = Encoding.UTF8.GetBytes(
-            $"rovunet-free-v2|{entry.Id}|{entry.DonationId}|{entry.CreatedAt}|{entry.ExpiresAt}|{entry.KeyId}");
+            $"rovunet-free-v2|{entry.Id}|{entry.DonationId}|{entry.CreatedAt}|{entry.ExpiresAt ?? ""}|{entry.KeyId}");
         byte[] plain = new byte[ciphertext.Length - 16];
         try
         {

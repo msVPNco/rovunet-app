@@ -18,28 +18,29 @@ for (int i = 0; i < aesKey.Length; i++) aesKey[i] = (byte)(i + 1);
 string Time(DateTimeOffset value) => value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
 string Hex(byte[] value) => Convert.ToHexString(value).ToLowerInvariant();
 
-string Entry(string id, string donation, DateTimeOffset created, string sha, string keyId = "fixture-key") =>
+string Entry(string id, string donation, DateTimeOffset created, string sha, string keyId = "fixture-key", bool noExpiry = false) =>
     JsonSerializer.Serialize(new
     {
         id, donation_id = donation, key_id = keyId, quota_gib = 50,
-        created_at = Time(created), expires_at = Time(created.AddDays(30)),
+        created_at = Time(created), expires_at = noExpiry ? null : Time(created.AddDays(30)),
         path = "configs/" + id + ".json", sha256 = sha
     });
 
 string Envelope(string id, string donation, DateTimeOffset created, string secret = link,
-    string? plaintextId = null, string? aadKeyId = null, string? keyId = null)
+    string? plaintextId = null, string? aadKeyId = null, string? keyId = null, bool noExpiry = false)
 {
     byte[] nonce = new byte[12];
     for (int i = 0; i < nonce.Length; i++) nonce[i] = (byte)(0x40 + i);
     byte[] plain = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { id = plaintextId ?? id, link = secret }));
-    byte[] aad = Encoding.UTF8.GetBytes($"rovunet-free-v2|{id}|{donation}|{Time(created)}|{Time(created.AddDays(30))}|{aadKeyId ?? "fixture-key"}");
+    string? expires = noExpiry ? null : Time(created.AddDays(30));
+    byte[] aad = Encoding.UTF8.GetBytes($"rovunet-free-v2|{id}|{donation}|{Time(created)}|{expires}|{aadKeyId ?? "fixture-key"}");
     byte[] ciphertext = new byte[plain.Length + 16];
     using (var gcm = new AesGcm(aesKey, 16))
         gcm.Encrypt(nonce, plain, ciphertext.AsSpan(0, plain.Length), ciphertext.AsSpan(plain.Length), aad);
     return JsonSerializer.Serialize(new
     {
         version = 2, algorithm = "AES-256-GCM", id, donation_id = donation,
-        created_at = Time(created), expires_at = Time(created.AddDays(30)), key_id = keyId ?? "fixture-key", quota_gib = 50,
+        created_at = Time(created), expires_at = expires, key_id = keyId ?? "fixture-key", quota_gib = 50,
         nonce = Convert.ToBase64String(nonce), ciphertext = Convert.ToBase64String(ciphertext)
     });
 }
@@ -163,6 +164,17 @@ var tests = new List<(string Name, Func<Task> Run)> {
         try { RovunetFreeCatalog.Decrypt(goodEnvelope, parsed, wrong); }
         catch (SafeError error) when (error.Code == "ROVUNET_FREE_UNVERIFIED") { return Task.CompletedTask; }
         throw new Exception("EXPECTED_ROVUNET_FREE_UNVERIFIED");
+    }),
+    ("quota-only signed profiles still open after 90 days", async () =>
+    {
+        var old = now.AddDays(-90);
+        var envelope = Envelope(goodId, goodDonation, old, noExpiry: true);
+        var entry = Entry(goodId, goodDonation, old, Hex(SHA256.HashData(Encoding.UTF8.GetBytes(envelope))), noExpiry: true);
+        var signedBody = Catalog(now, entry);
+        var parsed = RovunetFreeCatalog.ParseCatalog(signedBody, now).Single();
+        Check(parsed.Expires is null && RovunetFreeCatalog.Decrypt(envelope, parsed, aesKey) == link);
+        var payload = await Fetch(signedBody, documents: value => value == goodEnvelope ? envelope : value);
+        Check(payload.Body.Contains(link, StringComparison.Ordinal));
     }),
     ("an envelope sealed with a different AAD key id cannot be opened", () =>
     {
