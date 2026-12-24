@@ -46,5 +46,38 @@ class EncryptedFreeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             v2.time_window("2026-11-23T00:00:00Z","2026-11-25T00:00:00Z")
 
+    def test_quota_only_candidate_keeps_shared_budget_and_can_be_revoked(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            key = os.urandom(32)
+            keyfile = root / "key"
+            keyfile.write_bytes(key)
+            keyfile.chmod(0o600)
+            start = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=90)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            donation = "b" * 32
+            feed = {"version": 1, "kind": "rovunet-donation", "donation_id": donation,
+                    "created_at": start, "expires_at": None, "quota_gb": 50,
+                    "items": [{"id": "test", "link": "vless://synthetic@example.invalid:443?security=tls"}]}
+            candidate = root / "candidate.json"
+            candidate.write_text(json.dumps(feed))
+            args = type("Args", (), dict(input=str(candidate), output=str(root / "configs"),
+                        key_file=str(keyfile), key_id="test", donation_id=donation,
+                        created_at=start, expires_at=None))
+            v2.import_feed(args)
+            entry, = v2.build_catalog(root)
+            self.assertIsNone(entry["expires_at"])
+            self.assertEqual(50, entry["quota_gib"])
+            env = json.loads((root / entry["path"]).read_text())
+            expected_aad = f'rovunet-free-v2|{entry["id"]}|{donation}|{start}||test'.encode()
+            self.assertEqual(expected_aad, v2.associated(env))
+            plain = AESGCM(key).decrypt(base64.b64decode(env["nonce"]), base64.b64decode(env["ciphertext"]), expected_aad)
+            self.assertEqual(feed["items"][0], json.loads(plain))
+            (root / "revoked.json").write_text(json.dumps([donation]))
+            self.assertEqual([], v2.build_catalog(root))
+            feed.pop("expires_at")
+            candidate.write_text(json.dumps(feed))
+            with self.assertRaisesRegex(ValueError, "metadata must match"):
+                v2.import_feed(args)
+
 if __name__ == "__main__":
     unittest.main()

@@ -13,10 +13,12 @@ After review and merge, canonical contract: https://github.com/msVPNco/rovunet-a
 
 The manually imported Freedom subscription has six connection configurations. The original .windows.json URL is a sensitive bearer capability; do not store it, its token, or a plaintext configuration in GitHub. The owner downloads its feed on a trusted machine OUTSIDE the repository and extracts each item separately. Preserve the existing native rovunet:// payload inside real encryption; that URL scheme is an encoding, not confidentiality.
 
-Exactly one donation_id (32 lowercase hex), one server-side 50 GiB aggregate limit, and original account-created 30 x 24-hour expiry are shared across all six encrypted files. These cannot be authenticated from the URL or screenshot; require the panel donation receipt and authoritative accounting state. Never reset expiration when uploading or multiply the 50 GiB by six.
+Each group has one donation ID (32 lowercase hex) and one server-side 50 GiB aggregate limit. A quota-only donation has an explicit JSON `null` in `expires_at`. An existing timed donation retains its original 30-day window. Source values come from the panel receipt and its authoritative accounting state.
 
 Each file stores version=2, random id, donation_id, created_at, expires_at, quota_gib=50, key_id, algorithm=AES-256-GCM, base64 nonce and base64 ciphertext (including GCM tag). Every item has a fresh 12-byte random nonce and random 16-byte ID. Authenticated associated data is:
 rovunet-free-v2|ID|DONATION_ID|CREATED_AT|EXPIRES_AT|KEY_ID
+
+For JSON `null`, the expiry component of AAD is an empty field. Both the signed entry and the envelope must contain `expires_at` and agree on its value. A dated entry continues to use its original timestamp bytes.
 
 Only the encrypted plaintext includes {"id":"original item id","link":"original rovunet://..."} or supported standard URI.
 
@@ -26,12 +28,12 @@ Catalog JSON contains version=2, generated_at, entries[]. Each entry includes id
 
 Signature is Ed25519 over the exact UTF-8 catalog JSON including the trailing newline; catalog.sig contains the base64 detached signature. The client pins the FREE signing public key in its verified build. This key MUST differ from the panel production-release signing key. Never accept a downloaded index-supplied substitute public key.
 
-The Git repository is NOT a live traffic-metering source. Exhaustion of the 50 GiB budget before expiry requires explicit group revocation and server-side enforcement. Deleted ciphertext remains in git history; never regard repository deletion as reliable revocation.
+The server stops access when the 50 GiB budget is exhausted. An operator can then revoke the group to remove it from the catalog. Deleted ciphertext remains in git history.
 
 ## Android, Windows, macOS, iOS client contract
 
 1. An opt-in official Rovunet Free v2 source separate from manual Subscriptions, Mahsa and Anonymous. Never remove the user's existing manually imported Freedom group.
-2. Fetch catalog.json plus catalog.sig; authenticate with a pinned Ed25519 public key BEFORE processing. Validate schema, uniqueness, sizes, path traversal, timestamp UTC, 30-day term, group binding, expiry and a signed monotonic update policy. A moving GitHub branch is not itself freshness proof; use a trusted last-good state and app-side expiration.
+2. Authenticate catalog.json with the pinned Ed25519 key before reading entries. Validate schema, uniqueness, sizes, paths, timestamps, group binding and freshness. A timestamp expiry must follow the legacy 30-day rule. Explicit null has no account deadline and still requires a current authenticated catalog and revocation checks.
 3. Fetch each encrypted file separately over HTTPS; verify exact SHA256, then check the envelope metadata against the signed entry. Decrypt only with valid AES-256-GCM tag and the prescribed AAD. Never log plaintext credentials.
 4. Decrypted links go through the existing validated native rovunet:// and standard URI parsers; unsupported transports are skipped honestly and never silently downgraded.
 5. Check actual authenticated tunnel handshake AND a bounded payload probe, not only TCP ping. Cache network-specific results with cooldown and capped retries; respect battery, data and privacy.
@@ -47,6 +49,8 @@ A shared AES key embedded in Android or Windows apps can be extracted. Real app-
 Requires Python 3.12+ with cryptography >=46,<47. Keep raw source JSON and 32-byte AES secret OUTSIDE the repo, with mode 0600 on Linux. Source dates must come from the original panel donation receipt. Generate a fresh random 32-hex donation ID and a key-id registered in the future broker. Sample command uses FAKE placeholders and MUST NOT be run unchanged:
 
 python3 free/tools/v2.py import --input /private/freedom.windows.json --key-file /private/free-aes.key --key-id broker-key-001 --donation-id 0123456789abcdef0123456789abcdef --created-at 2026-11-23T00:00:00Z --expires-at 2026-12-23T00:00:00Z
+
+For quota-only candidates, provide `--no-expiry` with the original panel creation timestamp. Deploy clients that accept null expiry before publishing those candidates to the existing catalog URL.
 
 Importer refuses nonempty output folders; review encrypted files in a separate PR, not raw subscriptions. Run:
 python3 free/tools/v2.py check

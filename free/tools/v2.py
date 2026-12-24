@@ -29,8 +29,13 @@ def when(value):
     return t.astimezone(UTC)
 
 def time_window(created, expires):
-    a, b = when(created), when(expires)
-    if b - a != dt.timedelta(days=30) or a > dt.datetime.now(UTC) + dt.timedelta(minutes=5):
+    a = when(created)
+    if a > dt.datetime.now(UTC) + dt.timedelta(minutes=5):
+        raise ValueError("donation creation time is in the future")
+    if expires is None:
+        return a, None
+    b = when(expires)
+    if b - a != dt.timedelta(days=30):
         raise ValueError("invalid 30-day window")
     return a, b
 
@@ -46,8 +51,9 @@ def read_key(path):
     return p.read_bytes()
 
 def associated(e):
-    fields = ("id", "donation_id", "created_at", "expires_at", "key_id")
-    return ("rovunet-free-v2|" + "|".join(e[x] for x in fields)).encode()
+    fields = (e["id"], e["donation_id"], e["created_at"],
+              "" if e["expires_at"] is None else e["expires_at"], e["key_id"])
+    return ("rovunet-free-v2|" + "|".join(fields)).encode()
 
 def encrypt_one(item, donation_id, created, expires, key_id, key):
     env = {
@@ -66,7 +72,7 @@ def import_feed(args):
     if not ID.fullmatch(args.donation_id) or not KEY_ID.fullmatch(args.key_id):
         raise ValueError("invalid donation_id or key_id")
     _, end = time_window(args.created_at, args.expires_at)
-    if end <= dt.datetime.now(UTC):
+    if end is not None and end <= dt.datetime.now(UTC):
         raise ValueError("donation already expired")
     p = Path(args.input)
     if not p.is_file() or p.stat().st_size > 1024 * 1024:
@@ -74,6 +80,11 @@ def import_feed(args):
     feed = json.loads(p.read_bytes())
     if not isinstance(feed, dict) or feed.get("version") != 1:
         raise ValueError("expected strict subscription feed version 1")
+    if feed.get("kind") == "rovunet-donation":
+        expected = {"donation_id": args.donation_id, "created_at": args.created_at,
+                    "expires_at": args.expires_at, "quota_gb": 50}
+        if any(name not in feed or feed[name] != value for name, value in expected.items()):
+            raise ValueError("import metadata must match the candidate account and limits")
     items = feed.get("items")
     if not isinstance(items, list) or not 1 <= len(items) <= 128:
         raise ValueError("expected 1-128 independent items")
@@ -128,7 +139,7 @@ def build_catalog(root):
             raise ValueError("bad AES-GCM envelope")
         if b"rovunet://" in raw or b".windows.json" in raw or b"https://" in raw:
             raise ValueError("plaintext credential or subscription URL found")
-        if expires <= dt.datetime.now(UTC) or env["id"] in denied or env["donation_id"] in denied:
+        if (expires is not None and expires <= dt.datetime.now(UTC)) or env["id"] in denied or env["donation_id"] in denied:
             continue
         entries.append({
             "id": env["id"], "donation_id": env["donation_id"],
@@ -169,11 +180,13 @@ def main():
     p.add_argument("--key-id")
     p.add_argument("--donation-id")
     p.add_argument("--created-at")
-    p.add_argument("--expires-at")
+    expiry = p.add_mutually_exclusive_group()
+    expiry.add_argument("--expires-at", default="")
+    expiry.add_argument("--no-expiry", dest="expires_at", const=None, action="store_const")
     args = p.parse_args()
     if args.action == "import":
-        if not all((args.input, args.key_file, args.key_id, args.donation_id, args.created_at, args.expires_at)):
-            p.error("import requires input, key-file, key-id, donation-id, created-at and expires-at")
+        if not all((args.input, args.key_file, args.key_id, args.donation_id, args.created_at)) or args.expires_at == "":
+            p.error("import requires input, key-file, key-id, donation-id, created-at and an expiry choice")
         import_feed(args)
     else:
         publish(Path(args.root), check=args.action == "check")
