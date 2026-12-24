@@ -33,21 +33,21 @@ class RovunetFreeCatalogDeviceTest {
     private fun b64(value: ByteArray) = Base64.getEncoder().encodeToString(value)
     private fun id(number: Int) = "%032x".format(number)
     private fun fixture(sequence: Long, profiles: Map<Int, String>, revoked: List<String> = emptyList(),
-        created: Instant = now.minusSeconds(120)): Map<String, String> {
+        created: Instant = now.minusSeconds(120), noExpiry: Boolean = false): Map<String, String> {
         val documents = mutableMapOf<String, String>()
         val entries = JSONArray()
-        val expires = created.plusSeconds(30L * 24 * 3600)
+        val expires = if (noExpiry) null else created.plusSeconds(30L * 24 * 3600)
         profiles.toSortedMap().forEach { (number, link) ->
             val itemId = id(number)
             val donationId = id(100 + number)
             val keyId = "synthetic-test"
             val metadata = JSONObject().put("id", itemId).put("donation_id", donationId)
-                .put("created_at", created.toString()).put("expires_at", expires.toString())
+                .put("created_at", created.toString()).put("expires_at", expires?.toString() ?: JSONObject.NULL)
                 .put("quota_gib", 50).put("key_id", keyId)
             val nonce = ByteArray(12).also { SecureRandom().nextBytes(it) }
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(aesKey, "AES"), GCMParameterSpec(128, nonce))
-            cipher.updateAAD(listOf("rovunet-free-v2", itemId, donationId, created, expires, keyId)
+            cipher.updateAAD(listOf("rovunet-free-v2", itemId, donationId, created, expires?.toString() ?: "", keyId)
                 .joinToString("|").toByteArray(Charsets.UTF_8))
             val envelope = JSONObject(metadata.toString()).put("version", 2).put("algorithm", "AES-256-GCM")
                 .put("nonce", b64(nonce))
@@ -130,6 +130,8 @@ class RovunetFreeCatalogDeviceTest {
             repo.apply(revocation)
             assertTrue(repo.hasRovunetFreeCatalog())
             assertEquals(source, repo.sourceUrl(requireNotNull(db.subscriptionDao().get(sourceId))))
+            val quotaOnly = fixture(5, mapOf(1 to profile1), created = now.minusSeconds(90L * 24 * 3600), noExpiry = true)
+            assertEquals(1, load(quotaOnly).profiles.size)
         } finally {
             db.close()
         }

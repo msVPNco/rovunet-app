@@ -52,7 +52,7 @@ internal object RovunetFreeCatalog {
         val id: String,
         val donationId: String,
         val createdAt: Instant,
-        val expiresAt: Instant,
+        val expiresAt: Instant?,
         val quotaGiB: Int,
         val keyId: String,
         val path: String,
@@ -63,7 +63,7 @@ internal object RovunetFreeCatalog {
         /** Healthy groups: expired / revoked donations drop all their members together. */
         fun activeGroups(revoked: Set<String>, now: Instant = Instant.now()): Map<String, List<Entry>> =
             entries
-                .filter { it.expiresAt > now && it.id !in revoked && it.donationId !in revoked }
+                .filter { (it.expiresAt == null || it.expiresAt > now) && it.id !in revoked && it.donationId !in revoked }
                 .groupBy { it.donationId }
     }
 
@@ -146,14 +146,19 @@ internal object RovunetFreeCatalog {
         require(keyIdPattern.matches(keyId)) { UNVERIFIED }
         require(json.optInt("quota_gib", -1) == quotaGiB) { UNVERIFIED }
         val createdAt = Instant.parse(json.getString("created_at"))
-        val expiresAt = Instant.parse(json.getString("expires_at"))
-        // Contract: one original 30-day account term, shared by the whole donation.
-        require(expiresAt == createdAt.plusSeconds(30L * 24 * 3600)) { UNVERIFIED }
+        val expiresAt = nullableExpiry(json)?.let(Instant::parse)
+        // Existing timed donations retain their original 30-day window.
+        require(expiresAt == null || expiresAt == createdAt.plusSeconds(30L * 24 * 3600)) { UNVERIFIED }
         val path = json.getString("path")
         require(path == "configs/$id.json") { UNVERIFIED }
         val sha = json.getString("sha256")
         require(sha.length == 64 && sha.all { it in "0123456789abcdef" }) { UNVERIFIED }
         return Entry(id, donationId, createdAt, expiresAt, quotaGiB, keyId, path, sha)
+    }
+
+    private fun nullableExpiry(json: JSONObject): String? {
+        require(json.has("expires_at")) { UNVERIFIED }
+        return if (json.isNull("expires_at")) null else json.getString("expires_at")
     }
 
     // ---------------------------------------------------------------- envelopes
@@ -165,7 +170,7 @@ internal object RovunetFreeCatalog {
      */
     fun decryptEntry(envelopeJson: String, entry: Entry, aesKey: ByteArray, now: Instant = Instant.now()): String {
         require(aesKey.size == 32) { UNVERIFIED }
-        require(entry.expiresAt > now) { "ROVUNET_FREE_EXPIRED" }
+        require(entry.expiresAt == null || entry.expiresAt > now) { "ROVUNET_FREE_EXPIRED" }
         val raw = envelopeJson.toByteArray(Charsets.UTF_8)
         require(raw.size in 1..maxEnvelopeBytes) { UNVERIFIED }
         // The signed hash covers the exact ciphertext-file bytes.
@@ -177,7 +182,7 @@ internal object RovunetFreeCatalog {
         require(env.getString("id") == entry.id) { UNVERIFIED }
         require(env.getString("donation_id") == entry.donationId) { UNVERIFIED }
         require(env.getString("created_at") == entry.createdAt.toString()) { UNVERIFIED }
-        require(env.getString("expires_at") == entry.expiresAt.toString()) { UNVERIFIED }
+        require(nullableExpiry(env) == entry.expiresAt?.toString()) { UNVERIFIED }
         require(env.getString("key_id") == entry.keyId) { UNVERIFIED }
         require(env.optInt("quota_gib", -1) == quotaGiB) { UNVERIFIED }
 
@@ -187,7 +192,7 @@ internal object RovunetFreeCatalog {
         require(ciphertext.size >= 17) { UNVERIFIED } // at least an empty plaintext plus the 16-byte tag
 
         // Exact AAD from the contract.
-        val aad = "rovunet-free-v2|${entry.id}|${entry.donationId}|${entry.createdAt}|${entry.expiresAt}|${entry.keyId}"
+        val aad = "rovunet-free-v2|${entry.id}|${entry.donationId}|${entry.createdAt}|${entry.expiresAt ?: ""}|${entry.keyId}"
             .toByteArray(Charsets.UTF_8)
 
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
