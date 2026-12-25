@@ -189,9 +189,15 @@ internal static class RovunetFreeCatalog
         verifier.BlockUpdate(body, 0, body.Length);
         if (!verifier.VerifySignature(signature)) throw new SafeError("ROVUNET_FREE_UNVERIFIED");
 
-        var entries = ParseCatalog(payload.Body, DateTimeOffset.UtcNow);
+        var now = DateTimeOffset.UtcNow;
+        var entries = ParseCatalog(payload.Body, now)
+            .Where(entry => entry.Expires is not { } deadline || deadline > now).ToList();
+        // A signed index with no active entries can retire an existing source.
+        // An unavailable or corrupt envelope cannot produce this result.
+        if (entries.Count == 0) return new("", payload.Date, "");
         string baseAddress = origin[..(origin.LastIndexOf('/') + 1)];
         var revoked = await FetchRevoked(fetch, baseAddress, cancellation, proxyPort);
+        int expected = entries.Count(entry => !revoked.Contains(entry.Id) && !revoked.Contains(entry.DonationId));
 
         var links = new List<(string Group, string Link)>();
         string pinnedKeyId = KeyIdText;
@@ -199,7 +205,6 @@ internal static class RovunetFreeCatalog
         foreach (var entry in entries)
         {
             cancellation.ThrowIfCancellationRequested();
-            if (entry.Expires is { } deadline && deadline <= DateTimeOffset.UtcNow) { Report(entry, "expired"); continue; }
             if (revoked.Contains(entry.Id) || revoked.Contains(entry.DonationId)) { Report(entry, "revoked"); continue; }
             if (pinnedKeyId.Length > 0 && !string.Equals(entry.KeyId, pinnedKeyId, StringComparison.Ordinal)) { Report(entry, "key-id"); continue; }
             string address;
@@ -213,7 +218,7 @@ internal static class RovunetFreeCatalog
             Report(entry, stage.Length == 0 ? "ok" : stage);
             if (link != null) links.Add((entry.DonationId, link));
         }
-        if (links.Count == 0) throw new SafeError("ROVUNET_FREE_UNAVAILABLE");
+        if (links.Count == 0 || links.Count != expected) throw new SafeError("ROVUNET_FREE_UNAVAILABLE");
         // Every item in one donation group shares a single 50 GiB budget, so the
         // contract picks a random healthy group first and a random config inside
         // it; six paths of one donor must never look like six independent donors.

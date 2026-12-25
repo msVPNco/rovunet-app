@@ -136,7 +136,14 @@ var tests = new List<(string Name, Func<Task> Run)> {
         var created = now.AddDays(-31);
         var envelope = Envelope(id, goodDonation, created);
         var entry = Entry(id, goodDonation, created, Hex(SHA256.HashData(Encoding.UTF8.GetBytes(envelope))));
-        await Reject(async () => { await Fetch(Catalog(now, entry)); }, "ROVUNET_FREE_UNAVAILABLE");
+        var payload = await Fetch(Catalog(now, entry));
+        Check(payload.Body.Length == 0);
+        Check(PublicFeed.PreviewUpdate(RovunetFreeCatalog.Url, payload.Body, false).Profiles.Count == 0);
+    }),
+    ("signed empty index is an authoritative empty refresh", async () =>
+    {
+        var payload = await Fetch(Catalog(now));
+        Check(payload.Body.Length == 0);
     }),
     ("revoked donation drops every member", async () =>
     {
