@@ -1,0 +1,11 @@
+[Unit]
+Description=Publish confirmed Rovunet Free quota
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/rovunet-publish-free --sync
+TimeoutStartSec=6min
+UMask=0077
+NoNewPrivileges=yes

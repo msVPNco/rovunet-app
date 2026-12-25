@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh signed Rovunet Free quota every 15 minutes
+
+[Timer]
+OnCalendar=*-*-* *:00/15:00
+Persistent=yes
+
+[Install]
+WantedBy=timers.target

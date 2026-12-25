@@ -150,8 +150,40 @@ def build_catalog(root):
         })
     return entries
 
-def publish(root, check):
+def apply_usage(entries, report, now):
+    """Apply a fresh local panel snapshot before signing the public index."""
+    if report.get("version") != 1 or not isinstance(report.get("donations"), list):
+        raise ValueError("invalid donation usage report")
+    stamp = report.get("sampled_at")
+    sampled = when(stamp)
+    if sampled < now - dt.timedelta(minutes=10) or sampled > now + dt.timedelta(minutes=5):
+        raise ValueError("donation usage report is stale or future-dated")
+    budget = 50 << 30
+    usage = {}
+    for row in report["donations"]:
+        group = row["donation_id"]
+        consumed = row["used_bytes"]
+        if not ID.fullmatch(group) or group in usage or type(consumed) is not int or not 0 <= consumed <= budget:
+            raise ValueError("invalid donation usage identity or value")
+        status = row["status"]
+        if status != ("exhausted" if consumed == budget else "active"):
+            raise ValueError("donation usage status disagrees with confirmed bytes")
+        when(row["created_at"])
+        usage[group] = row
+    output = []
+    for entry in entries:
+        reading = usage.get(entry["donation_id"])
+        if reading is None or reading["created_at"] != entry["created_at"]:
+            output.append(entry)
+        elif reading["status"] == "active":
+            output.append(dict(entry, used_bytes=reading["used_bytes"], usage_at=stamp))
+    return output
+
+
+def publish(root, check, usage=None):
     entries = build_catalog(root)
+    if usage is not None:
+        entries = apply_usage(entries, usage, dt.datetime.now(UTC))
     print(f"Valid encrypted items: {len(entries)}")
     if check:
         return
@@ -180,6 +212,7 @@ def main():
     p.add_argument("--key-id")
     p.add_argument("--donation-id")
     p.add_argument("--created-at")
+    p.add_argument("--usage-file", type=Path, help="fresh private snapshot from rovunet donation-usage")
     expiry = p.add_mutually_exclusive_group()
     expiry.add_argument("--expires-at", default="")
     expiry.add_argument("--no-expiry", dest="expires_at", const=None, action="store_const")
@@ -189,7 +222,8 @@ def main():
             p.error("import requires input, key-file, key-id, donation-id, created-at and an expiry choice")
         import_feed(args)
     else:
-        publish(Path(args.root), check=args.action == "check")
+        usage = json.loads(args.usage_file.read_bytes()) if args.usage_file is not None else None
+        publish(Path(args.root), check=args.action == "check", usage=usage)
 
 if __name__ == "__main__":
     main()
