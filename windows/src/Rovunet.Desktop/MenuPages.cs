@@ -161,7 +161,21 @@ public sealed partial class MainWindow
         // action, so the generic review card must not show it a second time.
         foreach(var preset in PublicFeed.Presets){if(preset.Key=="rovunet")continue;var body=new StackPanel();body.Children.Add(Text(preset.DisplayName,19));body.Children.Add(Text(L.Text("PUBLIC_PREVIEW_HINT"),12,Muted));body.Children.Add(Button("REVIEW_IMPORT",()=>SubscriptionDialog(null,preset.Url),true));panel.Children.Add(Card(body));}
         var free=new StackPanel();free.Children.Add(Text(L.Text("SOURCE_ROVUNET"),19));
-        if(RovunetFreeCatalog.Enabled){free.Children.Add(Text(L.Text("ROVUNET_FREE_HINT"),12,Muted));free.Children.Add(Button("ROVUNET_FREE_GET",()=>SubscriptionDialog(null,RovunetFreeCatalog.Url),true));}
+        if (RovunetFreeCatalog.Enabled)
+        {
+            free.Children.Add(Text(L.Text("ROVUNET_FREE_HINT"), 12, Muted));
+            free.Children.Add(Button("ROVUNET_FREE_GET", () =>
+            {
+                var existing = data.Subscriptions.FirstOrDefault(sub => ManagedSource28(sub)?.Key == "rovunet");
+                if (existing == null)
+                {
+                    SubscriptionDialog(null, RovunetFreeCatalog.Url);
+                    return;
+                }
+                page.Close();
+                _ = UpdateCollection20(existing.Id);
+            }, true));
+        }
         else free.Children.Add(Text(L.Text("ROVUNET_FREE_UNAVAILABLE"),12,Muted));
         panel.Children.Add(Card(free));
         page.Content=panel;page.ShowDialog();
