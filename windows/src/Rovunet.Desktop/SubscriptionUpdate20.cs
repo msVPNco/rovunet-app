@@ -92,6 +92,7 @@ public sealed partial class MainWindow
     void CommitEmptyOfficialFree20(Subscription sub)
     {
         if(ManagedSource28(sub)?.Key!="rovunet")throw new SafeError("INVALID_IMPORT");
+        if(state.State!="disconnected")throw new SafeError("DISCONNECT_SUBSCRIPTION");
         var oldProfiles=data.Profiles;
         var oldSelected=data.SelectedId;
         var oldUpdated=data.SubscriptionUpdated.GetValueOrDefault(sub.Id);
