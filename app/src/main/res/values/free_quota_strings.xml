@@ -1,0 +1,4 @@
+<resources>
+    <string name="rovunet_free_quota_remaining">Shared Free quota remaining: %1$s of 50 GiB · measured %2$s</string>
+    <string name="rovunet_free_verified_empty">The signed Free catalog has no active profiles. Applying removes retired Free entries.</string>
+</resources>

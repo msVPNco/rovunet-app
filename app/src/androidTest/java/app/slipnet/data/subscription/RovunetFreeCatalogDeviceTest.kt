@@ -132,6 +132,18 @@ class RovunetFreeCatalogDeviceTest {
             assertEquals(source, repo.sourceUrl(requireNotNull(db.subscriptionDao().get(sourceId))))
             val quotaOnly = fixture(5, mapOf(1 to profile1), created = now.minusSeconds(90L * 24 * 3600), noExpiry = true)
             assertEquals(1, load(quotaOnly).profiles.size)
+            repo.apply(load(quotaOnly))
+            val active = requireNotNull(db.subscriptionDao().get(sourceId))
+            val profileId = JSONArray(active.membersJson).getJSONObject(0).getLong("id")
+            requests.clear()
+            val expired = fixture(6, mapOf(1 to profile1), created = now.minusSeconds(31L * 24 * 3600))
+            val retirement = load(expired)
+            assertTrue(retirement.canApplyEmptyFree)
+            assertEquals(1, retirement.removed)
+            assertFalse(requests.any { "/configs/" in it })
+            repo.apply(retirement)
+            assertEquals("[]", requireNotNull(db.subscriptionDao().get(sourceId)).membersJson)
+            assertEquals(null, db.profileDao().getProfileById(profileId))
         } finally {
             db.close()
         }

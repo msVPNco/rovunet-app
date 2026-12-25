@@ -31,7 +31,13 @@ data class SubscriptionPreview(val source: SubscriptionEntity, val expectedSourc
     val profiles: List<Pair<String, ServerProfile>>, val removed: Int, val unsupported: Int = 0, val duplicates: Int = 0, val publicStats: List<PublicFeed.Stat> = emptyList(), val importWarnings: List<String> = emptyList(),
     val legacyKeys: Map<String, String> = emptyMap(), val metadata: DownloadMetadata? = null,
     val reviewedUnsupported: Boolean = false, internal val verifiedTrustUpdate: String? = null,
-    internal val unavailableSignedProfiles: Set<String> = emptySet())
+    internal val unavailableSignedProfiles: Set<String> = emptySet(),
+    internal val verifiedFreeMembership: Boolean = false,
+    internal val freeUsage: List<FreeUsageReading> = emptyList()) {
+    internal val canAutoApplyFree: Boolean get() = verifiedFreeMembership &&
+        source.id == RovunetFreeCatalog.sourceId && expectedSource?.id == source.id && verifiedTrustUpdate != null
+    internal val canApplyEmptyFree: Boolean get() = canAutoApplyFree && profiles.isEmpty()
+}
 
 @Singleton
 class SubscriptionRepository @Inject constructor(
@@ -282,6 +288,13 @@ class SubscriptionRepository @Inject constructor(
 
     internal suspend fun hasRovunetFreeCatalog(): Boolean = db.subscriptionDao().get(RovunetFreeCatalog.sourceId) != null
 
+    internal suspend fun savedRovunetFreeUsage(): List<FreeUsageReading> = withContext(Dispatchers.IO) {
+        val id = RovunetFreeCatalog.sourceId
+        val row = db.subscriptionDao().get(id) ?: return@withContext emptyList()
+        runCatching { RovunetFreeCatalog.State.decode(DeviceSecrets.open(row.signedTrustState, "rovunet-free:$id")).usage }
+            .getOrDefault(emptyList())
+    }
+
     internal suspend fun prepareRovunetFree(name: String, address: String?, key: String?,
         selectedTransport: OkHttpClient? = null): SubscriptionPreview = withContext(Dispatchers.IO) {
         val route = downloadRoute()
@@ -358,7 +371,10 @@ class SubscriptionRepository @Inject constructor(
             ?: error(RovunetFreeCatalog.UNVERIFIED)
 
         val links = ArrayList<String>()
-        val active = catalog.activeGroups(revoked).values.shuffled().flatMap { it.shuffled() }
+        val activeGroups = catalog.activeGroups(revoked)
+        val signedGroups = catalog.activeGroups(emptySet())
+        val usage = activeGroups.values.mapNotNull { it.first().usage }
+        val active = activeGroups.values.shuffled().flatMap { it.shuffled() }
         for (entry in active) {
             val entryAddress = try {
                 RovunetFreeCatalog.configAddress(origin.substringBeforeLast('/') + "/" + entry.path)
@@ -379,20 +395,23 @@ class SubscriptionRepository @Inject constructor(
             }
             links += link
         }
-        require(saved != null || links.isNotEmpty()) { "ROVUNET_FREE_UNAVAILABLE" }
+        // Only expiry or omission established by the signed index can clear all saved rows.
+        val signedRetirement = saved != null && signedGroups.isEmpty()
+        require(links.isNotEmpty() || signedRetirement) { "ROVUNET_FREE_UNAVAILABLE" }
 
         // Group-level selection: pick by donation first so a six-path donor is not
         // served six times more often than a single-path donor.
         val document = links.joinToString("\n")
         val preview = prepareDocument(saved?.name ?: name, origin, saved?.id, false, document,
-            publicMode = true, newSourceId = id, verifiedEmpty = saved != null && links.isEmpty())
+            publicMode = true, newSourceId = id, verifiedEmpty = signedRetirement)
         require(preview.expectedSource == saved) { "SOURCE_CHANGED" }
         require(preview.unsupported == 0) { RovunetFreeCatalog.UNVERIFIED }
         
-        preview.copy(verifiedTrustUpdate = DeviceSecrets.seal(
+        preview.copy(verifiedFreeMembership = saved != null && activeGroups == signedGroups,
+            freeUsage = usage, verifiedTrustUpdate = DeviceSecrets.seal(
             RovunetFreeCatalog.State(pinned, catalog.generatedAt,
                 java.security.MessageDigest.getInstance("SHA-256").digest(catalogDocument.toByteArray(Charsets.UTF_8))
-                    .joinToString("") { "%02x".format(it) }).encode(),
+                    .joinToString("") { "%02x".format(it) }, usage).encode(),
             "rovunet-free:$id"
         ))
     }
@@ -469,7 +488,7 @@ class SubscriptionRepository @Inject constructor(
         val scoped = if (allowed.isEmpty()) preview else preview.copy(profiles = preview.profiles.filter { (_, profile) ->
             app.slipnet.domain.model.CountryFacets.codeOf(profile) in allowed
         })
-        require(scoped.profiles.isNotEmpty()) { "PUBLIC_FEED_EMPTY" }
+        require(scoped.profiles.isNotEmpty() || preview.canApplyEmptyFree) { "PUBLIC_FEED_EMPTY" }
         require(scoped.unsupported == 0 || scoped.reviewedUnsupported) { "REVIEW_REQUIRED" }
         mutex.withLock {
             if (scoped.expectedSource == null) {
@@ -589,7 +608,7 @@ class SubscriptionRepository @Inject constructor(
         val row = db.subscriptionDao().get(id) ?: return
         try {
             val preview = prepare(row.name, sourceUrl(row), row.id, row.autoUpdate)
-            require(preview.removed == 0 && !row.id.startsWith("public:")) { "REVIEW_REQUIRED" }
+            require(preview.canAutoApplyFree || preview.removed == 0 && !row.id.startsWith("public:")) { "REVIEW_REQUIRED" }
             // This source was accepted before; entries it cannot run are counted and skipped,
             // never applied, so a refresh does not need the review sheet again.
             apply(preview.copy(reviewedUnsupported = true))
@@ -607,7 +626,9 @@ class SubscriptionRepository @Inject constructor(
     }
     suspend fun refreshAutomatic() {
         if (!connection.connectionState.value.isDisconnected) return
-        db.subscriptionDao().all().filter { it.autoUpdate && !it.id.startsWith("public:") }.forEach { row ->
+        db.subscriptionDao().all().filter {
+            (it.autoUpdate && !it.id.startsWith("public:")) || it.id == RovunetFreeCatalog.sourceId
+        }.forEach { row ->
         try { refresh(row.id) } catch (e: CancellationException) { throw e } catch (_: Exception) { /* Per-source safe code persisted. */ }
     } }
 }

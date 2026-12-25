@@ -1,0 +1,4 @@
+<resources>
+    <string name="rovunet_free_quota_remaining">ماندهٔ حجم رایگان مشترک: %1$s از ۵۰ گیبی‌بایت · زمان اندازه‌گیری %2$s</string>
+    <string name="rovunet_free_verified_empty">فهرست امضاشدهٔ رایگان کانفیگ فعالی ندارد. با اعمال این تغییر، کانفیگ‌های رایگان ازکارافتاده حذف می‌شوند.</string>
+</resources>

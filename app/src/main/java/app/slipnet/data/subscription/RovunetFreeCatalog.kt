@@ -11,6 +11,11 @@ import org.bouncycastle.crypto.signers.Ed25519Signer
 import org.json.JSONArray
 import org.json.JSONObject
 
+data class FreeUsageReading(val usedBytes: Long, val sampledAt: Instant) {
+    val remainingBytes: Long get() = (RovunetFreeCatalog.quotaGiB.toLong() shl 30) - usedBytes
+    internal fun encode(): JSONObject = JSONObject().put("used_bytes", usedBytes).put("usage_at", sampledAt.toString())
+}
+
 /**
  * Rovunet Free v2 client, implementing free/v2/CONTRACT.md exactly:
  *
@@ -32,6 +37,7 @@ internal object RovunetFreeCatalog {
 
     /** Quota shared by every path in one donation group (contract: 50 GiB, never ×6). */
     const val quotaGiB = 50
+    private const val quotaBytes = 50L shl 30
     const val maxCatalogBytes = 2 * 1024 * 1024
     const val maxEnvelopeBytes = 200 * 1024
     const val maxRevokedBytes = 64 * 1024
@@ -56,7 +62,8 @@ internal object RovunetFreeCatalog {
         val quotaGiB: Int,
         val keyId: String,
         val path: String,
-        val sha256: String
+        val sha256: String,
+        val usage: FreeUsageReading? = null
     )
 
     data class Catalog(val generatedAt: Instant, val entries: List<Entry>) {
@@ -125,8 +132,10 @@ internal object RovunetFreeCatalog {
             require(entry.id > lastId || i == 0) { UNVERIFIED }
             lastId = entry.id
             require(seenIds.add(entry.id)) { UNVERIFIED }
+            require(entry.usage?.sampledAt?.let { it <= generatedAt.plusSeconds(300) } != false) { UNVERIFIED }
             entries += entry
         }
+        require(entries.groupBy { it.donationId }.values.all { group -> group.map { it.usage }.distinct().size == 1 }) { UNVERIFIED }
 
         val digest = sha256Hex(bytes)
         // A moving GitHub branch is not freshness proof: reject a strict rollback.
@@ -153,7 +162,18 @@ internal object RovunetFreeCatalog {
         require(path == "configs/$id.json") { UNVERIFIED }
         val sha = json.getString("sha256")
         require(sha.length == 64 && sha.all { it in "0123456789abcdef" }) { UNVERIFIED }
-        return Entry(id, donationId, createdAt, expiresAt, quotaGiB, keyId, path, sha)
+        val usage = parseUsage(json)
+        require(usage?.sampledAt?.let { it >= createdAt } != false) { UNVERIFIED }
+        return Entry(id, donationId, createdAt, expiresAt, quotaGiB, keyId, path, sha, usage)
+    }
+
+    private fun parseUsage(json: JSONObject): FreeUsageReading? {
+        if (!json.has("used_bytes") && !json.has("usage_at")) return null
+        val raw = json.get("used_bytes")
+        require(raw is Int || raw is Long) { UNVERIFIED }
+        val used = (raw as Number).toLong()
+        require(used in 0 until quotaBytes) { UNVERIFIED }
+        return FreeUsageReading(used, Instant.parse(json.getString("usage_at")))
     }
 
     private fun nullableExpiry(json: JSONObject): String? {
@@ -226,14 +246,18 @@ internal object RovunetFreeCatalog {
     // ---------------------------------------------------------------- helpers
 
     /** Monotonic last-good marker: same shape as the existing signed-trust state. */
-    data class State(val key: String, val generatedAt: Instant, val digest: String) {
+    data class State(val key: String, val generatedAt: Instant, val digest: String, val usage: List<FreeUsageReading> = emptyList()) {
         fun encode(): String = JSONObject()
-            .put("key", key).put("generated_at", generatedAt.toString()).put("digest", digest).toString()
+            .put("key", key).put("generated_at", generatedAt.toString()).put("digest", digest)
+            .put("usage", JSONArray().also { array -> usage.forEach { array.put(it.encode()) } }).toString()
 
         companion object {
             fun decode(value: String): State {
                 val json = JSONObject(value)
-                return State(json.getString("key"), Instant.parse(json.getString("generated_at")), json.getString("digest"))
+                val array = json.optJSONArray("usage") ?: JSONArray()
+                require(array.length() <= 500) { UNVERIFIED }
+                val usage = (0 until array.length()).mapNotNull { parseUsage(array.getJSONObject(it)) }
+                return State(json.getString("key"), Instant.parse(json.getString("generated_at")), json.getString("digest"), usage)
             }
         }
     }

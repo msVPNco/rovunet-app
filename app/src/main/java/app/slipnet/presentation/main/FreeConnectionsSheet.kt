@@ -59,6 +59,9 @@ private fun RovunetFreeDialog(repository: SubscriptionRepository, onDismiss: () 
     // Two ways in, matching how Mahsa / Anonymous behave for the quick path:
     //  - quick: the catalog address compiled into this build, no typing
     //  - manual: the user pastes the address and the pinned public key
+    val cachedUsage by produceState(emptyList<app.slipnet.data.subscription.FreeUsageReading>(), repository) {
+        value = repository.savedRovunetFreeUsage()
+    }
     val quickAddress = app.slipnet.BuildConfig.ROVUNET_FREE_CATALOG_ADDRESS
     val quickAvailable = quickAddress.isNotBlank()
     var manual by remember { mutableStateOf(false) }
@@ -85,6 +88,13 @@ private fun RovunetFreeDialog(repository: SubscriptionRepository, onDismiss: () 
         title = { Text(if (saved == false) stringResource(R.string.rovunet_free_setup) else name) },
         text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val ready = preview
+            val readings = ready?.freeUsage ?: cachedUsage
+            val number = java.text.NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }
+            for (reading in readings) {
+                val remaining = number.format(reading.remainingBytes.toDouble() / (1L shl 30))
+                Text(stringResource(R.string.rovunet_free_quota_remaining, remaining, reading.sampledAt.toString()),
+                    style = MaterialTheme.typography.bodySmall)
+            }
             if (ready == null) {
                 Text(stringResource(R.string.rovunet_free_setup_hint))
                 if (saved == false) {
@@ -149,7 +159,7 @@ private fun RovunetFreeDialog(repository: SubscriptionRepository, onDismiss: () 
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         } },
         confirmButton = { TextButton(
-            enabled = canStart && preview?.profiles?.isEmpty() != true,
+            enabled = canStart && (preview == null || preview?.profiles?.isNotEmpty() == true || preview?.canApplyEmptyFree == true),
             onClick = {
                 busy = true
                 failure = null
@@ -283,7 +293,8 @@ internal fun PublicSourceDialog(repository: SubscriptionRepository, provider: Pu
 
 @Composable
 internal fun PublicImportDetails(item: SubscriptionPreview) {
-    if (item.profiles.isEmpty()) Text(stringResource(R.string.alpha17_public_empty), color = MaterialTheme.colorScheme.error)
+    if (item.canApplyEmptyFree) Text(stringResource(R.string.rovunet_free_verified_empty))
+    else if (item.profiles.isEmpty()) Text(stringResource(R.string.alpha17_public_empty), color = MaterialTheme.colorScheme.error)
     for (warning in item.importWarnings) Text(stringResource(if (warning == "REVIEW03_JSON_CONNECTIONS_ONLY") R.string.review03_json_connections else R.string.review03_json_unsupported), style = MaterialTheme.typography.bodySmall)
     for (stat in item.publicStats) {
         val label = when (stat.protocol) {
