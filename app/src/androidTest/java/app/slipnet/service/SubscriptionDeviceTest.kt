@@ -254,11 +254,22 @@ class SubscriptionDeviceTest {
             assertTrue(runCatching { repository.prepareDocument(preview.source.name, "https://example.invalid/sub", sourceId, false, "<html>error</html>") }.isFailure)
             assertNotNull(db.profileDao().getProfileById(row.id))
             assertTrue(runCatching { repository.apply(refreshed) }.isFailure)
+            val obsolete = remote.copy(name = "Removed from source", domain = "192.0.2.42", sshHost = "192.0.2.42")
+            val pinned = remote.copy(name = "Pinned locally", domain = "192.0.2.43", sshHost = "192.0.2.43")
+            val extendedDocument = listOf(remote, obsolete, pinned).joinToString("\n") { exporter.exportSingleProfile(it) }
+            repository.apply(repository.prepareDocument(preview.source.name, "https://example.invalid/sub", sourceId, false, extendedDocument))
+            val extendedRows = db.profileDao().getAllProfiles().first().filter { it.collectionId == sourceId }
+                .map(mapper::toDomain).associateBy { it.sshHost }
+            val obsoleteId = requireNotNull(extendedRows[obsolete.sshHost]).id
+            val pinnedLocal = requireNotNull(extendedRows[pinned.sshHost]).copy(isPinned = true)
+            db.profileDao().updateProfile(mapper.toEntity(pinnedLocal))
             val changed = remote.copy(domain = "192.0.2.41", sshHost = "192.0.2.41")
             val removal = repository.prepareDocument(preview.source.name, "https://example.invalid/sub", sourceId, false, exporter.exportSingleProfile(changed))
-            assertEquals(1, removal.removed)
-            repository.apply(removal)
+            assertEquals(3, removal.removed)
+            repository.apply(removal, reviewedRemovals = true)
+            assertNull(db.profileDao().getProfileById(obsoleteId))
             assertEquals(sourceId + ":retained", db.profileDao().getProfileById(row.id)?.collectionId)
+            assertEquals(sourceId + ":retained", db.profileDao().getProfileById(pinnedLocal.id)?.collectionId)
             val currentRow = db.profileDao().getAllProfiles().first().single { it.collectionId == sourceId }
             db.profileDao().updateMembership(currentRow.id, sourceId, "Local collection title")
             repository.apply(repository.prepareDocument(preview.source.name, "https://example.invalid/sub", sourceId, false, exporter.exportSingleProfile(changed)))

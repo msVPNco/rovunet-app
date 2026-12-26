@@ -25,6 +25,7 @@
   <string name="subscription_invalid_feed">"Empty, incomplete or unsupported subscription. Existing profiles were preserved."</string>
   <string name="subscription_too_large">"Subscription exceeds the 2 MiB limit."</string>
   <string name="subscription_disconnect">"Disconnect the VPN before updating an existing subscription."</string>
+  <string name="subscription_reviewed_removal_summary">Incoming profiles: %1$d. Removed from source: %2$d. Confirm to delete unchanged profiles removed from this subscription. Local edits and protected profiles are kept.</string>
   <string name="subscription_review_required">"The source removed profiles. Review the update manually."</string>
   <string name="subscription_source_changed">"The source changed during review. Fetch a new preview."</string>
   <string name="subscription_failed">"Could not update this subscription. Check the source, network and saved credentials. Existing profiles were preserved."</string>

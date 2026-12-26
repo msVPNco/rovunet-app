@@ -25,6 +25,7 @@
   <string name="subscription_invalid_feed">"اشتراک خالی، ناقص یا پشتیبانی‌نشده است. کانفیگ‌های قبلی حفظ شدند."</string>
   <string name="subscription_too_large">"حجم اشتراک از سقف ۲ مگابایت بیشتر است."</string>
   <string name="subscription_disconnect">"پیش از آپدیت اشتراک قبلی، VPN را قطع کنید."</string>
+  <string name="subscription_reviewed_removal_summary">کانفیگ‌های دریافتی: %1$d. حذف‌شده از منبع: %2$d. با تأیید، کانفیگ‌های بدون تغییر که منبع حذف کرده پاک می‌شوند. کانفیگ‌های ویرایش‌شده و محافظت‌شده حفظ می‌شوند.</string>
   <string name="subscription_review_required">"منبع تعدادی کانفیگ را حذف کرده است؛ تغییرات را دستی بازبینی کنید."</string>
   <string name="subscription_source_changed">"منبع هنگام بازبینی تغییر کرد؛ پیش‌نمایش تازه بگیرید."</string>
   <string name="subscription_failed">"تازه‌سازی اشتراک انجام نشد. منبع، شبکه و دسترسی به اطلاعات ذخیره‌شده را بررسی کنید. کانفیگ‌های قبلی حفظ شدند."</string>

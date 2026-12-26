@@ -1049,7 +1049,7 @@ class MainViewModel @Inject constructor(
             try {
                 val row = subscriptionRepository.observe().first().firstOrNull { it.id == id } ?: error("SOURCE_NOT_FOUND")
                 val preview = subscriptionRepository.prepare(row.name, subscriptionRepository.sourceUrl(row), id, row.autoUpdate)
-                if (preview.unsupported > 0 ||
+                if (preview.unsupported > 0 || preview.canReviewPrivateRemovals ||
                     (preview.source.id == app.slipnet.data.subscription.RovunetFreeCatalog.sourceId && preview.removed > 0 && !preview.canAutoApplyFree)) {
                     _uiState.value = _uiState.value.copy(subscriptionId = id, subscriptionPreview = preview)
                     return@launch

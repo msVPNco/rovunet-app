@@ -146,7 +146,9 @@ internal fun SubscriptionDialog(repository: SubscriptionRepository, initialUrl: 
             title = { Text(stringResource(R.string.subscription_preview)) },
             text = { Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (!item.canApplyEmptyFree) {
-                    Text(stringResource(R.string.subscription_preview_summary, item.profiles.size, item.removed))
+                    val summary = if (item.canReviewPrivateRemovals) R.string.subscription_reviewed_removal_summary
+                        else R.string.subscription_preview_summary
+                    Text(stringResource(summary, item.profiles.size, item.removed))
                 }
                 if (PublicProviders.hidesAddress(item.source.id, runCatching { repository.sourceUrl(item.source) }.getOrDefault(""))) {
                     Text(stringResource(R.string.alpha17_public_summary, item.profiles.size, item.unsupported, item.duplicates))
@@ -164,7 +166,11 @@ internal fun SubscriptionDialog(repository: SubscriptionRepository, initialUrl: 
                 error?.let { Text(subscriptionError(it), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("subscription-error")) }
             } },
             confirmButton = { TextButton(enabled = !busy && connection.isDisconnected && (item.profiles.isNotEmpty() || item.canApplyEmptyFree), onClick = {
-                execute { repository.apply(item.copy(reviewedUnsupported = true)); preview = null; onDismiss() }
+                execute {
+                    repository.apply(item.copy(reviewedUnsupported = true), reviewedRemovals = true)
+                    preview = null
+                    onDismiss()
+                }
             }) { Text(stringResource(R.string.rv_apply_31e392)) } },
             dismissButton = { TextButton(onClick = { job?.cancel(); preview = null }) { Text(stringResource(android.R.string.cancel)) } })
     }

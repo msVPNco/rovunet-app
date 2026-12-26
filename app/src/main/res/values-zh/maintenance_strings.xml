@@ -20,6 +20,7 @@
   <string name="subscription_invalid_feed">"订阅为空、不完整或不受支持，原有配置已保留。"</string>
   <string name="subscription_too_large">"订阅超过 2 MiB 限制。"</string>
   <string name="subscription_disconnect">"更新已有订阅前请先断开 VPN。"</string>
+  <string name="subscription_reviewed_removal_summary">收到 %1$d 个配置，来源已移除 %2$d 个配置。确认后删除来源已移除且未编辑的配置。本地编辑的配置和受保护的配置将保留。</string>
   <string name="subscription_review_required">"来源删除了配置，请手动检查更新。"</string>
   <string name="subscription_source_changed">"检查期间来源已更改，请重新预览。"</string>
   <string name="subscription_failed">"订阅更新失败，请检查来源、网络和已保存凭据。原有配置已保留。"</string>

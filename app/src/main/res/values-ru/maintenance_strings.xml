@@ -20,6 +20,7 @@
   <string name="subscription_invalid_feed">"Подписка пуста, неполна или не поддерживается. Старые профили сохранены."</string>
   <string name="subscription_too_large">"Размер подписки превышает 2 МиБ."</string>
   <string name="subscription_disconnect">"Перед обновлением существующей подписки отключите VPN."</string>
+  <string name="subscription_reviewed_removal_summary">Получено профилей: %1$d. Удалено из источника: %2$d. Подтвердите удаление неизменённых профилей, убранных из подписки. Локальные изменения и защищённые профили сохраняются.</string>
   <string name="subscription_review_required">"Источник удалил профили. Проверьте обновление вручную."</string>
   <string name="subscription_source_changed">"Источник изменился во время проверки. Получите новый предпросмотр."</string>
   <string name="subscription_failed">"Не удалось обновить подписку. Проверьте источник, сеть и сохранённые данные. Старые профили сохранены."</string>
