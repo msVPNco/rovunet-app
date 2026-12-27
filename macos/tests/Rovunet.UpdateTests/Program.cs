@@ -13,7 +13,7 @@ void Check(bool ok,string name){checks++;if(!ok){failures++;Console.WriteLine("F
 async Task Reject(Func<Task> action,string name,string? code=null){try{await action();Check(false,name);}catch(SafeError e){Check(code==null||code==e.Code,name);}catch(OperationCanceledException){Check(code=="CANCELLED",name);}}
 string Hash(byte[] bytes)=>Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
 var payload=Encoding.UTF8.GetBytes("Rovunet update fixture, not an installer");
-const string previousRelease="0.1.8-beta",v="0.2.1-beta.34",rid="osx-arm64";
+const string previousRelease="0.1.8-beta",v="0.2.1-beta.35",rid="osx-arm64";
 string Name(string version,string arch)=>$"Rovunet-macOS-{version}-{(arch=="osx-arm64"?"AppleSilicon-arm64":"Intel-x64")}.pkg";
 Uri Url(string version,string name)=>new($"https://github.com/msVPNco/rovunet-app/releases/download/macos-v{version}/{name}");
 JsonObject Asset(string version,string name,byte[] bytes)=>new(){["name"]=name,["state"]="uploaded",["size"]=bytes.Length,["digest"]="sha256:"+Hash(bytes),["browser_download_url"]=Url(version,name).AbsoluteUri};
@@ -37,6 +37,7 @@ try{
     Check(MacUpdateClient.CompareVersions("0.1.8-beta.10","0.1.8-beta.2")>0,"numeric-prerelease-order");
     Check(MacUpdateClient.CompareVersions("1.0.0-alpha","1.0.0-1")>0,"semver-numeric-before-alpha");
     Check(MacUpdateClient.CompareVersions(v,v)==0,"equal-version");
+    Check(MacUpdateClient.CompareVersions(v,"0.2.1-beta.34")>0,"newer-than-previous-mac-beta");
     Check(BuildVersion.SemVer==v,"installed-build-identifies-as-target-release");
     await Reject(()=>Task.FromResult(MacUpdateClient.CompareVersions("../bad",v)),"invalid-version-rejected");
     foreach(string bad in new[]{"http://github.com/msVPNco/rovunet-app/releases/download/macos-v1.0.0/app.pkg","https://github.com.evil.invalid/msVPNco/rovunet-app/releases/download/macos-v1.0.0/app.pkg","https://github.com/other/repo/releases/download/macos-v1.0.0/app.pkg","https://user@github.com/msVPNco/rovunet-app/releases/download/macos-v1.0.0/app.pkg","https://release-assets.githubusercontent.com/github-production-release-asset/1/asset"})Check(!MacUpdateClient.AllowedUrl(new(bad)),"reject-untrusted-url-"+checks);

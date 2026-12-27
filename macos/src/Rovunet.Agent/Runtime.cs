@@ -294,11 +294,10 @@ public sealed class Runtime(bool probeOnly = false) : IDisposable
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, deadline.Token);
             bool success = response.IsSuccessStatusCode;
             string stage = tun != null ? "tun-https" : "https", error = success ? "" : "HTTPS_STATUS_FAILED";
-            if (success && !live && response.StatusCode != HttpStatusCode.NoContent &&
-                response.StatusCode != HttpStatusCode.ResetContent && response.Content.Headers.ContentLength != 0)
+            if (success && !HttpsProbeBody.ExpectedNoContent(uri,response.StatusCode))
             {
                 stage = tun != null ? "tun-https-payload" : "https-payload";
-                success = await CheckPayload(response.Content, deadline.Token);
+                success = response.StatusCode==HttpStatusCode.OK && await CheckPayload(response.Content, deadline.Token);
                 if (!success) error = "HTTPS_TEST_FAILED";
             }
             return new() { State = "connected", HttpPort = httpPort, SocksPort = socksPort,TunInterface=tun?.InterfaceName??"",SystemProxyActive=systemProxy?.IsAlive==true,TunActive=tun?.IsAlive==true, Verified = success, ProbeStage = stage, Error = error, ElapsedMs = clock.ElapsedMilliseconds };

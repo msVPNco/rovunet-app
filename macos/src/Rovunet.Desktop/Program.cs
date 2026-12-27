@@ -43,7 +43,9 @@ public sealed class App : Application
     }
     public override void OnFrameworkInitializationCompleted()
     {
-        if(ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop){desktop.ShutdownMode=ShutdownMode.OnExplicitShutdown;desktop.MainWindow=new MainWindow();}
+        if(ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop){desktop.ShutdownMode=ShutdownMode.OnExplicitShutdown;var main=new MainWindow();
+            desktop.MainWindow=main;
+            desktop.ShutdownRequested+=(_,args)=>{if(!args.Cancel)main.PrepareForShutdown();};}
         base.OnFrameworkInitializationCompleted();
     }
 }

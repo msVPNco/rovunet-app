@@ -1,3 +1,29 @@
+## 0.2.1 Beta 35
+
+| Area | Evidence and limits |
+| --- | --- |
+| Country | Preserves explicit tags and uses IPFire Location data distributed with Tor for missing server countries. Reuses successful TCP peer observations for five minutes. No extra DNS or API calls. CDN location may differ from exit. |
+| Refresh | Open and tray restore queue saved subscriptions separately. Per-source opt-out and an independent six-hour schedule. Late responses after a connection change are discarded. Mixed third-party feeds can only add strict, nonduplicate paths. |
+| Donation | One signed 50 GiB limit per group. Shows the shared remainder only with a sample. An explicit null expiry has no one-month cutoff. The legacy signed feed has no usage samples. |
+| TUN | Darwin packet fixture covers TLS WebSocket frames and reconnection over IPv4 and IPv6. Existing privileged helper and route selection are unchanged. |
+| Login | Optional main-app login item using ServiceManagement. Registration requires a user click. Login and live startup on a new account are pending. |
+
+## Local disconnect checks
+
+The window cancels an occupied engine channel by closing its input and waits for cleanup off the dispatcher. Ordinary idle stop still requests an explicit response. A peer with an unresponsive probe, coalesced address changes, repeated stop, and authorization transfer in a Mac test bundle have local coverage.
+
+## Local arm64 review · 2026-12-27
+
+| Area | Observed coverage |
+| --- | --- |
+| Shutdown | Native close-event reproduction and application exit, including tray preference. Actual power cycle pending. |
+| Test queue | Rolling TCP window, distinct HTTPS proof and UDP handshake, cancellation, scoped metrics and incremental country rows. |
+| Feeds | Signed test catalog, shared donation accounting, verified expiry, scoped retirement and encrypted reload. No owner catalog used. |
+| Network | Loopback Xray TLS payload, Darwin isolated packet tests for five paths at three MTUs. No installed utun result. |
+| UI | Narrow and wide cards, four-language theme matrix, synthetic activity monitor and AppKit stress. |
+
+[Android comparison and test details](LOCAL-MAC-FA.md).
+
 # Capability scope — 0.1.7 Beta 1
 
 Current additions: four-language About/channel/support/QR; direct compatible in-app update download; truthful red/green/old-result colors and stale probe protection; encrypted-store concurrency/failure protection; strict direct Mahsa source handling and hidden public source URLs. See STATUS.md, UPDATER.md and TESTING.md for their tested scope and limits.

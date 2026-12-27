@@ -22,6 +22,83 @@ void Check(bool value,string name){checks++;if(!value){failures++;Console.WriteL
 object? Invoke(MainWindow window,string method,params object?[] parameters)=>typeof(MainWindow).GetMethod(method,BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(window,parameters);
 void Settle(Window window){for(int i=0;i<3;i++){Dispatcher.UIThread.RunJobs();window.UpdateLayout();}}
 void Capture(Window window,string filename){Settle(window);using var bitmap=new RenderTargetBitmap(new PixelSize((int)window.Bounds.Width,(int)window.Bounds.Height),new Vector(96,96));bitmap.Render(window);bitmap.Save(Path.Combine(output,filename+".png"),PngBitmapEncoderOptions.Default);}
+if(args is [_, "--open-review",var countryReviewRoot]){
+    OpenReview.Run(countryReviewRoot,Check,Capture);
+    Console.WriteLine($"Open review: {checks} checks, {failures} failures");
+    return failures==0?0:1;
+}
+// A cold panel may deliver the feed before its status alias is ready.
+// The test operates on temporary encrypted storage and never contacts the panel.
+{
+    var t=DateTimeOffset.Parse("2026-11-14T00:00:00Z");
+    var oldUrl=new Uri("https://panel.invalid/v2/sub/"+new string('a',32)+".json");
+    var newUrl=new Uri("https://panel.invalid/v2/sub/"+new string('b',32)+".windows.json");
+    string Account(int revision)=>JsonSerializer.Serialize(new{version=2,server_id=new string('a',32),account_id=new string('b',32),
+        period_id=new string('1',32),revision,account_status="active",limit_kind="finite",limit_bytes=100,expiry_kind="at",
+        expires_at=t.AddDays(2),confirmed_bytes=10,pending_bytes=4,coverage="partial",measurement="accounted_lower_bound",sampled_at=t,generated_at=t.AddSeconds(revision)});
+    string feedBody=JsonSerializer.Serialize(new{version=1,items=new[]{new{id="stable",link="vless://00000000-0000-4000-8000-000000000001@mock.invalid:443?security=tls#CA"}}});
+    var initial=SubscriptionMerge.Apply(new(),oldUrl,MacPanelStatus.ReadFeed(oldUrl,feedBody).Profiles,"example",null);
+    string sid=initial.Subscriptions.Single().Id,chosen=initial.Profiles.Single().Id;
+    initial.SelectedId=chosen;initial.Pinned.Add(chosen);initial.PreferredPaths["sub:"+sid]=chosen;
+    PanelAccountStore2.Accept(initial,oldUrl,sid,PanelAccount2.Read(Account(1)));
+    initial.Subscriptions.Single().StatusBody=Account(1);
+    var dir=Directory.CreateTempSubdirectory();
+    try{
+        var vault=new UiTestVault();
+        var disk=new PrivateStore(dir.FullName,vault);disk.Load<AppState>();disk.Save(initial);
+        var original=File.ReadAllBytes(Path.Combine(dir.FullName,"profiles.enc"));
+        string failure="";
+        Task<SubscriptionClient.Payload> Fetch(Uri address,int port,CancellationToken cancel){
+            if(address!=MacPanelStatus.StatusUri(newUrl))throw new Exception("unexpected status target");
+            if(failure.Length>0)throw new SafeError(failure);
+            return Task.FromResult(new SubscriptionClient.Payload(Account(2),t.AddSeconds(3),""));
+        }
+        var win=new MainWindow(initial,true,subscriptionDownload:Fetch);
+        typeof(MainWindow).GetField("store",BindingFlags.NonPublic|BindingFlags.Instance)!.SetValue(win,disk);
+        win.Show();Settle(win);
+        object Plan(SubscriptionClient.Payload? status)=>Invoke(win,"PrepareSubscription",newUrl,MacPanelStatus.ReadFeed(newUrl,feedBody),
+            "example",null,"",status,new SubscriptionClient.Payload(feedBody,t.AddSeconds(3),""))!;
+        SubscriptionClient.Payload? Read()=>((Task<SubscriptionClient.Payload?>)Invoke(win,"ReadPanelStatus",newUrl,CancellationToken.None)!).GetAwaiter().GetResult();
+        foreach(string error in new[]{"FETCH_TLS_FAILED","FETCH_BAD_GATEWAY","FETCH_STATUS_UNAVAILABLE","STATUS_NOT_FOUND"}){
+            failure=error;
+            bool blocked=false;
+            try{
+                var plan=Plan(Read());
+                var next=(AppState)plan.GetType().GetProperty("Next")!.GetValue(plan)!;
+                Console.WriteLine($"Unverified preview would create {next.Subscriptions.Count} subscriptions, {next.Profiles.Count} rows");
+            }
+            catch(Exception e)when(e.GetBaseException() is SafeError problem&&problem.Code is "FETCH_TLS_FAILED" or "FETCH_STATUS_UNAVAILABLE"){blocked=true;}
+            Check(blocked&&original.AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(dir.FullName,"profiles.enc"))),"panel-restart-no-unverified-rotation-"+error);
+        }
+        failure="";
+        bool staleBlocked=false;
+        try{_=Plan(new SubscriptionClient.Payload(Account(2),t.AddHours(1),""));}
+        catch(Exception e)when(e.GetBaseException() is SafeError problem&&problem.Code=="FETCH_STATUS_UNAVAILABLE"){staleBlocked=true;}
+        Check(staleBlocked,"panel-restart-stale-status-cannot-rotate");
+        bool undatedBlocked=false;
+        try{_=Plan(new SubscriptionClient.Payload(Account(2),null,""));}
+        catch(Exception e)when(e.GetBaseException() is SafeError problem&&problem.Code=="FETCH_STATUS_UNAVAILABLE"){undatedBlocked=true;}
+        Check(undatedBlocked,"panel-restart-undated-status-cannot-rotate");
+        var other=Plan(new SubscriptionClient.Payload(Account(2).Replace(new string('b',32),new string('c',32)),t.AddSeconds(3),""));
+        var separate=(AppState)other.GetType().GetProperty("Next")!.GetValue(other)!;
+        Check(separate.Subscriptions.Count==2&&separate.Subscriptions.Single(s=>s.Id==sid).Url==oldUrl.AbsoluteUri&&
+            separate.SelectedId==chosen&&separate.Pinned.Contains(chosen),"panel-restart-verified-other-account-kept-separate");
+        for(int i=0;i<2;i++){
+            var prepared=Plan(Read());
+            bool ok=((Task<bool>)Invoke(win,"ApplySubscription",prepared,CancellationToken.None)!).GetAwaiter().GetResult();
+            var restored=new PrivateStore(dir.FullName,vault).Load<AppState>();
+            Check(ok&&restored.Subscriptions.Single().Url==newUrl.AbsoluteUri&&restored.Subscriptions.Single().Id==sid&&
+                restored.Profiles.Single().Id==chosen&&restored.SelectedId==chosen&&restored.Pinned.Contains(chosen)&&
+                restored.PreferredPaths["sub:"+sid]==chosen,"panel-restart-retry-one-encrypted-source-"+i);
+        }
+        var repeat=Plan(null);
+        var retained=(AppState)repeat.GetType().GetProperty("Next")!.GetValue(repeat)!;
+        Check(retained.Subscriptions.Single().Id==sid&&retained.Profiles.Single().Id==chosen&&
+            retained.Subscriptions.Single().StatusBody==Account(2)&&!retained.StatusReceipts.ContainsKey(sid),"panel-restart-current-url-keeps-stale-identity");
+        typeof(MainWindow).GetField("exiting",BindingFlags.NonPublic|BindingFlags.Instance)!.SetValue(win,true);win.Close();
+    }finally{dir.Delete(true);}
+}
+if(args.Contains("--panel-restart")){Console.WriteLine($"Panel restart: {checks} checks, {failures} failures");return failures==0?0:1;}
 var profile=Importer.Single("vless://00000000-0000-4000-8000-000000000001@server.example.invalid:443?type=ws&security=tls&path=%2Fdemo#VLESS%20WS");profile.CollectionId="fixture";profile.CollectionName="Rovunet UI fixture";
 var second=Importer.Single(ManualProfiles.Native("ssh","SSH fixture","server.example.invalid",22,"fixture","fixture-password"));second.CollectionId="fixture";second.CollectionName=profile.CollectionName;
 if(args.Contains("--build22-menu-check")){
@@ -160,6 +237,7 @@ try {
         var quickState=Snapshot();
         Check(kinds.SequenceEqual(new[]{true,true})&&quickState.QuickMeasurements.Count==2,"card-button-only-runs-quick-ping");
         Check(quickState.Measurements[a.Id]==prior&&quickState.QuickMeasurements.Values.All(m=>!m.Verified),"quick-ping-preserves-previous-HTTPS-proof-and-never-promotes-itself");
+        Check(!(bool)Invoke(quickWindow,"Fresh",a.Id,prior)!&&(bool)Invoke(quickWindow,"Fresh",a.Id,quickState.QuickMeasurements[a.Id])!,"quick-ping-never-refreshes-previous-https-time");
         Check(quickState.Profiles[0].Id==b.Id,"quick-group-sorts-by-its-own-ping-results");
         Check(((string)Invoke(quickWindow,"ResultSummary",new List<Profile>{a,b})!).StartsWith("Quick:"),"quick-summary-says-confirmed-probes-not-HTTPS-configs");
         Check(((Measurement)Invoke(quickWindow,"DisplayedMeasurement",a)!).Stage=="tcp","quick-values-are-displayed-with-their-own-kind");
@@ -313,6 +391,54 @@ try {
         }
         if(scenario=="missing")Check(actual.Subscriptions.Single().StatusBody==sub.StatusBody&&!actual.StatusReceipts.ContainsKey(sub.Id),"404-retains-stale-history");
         typeof(MainWindow).GetField("exiting",BindingFlags.NonPublic|BindingFlags.Instance)!.SetValue(win,true);win.Close();temp.Delete(true);
+    }
+    {
+        var seed=new AppState{Language="fa",Theme="dark",WindowWidth=420,WindowHeight=720,SystemProxy=false};
+        var a=new Uri("https://alpha.invalid/feed");
+        var b=new Uri("https://beta.invalid/feed");
+        string Link(int n,string label)=>"vless://00000000-0000-4000-8000-000000000001@mock.invalid:"+(410+n)+"?security=tls#"+Uri.EscapeDataString(label);
+        Profile Make(int n){var row=MacProtocols.Single(Link(n,"🇺🇸 مسیر "+n));row.ItemId="key-"+n;return row;}
+        seed=SubscriptionMerge.Apply(seed,a,Enumerable.Range(1,5).Select(Make).ToList(),"آمریکا",null);
+        seed=SubscriptionMerge.Apply(seed,b,[Make(1)],"مسیر مشترک",null);
+        var manual=Make(1);seed.Profiles.Add(manual);
+        string source=seed.Subscriptions.First().Id,key="sub:"+source;
+        var retained=seed.Profiles[0];var removed=seed.Profiles[4];seed.SelectedId=retained.Id;seed.CollectionCountryFilters[key]="DE";
+        seed.Expanded[key]=true;seed.PreferredPaths[key]=removed.Id;seed.Pinned.Add(removed.Id);
+        seed.Measurements[removed.Id]=new(true,16,DateTimeOffset.UtcNow,"https",1,1);
+        var path=Directory.CreateTempSubdirectory();
+        var vault=new UiTestVault();
+        var store=new PrivateStore(path.FullName,vault);store.Load<AppState>();store.Save(seed);
+        var date=DateTimeOffset.UtcNow;
+        string Feed(int n)=>JsonSerializer.Serialize(new{version=1,items=Enumerable.Range(1,n).Select(i=>new{id="key-"+i,link=Link(i,i==1?"🇨🇦 تغییر نام":"🇺🇸 مسیر "+i)})});
+        var body=Feed(3);bool offline=false;
+        var w=new MainWindow(seed,true,subscriptionDownload:(_,_,_)=>offline?Task.FromException<SubscriptionClient.Payload>(new SafeError("FETCH_TIMEOUT")):Task.FromResult(new SubscriptionClient.Payload(body,date,"")));
+        var flags=BindingFlags.Instance|BindingFlags.NonPublic;
+        void Set(string name,object value)=>typeof(MainWindow).GetField(name,flags)!.SetValue(w,value);
+        Set("store",store);w.Show();Settle(w);
+        Set("activeId",retained.Id);Set("state",new AgentReply{State="connected"});Invoke(w,"BuildCards");Settle(w);
+        Check(w.GetVisualDescendants().OfType<Border>().Count(x=>x.Name=="PathCard")==1&&seed.Profiles.Count==7,"US-active-survives-DE-display-filter");
+        void Refresh(){
+            var work=(Task)Invoke(w,"UpdateSubscription",source)!;
+            for(int i=0;i<80&&!work.IsCompleted;i++){Settle(w);Thread.Sleep(1);}
+            Check(work.IsCompletedSuccessfully&&w.OwnedWindows.Count==0,"whole-refresh-no-extra-dialog");
+            Settle(w);
+        }
+        Refresh();
+        var disk=new PrivateStore(path.FullName,vault).Load<AppState>();
+        Check(disk.Profiles.Count==5&&disk.Profiles.Count(p=>p.SourceId==source)==3&&disk.Refreshes[source].Removed==2,"5-to-3-encrypted-reload-with-second-source-and-manual");
+        Check(disk.Profiles.Any(p=>p.Id==manual.Id)&&disk.Profiles.Count(p=>p.SourceId==seed.Subscriptions[1].Id)==1&&disk.SelectedId==retained.Id&&disk.Profiles.Single(p=>p.Id==retained.Id).Name.Contains("🇨🇦"),"shared-and-manual-and-renamed-flag-retain-identity");
+        Check(!disk.Measurements.ContainsKey(removed.Id)&&!disk.Pinned.Contains(removed.Id)&&!disk.PreferredPaths.ContainsKey(key)&&disk.CollectionCountryFilters[key]=="DE","removed-caches-cleared-and-filter-persisted");
+        Set("activeId","");Set("state",new AgentReply());
+        Invoke(w,"Commit",(Action<AppState>)(s=>s.CollectionCountryFilters[key]="CA,US"));
+        Invoke(w,"BuildCards");Settle(w);Capture(w,"verified-refresh");
+        var priorBytes=File.ReadAllBytes(Path.Combine(path.FullName,"profiles.enc"));
+        offline=true;Refresh();offline=false;
+        date=date.AddMinutes(-2);body=Feed(1);Refresh();
+        date=date.AddMinutes(3);body=Feed(2).Replace("mock.invalid:412","bad host");Refresh();
+        Check(priorBytes.AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(path.FullName,"profiles.enc"))),"timeout-older-and-partial-never-replace-saved-bytes");
+        body=Feed(0);Refresh();disk=store.Load<AppState>();
+        Check(disk.Profiles.Count==2&&!disk.Profiles.Any(p=>p.SourceId==source)&&disk.Subscriptions.Count==2&&disk.SelectedId==""&&disk.CollectionCountryFilters[key]=="CA,US","confirmed-empty-retains-source-and-multifilter");
+        Set("exiting",true);w.Close();path.Delete(true);
     }
     foreach(bool add in new[]{false,true})foreach(bool accept in new[]{false,true}){
         const string source="https://subscription.example.invalid/sub/review.json";
@@ -905,10 +1031,8 @@ try {
         var tunData=(AppState)typeof(MainWindow).GetField("data",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(dnsWindow)!;Check(tunData.SystemTun&&tunData.SystemProxy,"tun-choice-preserves-existing-proxy-preference-"+family);
         typeof(MainWindow).GetField("exiting",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(dnsWindow,true);dnsWindow.Close();
     }
-    // Every offered language is laid out at all four widths; the three themes stay
-    // on the four original languages so the matrix grows linearly, not by four.
-    var originalLanguages=new[]{"fa","en","ru","zh-CN"};
-    foreach(string language in L.Options.Select(option=>option.Code))foreach(string theme in originalLanguages.Contains(language)?new[]{"light","dark","amoled"}:new[]{"light"})foreach(int width in new[]{480,560,920,1200}){
+    // Exercise every language in all themes and all four supported layouts.
+    foreach(string language in L.Options.Select(option=>option.Code))foreach(string theme in new[]{"light","dark","amoled"})foreach(int width in new[]{480,560,920,1200}){
         var initial=new AppState{Language=language,Theme=theme,Profiles=[profile,second],SelectedId=profile.Id,Expanded=new(){["fixture"]=true},Measurements=new(){[profile.Id]=new(true,42,DateTimeOffset.UtcNow,"https",1,1)}};
         Uri? launchedChannel=null;var window=new MainWindow(initial,true,externalLauncher:uri=>{launchedChannel=uri;return Task.FromResult(true);}){Width=width,Height=width==480?560:760};window.Show();Dispatcher.UIThread.RunJobs();window.UpdateLayout();
         var sidebar=(Control)typeof(MainWindow).GetField("sidebar",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(window)!;
@@ -952,7 +1076,20 @@ try {
             var bodyField=typeof(MainWindow).GetField("currentBody",BindingFlags.Instance|BindingFlags.NonPublic)!;var activeUpdate=bodyField.GetValue(window);
             using(var operation=new CancellationTokenSource()){var stopField=typeof(MainWindow).GetField("updateStop",BindingFlags.Instance|BindingFlags.NonPublic)!;stopField.SetValue(window,operation);Invoke(window,"GoHome");Invoke(window,"ShowUpdates");Settle(window);Check(ReferenceEquals(activeUpdate,bodyField.GetValue(window)),"ongoing-update-reopens-same-progress-view-"+language+"-"+theme+"-"+width);stopField.SetValue(window,null);}
             Invoke(window,"ShowPublic");Settle(window);
-            Check(window.GetVisualDescendants().OfType<Button>().Count(b=>(b.Content as string)?.Contains(L.Text("REVIEW_IMPORT"))==true)==2&&window.GetVisualDescendants().OfType<Control>().Count(c=>c.Name=="RovunetFreeSource")==1,"two-ready-public-sources-and-free-pending-"+language+"-"+theme+"-"+width);
+            // The caller chooses the expected release variant independently of the app.
+            bool expectFree=args.Contains("--free-enabled");
+            string[] keys=expectFree?["mahsa","anonymous","rovunet"]:["mahsa","anonymous"];
+            var importActions=window.GetVisualDescendants().OfType<Button>().Where(b=>(b.Content as string)?.Contains(L.Text("REVIEW_IMPORT"))==true).ToArray();
+            int placeholders=window.GetVisualDescendants().OfType<Control>().Count(c=>c.Name=="RovunetFreeSource");
+            Check(PublicFeed.Presets.Select(p=>p.Key).SequenceEqual(keys)&&importActions.Length==keys.Length&&
+                importActions.All(b=>b.IsEnabled)&&placeholders==(expectFree?0:1),
+                (expectFree?"three-ready-public-sources-with-free-":"two-ready-public-sources-and-free-pending-")+language+"-"+theme+"-"+width);
+            if(expectFree){
+                importActions[2].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Settle(window);
+                Check(window.GetVisualDescendants().OfType<TextBlock>().Any(t=>t.Name=="PublicSourceIdentity"&&t.Text==PublicFeed.DisplayName(PublicFeed.Presets[2].Url))&&
+                    !window.GetVisualDescendants().OfType<TextBox>().Any(t=>t.Text==PublicFeed.Presets[2].Url),
+                    "free-source-in-app-review-without-address-"+language+"-"+theme+"-"+width);
+            }
             foreach(string source in new[]{PublicFeed.MahsaUrl,PublicFeed.LegacyMahsaUrl,PublicFeed.Presets.Single(p=>p.Key=="anonymous").Url,PublicFeed.PatternihaUrl}){
                 Invoke(window,"ShowSubscription",source,"");Settle(window);
                 Check(!window.GetVisualDescendants().OfType<TextBox>().Any(t=>t.IsEffectivelyVisible&&t.Text==source),"public-source-url-not-visible-"+PublicFeed.NameFor(source)+"-"+language+"-"+theme+"-"+width);

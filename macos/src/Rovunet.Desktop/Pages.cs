@@ -62,7 +62,7 @@ public sealed partial class MainWindow
         SearchPage? search=null;
         void Find(){
             found.Children.Clear();string term=search?.AppliedQuery??"";
-            foreach(var p in data.Profiles.Where(p=>p.Name.Contains(term,StringComparison.CurrentCultureIgnoreCase)||p.Protocol.Contains(term,StringComparison.OrdinalIgnoreCase)))
+            foreach(var p in data.Profiles.Where(p=>p.Name.Contains(term,StringComparison.CurrentCultureIgnoreCase)||p.Protocol.Contains(term,StringComparison.OrdinalIgnoreCase)||CountryChipText(CountryOf(p)).Contains(term,StringComparison.CurrentCultureIgnoreCase)))
                 found.Children.Add(BuildPathCard(p));
         }
         search=new(input,Find);panel.Tag=search;
@@ -104,6 +104,19 @@ public sealed partial class MainWindow
         var http=Field(connection,"LOCAL_HTTP_PORT",data.LocalHttpPort.ToString());var socks=Field(connection,"LOCAL_SOCKS_PORT",data.LocalSocksPort.ToString());
 
         var close=new CheckBox{Content=L.Text("CLOSE_TO_TRAY"),IsChecked=data.CloseToTray};close.IsCheckedChanged+=(_,_)=>{try{Commit(d=>d.CloseToTray=close.IsChecked==true);}catch(Exception e){Display(e);}};connection.Children.Add(close);
+        if(!fixture&&MacLoginItem.Enabled is {} enabled){
+            var login=new CheckBox{Name="MacLoginItem",Content=L.Text("MAC_OPEN_AT_LOGIN"),IsChecked=enabled};
+            void SyncLogin(object? sender,EventArgs e){
+                login.IsChecked=MacLoginItem.Enabled==true;
+            }
+            // Programmatic status changes must never register the app.
+            login.Click+=(_,_)=>{
+                if(!MacLoginItem.Set(login.IsChecked==true))login.IsChecked=MacLoginItem.Enabled==true;
+            };
+            login.AttachedToVisualTree+=(_,_)=>{Activated+=SyncLogin;SyncLogin(null,EventArgs.Empty);};
+            login.DetachedFromVisualTree+=(_,_)=>Activated-=SyncLogin;
+            connection.Children.Add(login);
+        }
         var sleep=Field(connection,"SLEEP_TIMER",data.SleepTimerMinutes.ToString());connection.Children.Add(Label(L.Text("SLEEP_TIMER_HINT"),12,"Muted"));
         var access=Section("KEYCHAIN_PERMISSION_TITLE");access.Children.Add(Label(L.Text("KEYCHAIN_PERMISSION_HINT"),12,"Muted"));access.Children.Add(ActionButton("MAC_OPEN_KEYCHAIN",()=>{if(!OperatingSystem.IsMacOS())throw new SafeError("MACOS_REQUIRED");Process.Start(new ProcessStartInfo("/usr/bin/open"){UseShellExecute=false,ArgumentList={"-b","com.apple.keychainaccess"}});}));
         var dns=Section("DNS_SETTINGS");dns.Children.Add(ActionButton("FIND_DNS",()=>ShowScanner(Selected)));dns.Children.Add(ActionButton("GLOBAL_RESOLVER_TITLE",()=>ShowResolverPreferences(false)));dns.Children.Add(ActionButton("DNS_POOL_TITLE",()=>ShowResolverPreferences(true)));
@@ -127,7 +140,11 @@ public sealed partial class MainWindow
     {
         var panel=Page();panel.Children.Add(Label(L.Text(state.TunActive?"MAC_TUN_ACTIVE":state.State=="connected"&&data.SystemProxy?"MAC_SYSTEM_PROXY_ACTIVE":"MAC_LOCAL_PROXY_ONLY"),14,"Muted"));
         foreach(var (label,value) in new[]{("HTTP",state.HttpPort>0?"127.0.0.1:"+state.HttpPort:"—"),("SOCKS5",state.SocksPort>0?"127.0.0.1:"+state.SocksPort:"—")}){panel.Children.Add(Label(label,12,"Muted",true));panel.Children.Add(Label(value,16,"Ink",true));panel.Children.Add(ActionButton("COPY",()=>_=Guard(async()=>{if(Clipboard!=null&&value!="—")await Clipboard.SetTextAsync(value); })));}
-        panel.Children.Add(ActionButton("LOCAL_PROXY_APPS",ShowAppProxy));var active=data.Profiles.FirstOrDefault(p=>p.Id==activeId);panel.Children.Add(Label(L.Text("ACTIVE_PATH")+": "+(active?.Name??"—"),16));panel.Children.Add(Label(L.Text("PROTOCOL")+": "+(active?.Protocol??"—"),14,"Muted",true));panel.Children.Add(Label(L.Text(ConnectionDetailKey()),14));panel.Children.Add(ActionButton("VERIFY_HTTPS",()=>_=Guard(Probe),true));Navigate("CONNECTION_DETAILS",panel);
+        panel.Children.Add(ActionButton("LOCAL_PROXY_APPS",ShowAppProxy));var active=data.Profiles.FirstOrDefault(p=>p.Id==activeId);panel.Children.Add(Label(L.Text("ACTIVE_PATH")+": "+(active?.Name??"—"),16));panel.Children.Add(Label(L.Text("PROTOCOL")+": "+(active?.Protocol??"—"),14,"Muted",true));if(active!=null&&data.DonationPaths.ContainsKey(active.Id)){
+            var group=SharedGroups(data.Profiles.Where(p=>p.SourceId==active.SourceId)).Single(g=>g.Routes.Contains(active));
+            panel.Children.Add(Card(GroupUsage(group,false)));
+        }
+        panel.Children.Add(Label(L.Text(ConnectionDetailKey()),14));panel.Children.Add(ActionButton("VERIFY_HTTPS",()=>_=Guard(Probe),true));Navigate("CONNECTION_DETAILS",panel);
     }
     static void SetActionText(Button button,string key){button.Content=L.Text(key);Avalonia.Automation.AutomationProperties.SetName(button,L.Text(key));}
     void ShowImport(string initial="")
@@ -181,7 +198,7 @@ public sealed partial class MainWindow
                 var uri=SubscriptionUrls.Validate(enteredUrl);
                 var payload=PublicFeed.IsKnown(uri.AbsoluteUri)?await PublicFeed.Fetch(uri.AbsoluteUri,cancellation.Token,state.HttpPort,subscriptionFetcher):await subscriptionFetcher(uri,state.HttpPort,cancellation.Token);
                 if(cancellation.IsCancellationRequested||expectedRevision!=revision||route!="ADD_SUBSCRIPTION")return;
-                var review=MacPanelStatus.ReadFeed(uri,payload.Body);RenderImportReview(preview,review,false);if(review.Profiles.Count==0)return;
+                var review=ReadSnapshot(uri,payload);RenderImportReview(preview,review,false);if(review.Profiles.Count==0)return;
                 var usage=SubscriptionUsage20.Parse(payload.UserInfo,payload.Body,payload.Date);
                 string provider=SubscriptionInput.ProviderName(payload.Title);if(provider.Length==0)provider=ProviderTitle(payload.Body);
                 _=SubscriptionMerge.Apply(data,uri,review.Profiles,enteredName,usage,provider);
@@ -211,39 +228,95 @@ public sealed partial class MainWindow
             return SubscriptionInput.ProviderName(value);
         }return "";
     }
-    string SubscriptionUpdateKey(string source)=>subscriptionUpdates.GetValueOrDefault(source,"") switch{"pending"=>"SUBSCRIPTION_UPDATING","success"=>"MAC_SUBSCRIPTION_UPDATE_OK","stale"=>"MAC_STATUS_STALE","failed"=>"MAC_SUBSCRIPTION_UPDATE_FAILED","cancelled"=>"MAC_SUBSCRIPTION_UPDATE_CANCELLED",_=>"UPDATE"};
+    string SubscriptionUpdateKey(string source)=>subscriptionUpdates.GetValueOrDefault(source,"") switch{"pending"=>"SUBSCRIPTION_UPDATING","success"=>"MAC_SUBSCRIPTION_UPDATE_OK","partial"=>"LAB_PARTIAL","stale"=>"MAC_STATUS_STALE","failed"=>"MAC_SUBSCRIPTION_UPDATE_FAILED","cancelled"=>"MAC_SUBSCRIPTION_UPDATE_CANCELLED",_=>"UPDATE"};
     bool CanUpdateSubscription=>!busy&&updatingSource.Length==0&&collectionStop==null;
     Button SubscriptionUpdateButton(string source)
     {
         string status=subscriptionUpdates.GetValueOrDefault(source,"");
         var button=ActionButton(SubscriptionUpdateKey(source),()=>_=UpdateSubscription(source));button.Name="SubscriptionUpdate";button.MinHeight=32;button.Padding=new(8,4);button.FontSize=12;
         button.IsEnabled=CanUpdateSubscription;
-        if(status=="success")button.Foreground=Tone("Green");else if(status=="stale")button.Foreground=Tone("Yellow");else if(status=="failed")button.Foreground=Tone("Red");
+        if(status=="success")button.Foreground=Tone("Green");else if(status is "stale" or "partial")button.Foreground=Tone("Yellow");else if(status=="failed")button.Foreground=Tone("Red");
         return button;
     }
-    async Task UpdateSubscription(string source)
+    Task UpdateSubscription(string source)
     {
-        if(updatingSource.Length>0)return;
-        await Guard(async()=>{
-            RequireIdle();if(busy||collectionStop!=null)return;busy=true;updatingSource=source;subscriptionUpdates[source]="pending";BuildCards();
-            using var cancellation=new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            bool isFree=false;
+        if(!CanUpdateSubscription||state.State is "connecting" or "engine-started")return Task.CompletedTask;
+        pendingOpenRefresh.Remove(source);
+        return Guard(()=>RefreshSource(source,false),persistDiagnostics:false);
+    }
+
+    async Task RefreshSource(string source,bool automatic)
+    {
+        var sub=data.Subscriptions.First(s=>s.Id==source);
+        string url=sub.Url;
+        bool free=PublicFeed.KeyOf(url)=="rovunet";
+        long epoch=networkEpoch,revision=connectionRevision;
+        bool onOpen=pendingOpenRefresh.ContainsKey(source);
+        using var cancellation=new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        void Recheck(){
+            cancellation.Token.ThrowIfCancellationRequested();
+            if(exiting||automatic&&(!CanRefreshInBackground()||epoch!=networkEpoch||revision!=connectionRevision||
+                !data.Subscriptions.Any(s=>s.Id==source&&s.Url==url)||
+                (onOpen?data.SkipRefreshOnOpen.Contains(source):!data.ScheduledSources.Contains(source))))
+                throw new OperationCanceledException();
+        }
+        // Foreground actions remain available during startup downloads.
+        if(!automatic)busy=true;
+        refreshStop=cancellation;updatingSource=source;subscriptionUpdates[source]="pending";
+        try{
+            BuildCards();
+            var uri=SubscriptionUrls.Validate(url);
+            SubscriptionClient.Payload payload;
             try{
-                var sub=data.Subscriptions.First(s=>s.Id==source);
-                isFree=PublicFeed.KeyOf(sub.Url)=="rovunet";
-                var uri=SubscriptionUrls.Validate(sub.Url);
-                var payload=PublicFeed.IsKnown(sub.Url)?await PublicFeed.Fetch(sub.Url,cancellation.Token,state.HttpPort,subscriptionFetcher):await subscriptionFetcher(uri,state.HttpPort,cancellation.Token);
-                var review=MacPanelStatus.ReadFeed(uri,payload.Body);RecordImportReview(review);if(review.Profiles.Count==0)throw new SafeError("NO_SUPPORTED_IMPORT");
-                if(review.RequiresConsent&&!await Confirm(ImportReviewSummary(review)+"\n\n"+L.Text("MAC_IMPORT_ACCEPT_PARTIAL"),cancellation.Token)){subscriptionUpdates[source]="cancelled";return;}
-                var status=await ReadPanelStatus(uri,cancellation.Token);
-                string provider=SubscriptionInput.ProviderName(payload.Title);if(provider.Length==0)provider=ProviderTitle(payload.Body);
-                var plan=PrepareSubscription(uri,review,sub.Name,SubscriptionUsage20.Parse(payload.UserInfo,payload.Body,payload.Date),provider,status,payload);
-                if(!await ApplySubscription(plan,cancellation.Token)){subscriptionUpdates[source]="cancelled";return;}
-                bool stale=MacPanelStatus.IsV2Feed(uri)&&status==null;subscriptionUpdates[source]=stale?"stale":"success";message=L.Text(stale?"MAC_STATUS_STALE":"SUBSCRIPTION_UPDATED");messageTone=stale?"Yellow":"Green";
-            }catch(OperationCanceledException){subscriptionUpdates[source]="cancelled";throw;}
-            catch{subscriptionUpdates[source]=isFree?"stale":"failed";throw;}
-            finally{busy=false;updatingSource="";BuildCards();UpdateStatus();}
-        },persistDiagnostics:false);
+                payload=PublicFeed.IsKnown(url)?await PublicFeed.Fetch(url,cancellation.Token,state.HttpPort,subscriptionFetcher):await subscriptionFetcher(uri,state.HttpPort,cancellation.Token);
+            }catch(SafeError e)when(e.Code=="STATUS_NOT_FOUND"&&MacPanelStatus.StatusUri(uri)!=null&&sub.StatusBody.Length>0){
+                // A stopped panel account can retain only its status alias. A 404
+                // alone, an unbound identity or a temporary hold proves nothing.
+                var terminal=await ReadPanelStatus(uri,cancellation.Token);
+                Recheck();
+                if(TerminalReason(uri,terminal,null)==null)throw;
+                var stopPlan=PrepareSubscription(uri,new ImportReview(),sub.Name,null,"",terminal);
+                if(!await ApplySubscription(stopPlan,cancellation.Token))throw;
+                subscriptionUpdates[source]="success";
+                return;
+            }
+            Recheck();
+            var review=automatic?await Task.Run(()=>ReadSnapshot(uri,payload),cancellation.Token):ReadSnapshot(uri,payload);
+            Recheck();
+            RecordImportReview(review);
+            if(review.RequiresConsent&&PublicFeed.KeyOf(url) is "mahsa" or "anonymous"){
+                // Only parse original, unadjusted rows here. A mixed response
+                // cannot silently grant an insecure TLS exception.
+                var strict=await Task.Run(()=>ImportReview.Read(payload.Body),cancellation.Token);
+                Recheck();
+                if(strict.Profiles.Count==0)throw new SafeError("LAB_PARTIAL");
+                if(!automatic&&!await Confirm(ImportReviewSummary(strict)+"\n\n"+L.Text("MAC_IMPORT_ACCEPT_PARTIAL"),cancellation.Token)){
+                    subscriptionUpdates[source]="cancelled";return;
+                }
+                Recheck();
+                int added=AddPublicPaths(data.Subscriptions.Single(s=>s.Id==source),payload,strict);
+                subscriptionUpdates[source]="partial";
+                if(!automatic){message=L.Text("LAB_PARTIAL")+" · "+string.Format(L.Text("LAB_AGG"),added,0,0);messageTone="Yellow";}
+                return;
+            }
+            if(review.Rejected>0||automatic&&review.RequiresConsent)throw new SafeError("LAB_PARTIAL");
+            if(review.RequiresConsent&&!await Confirm(ImportReviewSummary(review)+"\n\n"+L.Text("MAC_IMPORT_ACCEPT_PARTIAL"),cancellation.Token)){subscriptionUpdates[source]="cancelled";return;}
+            var status=await ReadPanelStatus(uri,cancellation.Token);
+            Recheck();
+            string provider=SubscriptionInput.ProviderName(payload.Title);if(provider.Length==0)provider=ProviderTitle(payload.Body);
+            var plan=PrepareSubscription(uri,review,data.Subscriptions.Single(s=>s.Id==source).Name,SubscriptionUsage20.Parse(payload.UserInfo,payload.Body,payload.Date),provider,status,payload);
+            if(automatic&&!plan.Authoritative)throw new SafeError("LAB_PARTIAL");
+            if(!await ApplySubscription(plan,cancellation.Token)){subscriptionUpdates[source]="cancelled";return;}
+            bool stale=MacPanelStatus.IsV2Feed(uri)&&status==null;subscriptionUpdates[source]=stale?"stale":"success";
+            if(!automatic){message=L.Text(stale?"MAC_STATUS_STALE":"SUBSCRIPTION_UPDATED");messageTone=stale?"Yellow":"Green";}
+        }catch(OperationCanceledException){subscriptionUpdates[source]=automatic?"stale":"cancelled";throw;}
+        catch{subscriptionUpdates[source]=automatic||free?"stale":"failed";throw;}
+        finally{
+            if(!automatic)busy=false;
+            refreshStop=null;updatingSource="";
+            if(!exiting){BuildCards();UpdateStatus();}
+            if(pendingRecovery is {} recovery){pendingRecovery=null;if(!exiting&&state.State=="disconnected")BeginAutomatic(recovery.Profile,recovery.Mode);}
+        }
     }
     void ShowPublic()
     {
@@ -255,6 +328,7 @@ public sealed partial class MainWindow
             var body=new StackPanel{Spacing=8};
             body.Children.Add(Label(PublicFeed.DisplayName(preset.Url),17));
             if(paths.Count>0){
+                AddFreeSummary(body,paths,true);
                 var countries=paths.GroupBy(CountryOf).Select(group=>(Code:group.Key,Count:group.Count()))
                     .OrderBy(group=>group.Code.Length==0).ThenBy(group=>CountryName(group.Code),StringComparer.CurrentCulture).ToList();
                 var chips=new StackPanel{Orientation=Orientation.Horizontal,Spacing=6,FlowDirection=L.Direction};
@@ -273,7 +347,8 @@ public sealed partial class MainWindow
                     body.Children.Add(pick);
                 }
             }
-            body.Children.Add(ActionButton("REVIEW_IMPORT",()=>ShowSubscription(preset.Url,PublicFeed.DisplayName(preset.Url))));
+            if(sourceKey=="rovunet"&&sources.Count==1)body.Children.Add(SubscriptionUpdateButton(sources.Single()));
+            else body.Children.Add(ActionButton("REVIEW_IMPORT",()=>ShowSubscription(preset.Url,PublicFeed.DisplayName(preset.Url))));
             p.Children.Add(Card(body));
         }
         if(!RovunetFreeCatalog.Enabled){
@@ -288,14 +363,14 @@ public sealed partial class MainWindow
     /// <summary>Country chip on the free-source sheet: filters only this source and returns home.</summary>
     Button SourceChip(IReadOnlySet<string> sources,string code,string label,int count)
     {
-        bool selected=sources.All(id=>data.CollectionCountryFilters.GetValueOrDefault("sub:"+id,"")==code);
+        bool selected=sources.All(id=>code==""?!data.CollectionCountryFilters.ContainsKey("sub:"+id):CountryHint.Codes(data.CollectionCountryFilters.GetValueOrDefault("sub:"+id,"")).Contains(code));
         var button=new Button{Content=label+" · "+count,Name="SourceCountryChip",Tag=code,MinHeight=34,Padding=new(12,4),CornerRadius=new(17),FontSize=12,Margin=new(0),FlowDirection=L.Direction};
         button.Foreground=selected?Tone("OnAccent"):Tone("Ink");
         ButtonSurface(button,selected?Tone("Accent"):palette.Glass("Soft"),button.Foreground!);
         button.BorderBrush=selected?Tone("Accent"):Tone("Outline");button.BorderThickness=new(1);
         Avalonia.Automation.AutomationProperties.SetName(button,label);
         Avalonia.Automation.AutomationProperties.SetHelpText(button,label);
-        button.Click+=(_,_)=>{SetSourceCountryFilter(sources,selected?"":code);GoHome();};
+        button.Click+=(_,_)=>{SetSourceCountryFilter(sources,code);GoHome();};
         return button;
     }
 

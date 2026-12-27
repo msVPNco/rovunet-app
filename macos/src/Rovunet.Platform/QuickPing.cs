@@ -45,18 +45,34 @@ public static class QuickPing
             return new(host.Trim('[',']'),port,!udp);
         }catch{return null;}
     }
-    public static async Task<Measurement> Run(Profile profile,CancellationToken cancellation)
+    // A DNS tunnel's resolver, Tor bridge and a chain's outer hop are not
+    // evidence of the server country. Never resolve a name for presentation.
+    public static string ServerHost(Profile profile)
+    {
+        try{
+            if(ChainProfiles.IsChain(profile.Raw))return "";
+            if(ProfileEditing.IsNative(profile.Raw)){
+                if(ProfileEditing.IsDns(profile)||Importer.Fields(profile.Raw)[1] is "doh" or "snowflake" or "tor")return "";
+            }
+            return Target(profile)?.Host.Trim('[',']').TrimEnd('.')??"";
+        }catch{return "";}
+    }
+
+    public static Task<Measurement> Run(Profile profile,CancellationToken cancellation)=>Run(profile,cancellation,null);
+    public static async Task<Measurement> Run(Profile profile,CancellationToken cancellation,Action<IPAddress>? connected)
     {
         cancellation.ThrowIfCancellationRequested();
         var target=Target(profile);
         if(target==null)return new(false,0,DateTimeOffset.UtcNow,"ping-unavailable",0,0);
         using var deadline=CancellationTokenSource.CreateLinkedTokenSource(cancellation);deadline.CancelAfter(Budget);
-        string kind=target.Tcp?"tcp":"icmp";var clock=Stopwatch.StartNew();
+        string kind=target.Tcp?"tcp":"udp-handshake-failed";var clock=Stopwatch.StartNew();
         Measurement Result(bool pass,long ms)=>new(false,ms,DateTimeOffset.UtcNow,kind,pass?1:0,1);
         try {
             if(target.Tcp){
                 using var tcp=new TcpClient();await tcp.ConnectAsync(target.Host,target.Port,deadline.Token);
-                return Result(true,Math.Max(1,clock.ElapsedMilliseconds));
+                var measurement=Result(true,Math.Max(1,clock.ElapsedMilliseconds));
+                if(connected!=null && tcp.Client.RemoteEndPoint is IPEndPoint peer)connected(peer.Address);
+                return measurement;
             }
             return await UdpHandshake.Run(profile,cancellation);
         }catch(OperationCanceledException)when(cancellation.IsCancellationRequested){throw;}

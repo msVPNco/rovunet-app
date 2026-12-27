@@ -21,7 +21,7 @@ public sealed partial class MainWindow
         if(family=="slipstream")(mode.Parent as Control)!.IsVisible=false;
         var addresses=Field(main,"DNS_RESOLVERS",isNew?"":MacDnsEditing.DisplayResolvers(f[4]),true);addresses.Name="DnsAddresses";
         var doh=Field(main,"DOH_URL",f[21]);doh.Name="DnsDoh";
-        var tools=new WrapPanel();main.Children.Add(tools);
+        var tools=new WrapPanel{ItemSpacing=6,LineSpacing=6};main.Children.Add(tools);
         var local=ActionButton("DNS_LOCAL_NETWORK",()=>{string[] values=MacDnsEditing.NetworkResolvers();if(values.Length==0)throw new SafeError("DNS_LOCAL_UNAVAILABLE");addresses.Text=string.Join('\n',values);});tools.Children.Add(local);
         if(family!="slipstream"){var key=Field(main,"SERVER_PUBLIC_KEY",isNew?"":f[11]);key.Name="DnsPublicKey";}
         var edits=new Dictionary<int,Func<string>>{{2,()=>name.Text?.Trim()??""},{3,()=>zone.Text?.Trim().TrimEnd('.')??""}};
@@ -87,7 +87,12 @@ public sealed partial class MainWindow
             tools.Children.Add(ActionButton("MAC_SLIP_REVIEW",()=>_=ReviewSlipIdentity(Draft(true))));
             advanced.Children.Add(ActionButton("MAC_SLIP_IMPORT",()=>_=ChooseCertificate(Draft(true))));
         }
-        page.Children.Add(ActionButton("SAVE",()=>{RequireIdle();var next=Draft();if(isNew){next.Id=original.Id;Commit(d=>d.Profiles.Add(next));}else SaveEdited(original,next);if(isNew)GoHome();else Back();},true));
+        foreach(var tool in tools.Children.OfType<Button>()){FrameAction(tool);tool.MinHeight=36;}
+        page.Children.Add(ActionButton("SAVE",()=>{
+            RequireIdle();
+            if(!isNew&&!data.Profiles.Any(p=>p.Id==original.Id&&p.SourceId==original.SourceId&&p.Raw==original.Raw))
+                throw new SafeError("MAC_SCAN_PROFILE_CHANGED");
+            var next=Draft();if(isNew){next.Id=original.Id;Commit(d=>d.Profiles.Add(next));}else SaveEdited(original,next);if(isNew)GoHome();else Back();},true));
         page.Children.Add(ActionButton("ADVANCED_RAW",()=>ShowRawEditor(Draft(),isNew)));Navigate(isNew?"ADD_MANUAL":"EDIT_PROFILE",page);
     }
 }

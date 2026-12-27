@@ -47,7 +47,7 @@ public sealed partial class MainWindow
         members.FirstOrDefault(p=>p.Id==data.PreferredPaths.GetValueOrDefault(AutomaticPathPolicy.Collection(members[0]))&&p.CanConnect)??
         members.FirstOrDefault(p=>p.Id==data.SelectedId&&p.CanConnect)??
         members.Where(p=>p.CanConnect).OrderBy(p=>data.Measurements.TryGetValue(p.Id,out var m)&&m.Verified&&
-            DateTimeOffset.UtcNow-m.SampledAt<TimeSpan.FromMinutes(5)?m.ElapsedMs:long.MaxValue).FirstOrDefault()??members[0];
+            Recent(m)&&freshMeasurements.Contains(p.Id)?m.ElapsedMs:long.MaxValue).FirstOrDefault()??members[0];
 
     async Task StopAutomatic()
     {
@@ -80,10 +80,13 @@ public sealed partial class MainWindow
             await Disconnect();return;
         }
         if(busy)return;
+        members=CollectionProbeMembers(AutomaticPathPolicy.Collection(representative),members);
+        if(members.Count==0)return;
         var mode=SelectionMode(representative);
         if(mode==PathSelectionMode.Manual){await ConnectProfile(PreferredPath(members));return;}
         await StopAutomatic();
         await DisconnectCore();
+        if(exiting||busy)return;
         BeginAutomatic(representative,mode);
         if(automaticTask is {} task)await task;
     }
@@ -138,12 +141,20 @@ public sealed partial class MainWindow
 
     sealed class AutomaticHost(MainWindow window):IAutomaticPathHost
     {
-        public IReadOnlyList<Profile> Members(string collection)=>window.data.Profiles
-            .Where(p=>AutomaticPathPolicy.Collection(p)==collection&&p.CanConnect&&p.Protocol!="DoH · DNS only"&&
-                (!SshHostKey.Required(p)||window.data.SshKeys.ContainsKey(SshHostKey.Scope(p))))
+        public IReadOnlyList<Profile> Members(string collection)=>window.CollectionProbeMembers(collection,window.data.Profiles
+            .Where(p=>AutomaticPathPolicy.Collection(p)==collection&&p.CanConnect&&!window.DonationClosed(p)&&p.Protocol!="DoH · DNS only"&&
+                (!SshHostKey.Required(p)||window.data.SshKeys.ContainsKey(SshHostKey.Scope(p)))))
             .OrderByDescending(p=>p.Id==window.data.PreferredPaths.GetValueOrDefault(collection))
             .ThenByDescending(p=>window.data.LastConnected.GetValueOrDefault(p.Id)).ToArray();
-        public bool Visible=>window.IsVisible;
+        public List<Profile>? OrderDonations(List<Profile> rows){
+            if(!rows.Any(p=>window.data.DonationPaths.ContainsKey(p.Id)))return null;
+            int Health(Profile p){
+                if(!window.data.Measurements.TryGetValue(p.Id,out var m)||!window.Fresh(p.Id,m)||QuickPing.IsQuickStage(m.Stage))return 1;
+                return m.Verified?0:2;
+            }
+            return AutomaticPathPolicy.DonationOrder(rows,p=>window.data.DonationPaths.GetValueOrDefault(p.Id)?.Donation??p.Id,Health,Random.Shared);
+        }
+        public bool Visible=>window.IsVisible&&window.WindowState!=WindowState.Minimized;
         public long NowMs=>(long)(Stopwatch.GetTimestamp()*1000d/Stopwatch.Frequency);
         public string NetworkStamp{
             get{
@@ -158,6 +169,7 @@ public sealed partial class MainWindow
         public async Task<IAutomaticPathSession?> Connect(Profile profile,CancellationToken cancellation)
         {
             cancellation.ThrowIfCancellationRequested();
+            if(window.stopNeedsReview||window.recoveryPending)return null;
             using var deadline=CancellationTokenSource.CreateLinkedTokenSource(cancellation);deadline.CancelAfter(TimeSpan.FromSeconds(90));
             await window.ConnectProfileCore(profile,true,deadline.Token);
             if(window.state.State!="connected"||window.activeId!=profile.Id||window.client==null)return null;
@@ -166,11 +178,11 @@ public sealed partial class MainWindow
         public async Task<long?> ProbeCandidate(Profile profile,CancellationToken cancellation)
         {
             using var deadline=CancellationTokenSource.CreateLinkedTokenSource(cancellation);deadline.CancelAfter(TimeSpan.FromSeconds(45));
-            using var agent=new AgentClient();
+            await using var agent=new AgentClient();
             await window.EnsureSlipIdentity(profile,deadline.Token);
             var effective=GlobalResolvers.ForConnection(profile,window.data.GlobalResolverEnabled,window.data.GlobalResolverList).Effective;
             var selected=await window.ApplyDnsPool(effective,deadline.Token);
-            var started=await agent.Send(new(){Action="connect",Profile=selected,TlsCertificatePin=MacTlsPolicy.ApprovedPin(window.data,profile),HostKey=window.data.SshKeys.GetValueOrDefault(SshHostKey.Scope(profile),""),SlipCertificate=window.StoredSlipCertificate(profile)},deadline.Token);
+            var started=await agent.Send(new(){Action="connect",Profile=selected,SystemProxy=false,SystemTun=false,TlsCertificatePin=MacTlsPolicy.ApprovedPin(window.data,profile),HostKey=window.data.SshKeys.GetValueOrDefault(SshHostKey.Scope(profile),""),SlipCertificate=window.StoredSlipCertificate(profile)},deadline.Token);
             if(started.State!="connected")return null;
             var samples=new List<long?>();
             for(int i=0;i<3;i++){
@@ -188,10 +200,11 @@ public sealed partial class MainWindow
         }
         public void Record(Profile profile,long? milliseconds)
         {
-            window.Commit(next=>next.Measurements[profile.Id]=new(milliseconds!=null,milliseconds??0,DateTimeOffset.UtcNow,"https",milliseconds!=null?1:0,1));
-            window.freshMeasurements.Add(profile.Id);window.BuildCards();window.UpdateStatus();
+            if(window.exiting||!window.data.Profiles.Any(row=>row.Id==profile.Id&&row.Raw==profile.Raw&&row.SourceId==profile.SourceId))return;
+            window.data.Measurements[profile.Id]=new(milliseconds!=null,milliseconds??0,DateTimeOffset.UtcNow,"https",milliseconds!=null?1:0,1);
+            window.MarkSample(profile.Id,window.data.Measurements[profile.Id]);window.RefreshLiveCard(profile.Id);window.UpdateStatus();
         }
-        public void Notify(string key,int index=0,int total=0){if(key=="MAC_NETWORK_CHANGED")window.freshMeasurements.Clear();window.message=L.Text(key)+(total>0?$" · {index} / {total}":"");window.UpdateStatus();}
+        public void Notify(string key,int index=0,int total=0){if(key=="MAC_NETWORK_CHANGED")window.ResetPathEvidence();window.message=L.Text(key)+(total>0?$" · {index} / {total}":"");window.UpdateStatus();}
     }
     sealed class AutomaticSession(MainWindow window,Profile profile,AgentClient agent,long revision):IAutomaticPathSession
     {
@@ -210,6 +223,7 @@ public sealed partial class MainWindow
                 if(!window.state.TunActive&&window.IsPublicPool(profile)){
                     var elapsed=await MeasurePublicTransfer(window.state.HttpPort,cancellation);
                     if(!IsCurrent||!ReferenceEquals(window.client,agent)||!window.RecordProof(request,elapsed.HasValue))return null;
+                    window.Track(profile.Id,new(elapsed!=null,elapsed??0,DateTimeOffset.UtcNow,"https",elapsed!=null?1:0,1),"public-transfer");
                     window.RefreshLiveCard(profile.Id);window.UpdateStatus();return elapsed;
                 }
                 window.automaticProbeInFlight=agent;
@@ -219,6 +233,7 @@ public sealed partial class MainWindow
                 var reply=await pending.WaitAsync(cancellation);
                 if(!IsCurrent||!ReferenceEquals(window.client,agent))return null;
                 if(reply.Error=="CANCELLED"||!window.RecordProof(request,reply.Verified))return null;
+                window.Track(profile.Id,new(reply.Verified,reply.ElapsedMs,DateTimeOffset.UtcNow,"https",reply.Verified?1:0,1),request.Scope.Target+"|"+request.Scope.Route);
                 window.RefreshLiveCard(profile.Id);window.UpdateStatus();return reply.Verified?reply.ElapsedMs:null;
             }
             finally{window.automaticMeasuring=false;}

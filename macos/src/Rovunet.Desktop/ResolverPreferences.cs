@@ -9,16 +9,22 @@ public sealed partial class MainWindow
 {
     void ShowResolverPreferences(bool pool)
     {
-        var page=Page();page.Children.Add(Label(L.Text(pool?"MAC_POOL_HINT":"MAC_GLOBAL_DNS_HINT"),13,"Muted"));
-        var enabled=new CheckBox{Content=L.Text(pool?"DNS_POOL_TITLE":"GLOBAL_RESOLVER_TITLE"),IsChecked=pool?data.DnsPoolEnabled:data.GlobalResolverEnabled,MinHeight=44};page.Children.Add(enabled);
-        var input=Field(page,"DNS_RESOLVERS",pool?data.DnsPoolList:data.GlobalResolverList,true);input.Name="ResolverPreferenceList";
-        var verified=new CheckBox{Content=L.Text("MAC_POOL_HTTPS"),IsChecked=data.DnsPoolVerify,MinHeight=44};if(pool)page.Children.Add(verified);
-        page.Children.Add(ActionButton("DNS_LOCAL_NETWORK",()=>{string[] values=MacDnsEditing.NetworkResolvers();if(values.Length==0)throw new SafeError("DNS_LOCAL_UNAVAILABLE");input.Text=string.Join('\n',values);}));
-        page.Children.Add(ActionButton("DNS_BANK_TITLE",()=>ShowResolverBanks(data.ResolverBank,file=>input.Text=string.Join('\n',ResolverCatalog.Candidates(file,"tcp",pool?64:16)))));
-        page.Children.Add(ActionButton("FIND_DNS",()=>BuildScanner(Selected,null,(text,wire)=>{
+        var page=Page();
+        var options=new StackPanel{Spacing=6};
+        options.Children.Add(Label(L.Text(pool?"MAC_POOL_HINT":"MAC_GLOBAL_DNS_HINT"),13,"Muted"));
+        page.Children.Add(Card(options));
+        var enabled=new CheckBox{Content=L.Text(pool?"DNS_POOL_TITLE":"GLOBAL_RESOLVER_TITLE"),IsChecked=pool?data.DnsPoolEnabled:data.GlobalResolverEnabled,MinHeight=44};options.Children.Insert(0,enabled);
+        var input=Field(options,"DNS_RESOLVERS",pool?data.DnsPoolList:data.GlobalResolverList,true);input.Name="ResolverPreferenceList";
+        var verified=new CheckBox{Content=L.Text("MAC_POOL_HTTPS"),IsChecked=data.DnsPoolVerify,MinHeight=44};if(pool)options.Children.Add(verified);
+        var sources=new WrapPanel{ItemSpacing=6,LineSpacing=6};
+        page.Children.Add(sources);
+        sources.Children.Add(ActionButton("DNS_LOCAL_NETWORK",()=>{string[] values=MacDnsEditing.NetworkResolvers();if(values.Length==0)throw new SafeError("DNS_LOCAL_UNAVAILABLE");input.Text=string.Join('\n',values);}));
+        sources.Children.Add(ActionButton("DNS_BANK_TITLE",()=>ShowResolverBanks(data.ResolverBank,file=>input.Text=string.Join('\n',ResolverCatalog.Candidates(file,"tcp",pool?64:16)))));
+        sources.Children.Add(ActionButton("FIND_DNS",()=>BuildScanner(Selected,null,(text,wire)=>{
             if(pool&&wire is not("udp" or "tcp"))throw new SafeError("MAC_POOL_WIRE");
             input.Text=pool?string.Join('\n',DnsPool.Parse(text)):GlobalResolvers.Normalize(text);
         })));
+        foreach(var tool in sources.Children.OfType<Button>()){FrameAction(tool);tool.MinHeight=38;}
         page.Children.Add(ActionButton("SAVE",()=>{RequireIdle();string text=pool?string.Join('\n',DnsPool.Parse(input.Text??"")):GlobalResolvers.Normalize(input.Text??"");if(enabled.IsChecked==true&&text.Length==0)throw new SafeError("DNS_IP_REQUIRED");Commit(d=>{if(pool){d.DnsPoolEnabled=enabled.IsChecked==true;d.DnsPoolList=text;d.DnsPoolVerify=verified.IsChecked==true;}else{d.GlobalResolverEnabled=enabled.IsChecked==true;d.GlobalResolverList=text;}});message=L.Text("SETTINGS_SAVED");Back();},true));Navigate(pool?"DNS_POOL_TITLE":"GLOBAL_RESOLVER_TITLE",page);
     }
     async Task<Profile> ApplyDnsPool(Profile profile,CancellationToken stop)

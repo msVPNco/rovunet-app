@@ -4,7 +4,86 @@ using System.Text.Json;
 using Rovunet.Core;
 using Rovunet.Platform;
 using Rovunet.Desktop;
+// Explicit read-only smoke. Only emit counts after the app has verified the
+// complete Free response. Do not retain secrets, contact a relay or touch storage.
+if(args is ["--free-summary"]){
+    using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(35));
+    int downloads=0;SubscriptionClient.Payload? index=null;
+    object? Timing(){
+        if(index==null)return null;
+        try{
+            using var doc=JsonDocument.Parse(index.Body);
+            var timestamp=doc.RootElement.GetProperty("generated_at").GetDateTimeOffset();
+            var entries=doc.RootElement.GetProperty("entries").EnumerateArray().ToArray();
+            var samples=entries.Where(i=>i.TryGetProperty("usage_at",out _)).Select(i=>i.GetProperty("usage_at").GetDateTimeOffset()).ToList();
+            var starts=entries.Select(i=>i.GetProperty("created_at").GetDateTimeOffset()).ToList();
+            int Late(List<DateTimeOffset> times)=>times.Count(t=>t>timestamp.AddMinutes(5));
+            var corrected=timestamp.Year is >=1300 and <1500?new DateTimeOffset(new System.Globalization.PersianCalendar().ToDateTime(timestamp.Year,timestamp.Month,timestamp.Day,timestamp.Hour,timestamp.Minute,timestamp.Second,0),TimeSpan.Zero):timestamp;
+            return new{startLagMinutes=starts.Count==0?0:Math.Round((corrected-starts.Max()).TotalMinutes,2),generation=timestamp.ToUniversalTime().ToString("O"),responseDate=index.Date?.ToUniversalTime().ToString("O"),
+                earliestYear=starts.Count>0?starts.Min().Year:0,latestYear=starts.Count>0?starts.Max().Year:0,
+                expired=entries.Count(i=>i.GetProperty("expires_at").ValueKind==JsonValueKind.String&&i.GetProperty("expires_at").GetDateTimeOffset()<=index.Date),
+                rows=entries.Length,groups=entries.Select(i=>i.GetProperty("donation_id").GetString()).Distinct().Count(),
+                timed=entries.Count(i=>i.GetProperty("expires_at").ValueKind!=JsonValueKind.Null),
+                usage=samples.Count,lateSamples=Late(samples),lateStarts=Late(starts),
+                maxStartDiff=starts.Count==0?0:Math.Round((starts.Max()-timestamp).TotalMinutes),
+                maxUsageDiff=samples.Count==0?0:Math.Round((samples.Max()-timestamp).TotalMinutes),
+                catalogAgeMinutes=index.Date==null?0:Math.Round((index.Date.Value-timestamp).TotalMinutes)};
+        }catch{return null;}
+    }
+    async Task<SubscriptionClient.Payload> Download(Uri uri,int port,CancellationToken cancel){
+        var response=await SubscriptionClient.Fetch(uri,port,cancellation:cancel);
+        if(downloads++==0)index=response;return response;
+    }
+    try{
+        string catalog=PublicFeed.Presets.Single(p=>p.Key=="rovunet").Url;
+        var payload=await PublicFeed.Fetch(catalog,deadline.Token,download:Download);
+        var items=(DonationItem[])typeof(SubscriptionClient.Payload).GetProperty("FreeItems",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!.GetValue(payload)!;
+        var groups=items.DistinctBy(i=>i.Donation).ToArray();
+        if(payload.FreeGeneratedAt==null||payload.FreeCatalogDigest.Length==0)throw new InvalidOperationException();
+        var review=items.Length==0?new ImportReview():MacPanelStatus.ReadFeed(new Uri(catalog),payload.Body);
+        Console.WriteLine(JsonSerializer.Serialize(new{verified=true,paths=items.Length,groups=groups.Length,
+            supported=review.Profiles.Count,needsConsent=review.RequiresConsent,
+            noExpiry=groups.Count(i=>i.Expires==null),usageKnown=groups.Count(i=>i.Used!=null&&i.Sample!=null),
+            hasExhausted=groups.Any(i=>i.Used>=50L<<30)}));
+        return 0;
+    }catch(Exception e){
+        string stage=e is SafeError safe&&System.Text.RegularExpressions.Regex.IsMatch(safe.Code,@"\A[A-Z_]{1,60}\z")?safe.Code:e is OperationCanceledException?"CANCELLED":"UNAVAILABLE";
+        var lines=new System.Diagnostics.StackTrace(e,true).GetFrames().Where(f=>f.GetFileName()?.EndsWith("RovunetFreeCatalog.cs",StringComparison.Ordinal)==true)
+            .Select(f=>f.GetFileLineNumber()).Take(4).ToArray();
+        Console.WriteLine(JsonSerializer.Serialize(new{verified=false,stage,downloads,lines,timing=Timing()}));return 1;
+    }
+}
+// Only fetch the chosen public list. IP classification uses local files. No
+// connection, lookup or probe of the individual subscription servers.
+if(args is ["--public-coverage","anonymous" or "mahsa",var engines]){
+    using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(25));
+    try{
+        string key=args[1];
+        var url=PublicFeed.Presets.Single(p=>p.Key==key).Url;
+        var payload=await PublicFeed.Fetch(url,deadline.Token);
+        var review=MacPanelStatus.ReadFeed(new Uri(url),payload.Body);
+        var tables=new Dictionary<System.Net.Sockets.AddressFamily,OfflineCountryTable>();
+        int known=0,added=0,domains=0,unknownServers=0;
+        foreach(var p in review.Profiles){
+            if(CountryHint.Declared(p)!=""){known++;continue;}
+            string host=QuickPing.ServerHost(p);
+            if(host.Length==0){unknownServers++;continue;}
+            if(!System.Net.IPAddress.TryParse(host,out var ip)){domains++;continue;}
+            if(OfflineCountryTable.PublicAddress(ip) is not {} address)continue;
+            if(!tables.TryGetValue(address.AddressFamily,out var table))
+                tables[address.AddressFamily]=table=OfflineCountryTable.Load(engines,address.AddressFamily);
+            if(table.Lookup(address)!="")added++;
+        }
+        Console.WriteLine(JsonSerializer.Serialize(new{source=key,profiles=review.Profiles.Count,declared=known,fromAddress=added,domains,unknownServers,unresolved=review.Profiles.Count-known-added,
+            review.Rejected,review.TlsAdjustedCount}));
+        return 0;
+    }catch(Exception e){
+        string stage=e is SafeError safe&&System.Text.RegularExpressions.Regex.IsMatch(safe.Code,@"\A[A-Z_]{1,60}\z")?safe.Code:e is OperationCanceledException?"CANCELLED":"UNAVAILABLE";
+        Console.WriteLine(JsonSerializer.Serialize(new{source=args[1],stage}));return 1;
+    }
+}
 int checks=0,failures=0;var results=new List<object>();void Check(bool good,string name){checks++;results.Add(new{name,passed=good});if(!good){failures++;Console.WriteLine("FAIL "+name);}}
+await FreeFixture.Run(Check);
 var catalogType=typeof(PublicFeed).Assembly.GetType("Rovunet.Desktop.RovunetFreeCatalog",true)!;
 var verifyGeneration=catalogType.GetMethod("VerifyGeneration",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static)!;
 var previous=DateTimeOffset.UtcNow;
@@ -60,6 +139,14 @@ var tlsReview=ImportReview.Read(tlsPayload.Body);
 Check(tlsReview.Profiles.Count==1&&tlsReview.Rejected==1&&tlsReview.Issues.Single().Code=="TLS_UNVERIFIED","mixed-tls-fetch-offers-safe-item-and-explicit-rejection");
 Check(tlsReview.Profiles.All(p=>!p.Raw.Contains("allowInsecure=true")),"tls-review-never-admits-unverified-config");
 Check(JsonSerializer.Serialize(baseline)==before,"tls-review-fetch-never-mutates-stored-profiles");
+string mixedWire=EncryptMahsa(new{mci=new[]{new{config=valid},new{config="wireguard://fixture@server.invalid:443?unsupported=1#test"}},mtn=Array.Empty<object>()});
+RejectMahsa(mixedWire,"unrecognized-wireguard-options-stay-strict");
+var wireReview=ImportReview.Read(PublicFeed.DecodeMahsa(mixedWire,true),true);
+Check(wireReview.Profiles.Count==1&&wireReview.Rejected==1&&wireReview.RequiresConsent,"wireguard-failure-preserves-valid-preview");
+string mixedTrojan=EncryptMahsa(new{mci=new[]{new{config=valid},new{config="trojan://fixture@server.invalid:443?security=tls&allowInsecure=true#test"}},mtn=Array.Empty<object>()});
+RejectMahsa(mixedTrojan,"trojan-strict-decoder-still-atomic");
+var mixedReview=ImportReview.Read(PublicFeed.DecodeMahsa(mixedTrojan,true),true);
+Check(mixedReview.RequiresConsent&&mixedReview.Profiles.All(p=>!p.Raw.Contains("allowInsecure=true")),"trojan-reaches-review-without-granting-tls-exception");
 string allTls=EncryptMahsa(new{mci=new[]{new{config=unsafeTls}},mtn=Array.Empty<object>()});
 var allTlsReview=ImportReview.Read(PublicFeed.DecodeMahsa(allTls,reviewTlsRejections:true));
 Check(allTlsReview.Profiles.Count==0&&allTlsReview.Rejected==1,"all-unverified-feed-has-no-connectable-profiles");

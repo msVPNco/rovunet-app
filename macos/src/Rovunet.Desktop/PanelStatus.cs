@@ -16,6 +16,7 @@ public sealed partial class MainWindow
         deadline.CancelAfter(TimeSpan.FromSeconds(3));
         try{
             var payload=await subscriptionFetcher(alias,state.HttpPort,deadline.Token);
+            if(payload.CrossOrigin)throw new SafeError("FETCH_REDIRECT_FAILED");
             if(MacPanelStatus.IsV2Feed(source))_=PanelAccount2.Read(payload.Body);else _=MacLegacyAccountStatus.Read(payload.Body);
             panelReadFailures.Remove(source.AbsoluteUri);
             return payload;
@@ -42,7 +43,9 @@ public sealed partial class MainWindow
         if(sub.StatusBody.Length>0){
             AccountStatus? previous=null;
             try{previous=MacLegacyAccountStatus.Read(sub.StatusBody);}catch(SafeError){}
-            if(previous!=null&&(status.ServerId!=previous.ServerId||status.AccountId!=previous.AccountId||!status.Accepts(previous))){
+            if(previous==null||status.GeneratedAt<previous.GeneratedAt||
+                previous.PeriodId==status.PeriodId&&status.UsedBytes<previous.UsedBytes||
+                !status.Accepts(previous)){
                 throw new SafeError("MAC_PANEL_STATUS_CONFLICT");
             }
         }
@@ -80,7 +83,7 @@ public sealed partial class MainWindow
             status.LimitKind=="unlimited"?L.Text("MAC_UNLIMITED"):
             status.LimitBytes is {} cap&&status.ConfirmedBytes is {} used?L.Text("MAC_USAGE_REMAINING")+" "+Bytes(Math.Max(0,cap-used)):
             L.Text("MAC_UNKNOWN");
-        string expiry=status.ExpiryKind=="none"?L.Text("MAC_NO_EXPIRY"):ExpiryText(status.ExpiresAt);
+        string expiry=status.ExpiryKind=="unknown"?L.Text("MAC_UNKNOWN"):ExpiryText(status.ExpiresAt);
         return L.Text(fresh?"MAC_ACCOUNT_"+status.State.ToUpperInvariant():"MAC_UNKNOWN")+" · "+volume+" · "+expiry+
             (status.PendingBytes is >0?" · "+string.Format(L.Text("ACCOUNT_PENDING"),Bytes(status.PendingBytes.Value)):"")+
             (status.Coverage=="partial"?" · "+L.Text("MAC_PARTIAL_COVERAGE"):status.Coverage=="unavailable"?" · "+L.Text("MAC_UNKNOWN"):"")+

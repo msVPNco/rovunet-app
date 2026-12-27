@@ -8,12 +8,17 @@ namespace Rovunet.Desktop;
 public sealed class SubscriptionClient
 {
     public sealed record Payload(string Body,DateTimeOffset? Date,string UserInfo,string Title=""){
+        internal bool CrossOrigin {get;init;}
+        internal DonationItem[]? FreeItems {get;init;}
+        internal bool FreeExpired {get;init;}
+        internal bool FreeExhausted {get;init;}
         public DateTimeOffset? FreeGeneratedAt {get;init;}
         public string FreeCatalogDigest {get;init;}="";
         public override string ToString()=>"SubscriptionPayload(redacted)";
     }
     public static async Task<Payload> Fetch(Uri uri,int proxyPort=0,int maxBytes=Importer.MaxBytes,CancellationToken cancellation=default)
     {
+        bool crossOrigin=false;
         bool statusRequest=uri.AbsolutePath.EndsWith(".status.json",StringComparison.Ordinal);
         bool companion=MacSlipTrust.IsCompanion(uri);
         bool privateSource=companion||statusRequest||MacPanelStatus.StatusUri(uri)!=null;
@@ -28,8 +33,8 @@ public sealed class SubscriptionClient
                 using var request=new HttpRequestMessage(HttpMethod.Get,uri);request.Headers.TryAddWithoutValidation("Cache-Control",privateSource?"no-store":"no-cache");request.Headers.UserAgent.ParseAdd("Rovunet/0.1.0");
                 request.Headers.Accept.ParseAdd("application/json, text/plain");
                 using var response=await client.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,timeout.Token);
-                if((int)response.StatusCode is 301 or 302 or 303 or 307 or 308){if(redirect==3||response.Headers.Location==null)throw new SafeError("FETCH_REDIRECT_FAILED");var next=new Uri(uri,response.Headers.Location);if(privateSource&&!MacPanelStatus.SameAuthority(uri,next)||companion&&!MacSlipTrust.RedirectAllowed(uri,next))throw new SafeError("FETCH_REDIRECT_FAILED");uri=next;continue;}
-                if(!response.IsSuccessStatusCode)throw new SafeError(response.StatusCode switch{HttpStatusCode.NotFound=>"STATUS_NOT_FOUND",HttpStatusCode.BadGateway=>"FETCH_BAD_GATEWAY",HttpStatusCode.ServiceUnavailable=>"FETCH_STATUS_UNAVAILABLE",HttpStatusCode.Forbidden=>"FETCH_FORBIDDEN",HttpStatusCode.TooManyRequests=>"FETCH_RATE_LIMITED",_=>"FETCH_HTTP_FAILED"});
+                if((int)response.StatusCode is 301 or 302 or 303 or 307 or 308){if(redirect==3||response.Headers.Location==null)throw new SafeError("FETCH_REDIRECT_FAILED");var next=new Uri(uri,response.Headers.Location);crossOrigin|=!MacPanelStatus.SameAuthority(uri,next);if(privateSource&&crossOrigin||companion&&!MacSlipTrust.RedirectAllowed(uri,next))throw new SafeError("FETCH_REDIRECT_FAILED");uri=next;continue;}
+                if(response.StatusCode!=HttpStatusCode.OK||response.Content.Headers.ContentRange!=null||response.Headers.Contains("Link")&&response.Headers.GetValues("Link").Any(v=>v.Contains("next",StringComparison.OrdinalIgnoreCase)))throw new SafeError(response.StatusCode switch{HttpStatusCode.NotFound=>"STATUS_NOT_FOUND",HttpStatusCode.BadGateway=>"FETCH_BAD_GATEWAY",HttpStatusCode.ServiceUnavailable=>"FETCH_STATUS_UNAVAILABLE",HttpStatusCode.Forbidden=>"FETCH_FORBIDDEN",HttpStatusCode.TooManyRequests=>"FETCH_RATE_LIMITED",_=>"FETCH_HTTP_FAILED"});
                 if(response.Content.Headers.ContentType?.MediaType?.Equals("text/html",StringComparison.OrdinalIgnoreCase)==true)throw new SafeError("INVALID_IMPORT");
                 if(companion&&!string.Equals(response.Content.Headers.ContentType?.MediaType,"application/json",StringComparison.OrdinalIgnoreCase))throw new SafeError("MAC_SLIP_COMPANION_INVALID");
                 if(response.Content.Headers.ContentLength>maxBytes)throw new SafeError("IMPORT_TOO_LARGE");
@@ -37,7 +42,7 @@ public sealed class SubscriptionClient
                 while((count=await stream.ReadAsync(bytes,timeout.Token))>0){if(output.Length+count>maxBytes)throw new SafeError("IMPORT_TOO_LARGE");output.Write(bytes,0,count);}
                 string info=response.Headers.TryGetValues("Subscription-Userinfo",out var values)?string.Join(';',values):"";
                 string title=response.Headers.TryGetValues("Profile-Title",out var titles)?titles.FirstOrDefault()??"":"";
-                return new(new UTF8Encoding(false,true).GetString(output.ToArray()),response.Headers.Date,info.Length<=2048?info:"",title.Length<=4096?title:"");
+                return new(new UTF8Encoding(false,true).GetString(output.ToArray()),response.Headers.Date,info.Length<=2048?info:"",title.Length<=4096?title:""){CrossOrigin=crossOrigin};
             }
             throw new SafeError("FETCH_REDIRECT_FAILED");
         }catch(SafeError e){SafeDiagnostics.Record("subscription-download",e.Code);throw;}

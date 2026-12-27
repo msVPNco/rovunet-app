@@ -10,6 +10,7 @@ import (
 	"crypto/tls"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -17,6 +18,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -30,6 +32,7 @@ import (
 	"github.com/metacubex/gvisor/pkg/tcpip/stack"
 	tunstack "github.com/metacubex/sing-tun"
 	"github.com/miekg/dns"
+	"golang.org/x/net/websocket"
 	"golang.org/x/sys/unix"
 )
 
@@ -42,7 +45,19 @@ func TestDarwinPacketPath(t *testing.T) {
 		t.Skip("set the path to the packaged Xray for the isolated packet fixture")
 	}
 	payload := []byte("Rovunet authenticated Darwin packet fixture\n")
-	web := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.Write(payload) }))
+	body := bytes.Repeat(payload, 4096)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) { w.Write(body) })
+	mux.Handle("/stream", websocket.Handler(func(ws *websocket.Conn) {
+		defer ws.Close()
+		for {
+			var frame []byte
+			if websocket.Message.Receive(ws, &frame) != nil || websocket.Message.Send(ws, frame) != nil {
+				return
+			}
+		}
+	}))
+	web := httptest.NewTLSServer(mux)
 	defer web.Close()
 	udp, err := net.ListenPacket("udp4", "127.0.0.1:0")
 	if err != nil {
@@ -131,10 +146,52 @@ func TestDarwinPacketPath(t *testing.T) {
 			}
 			defer resp.Body.Close()
 			b, err := io.ReadAll(resp.Body)
-			if err != nil || resp.StatusCode != 200 || !bytes.Equal(b, payload) {
+			if err != nil || resp.StatusCode != 200 || !bytes.Equal(b, body) {
 				t.Fatal("incomplete HTTPS fixture response")
 			}
 			t.Logf("HTTP 200, %d bytes, sha256 %x", len(b), sha256.Sum256(b))
+		})
+		// A successful short HTTPS fetch does not prove a streaming session
+		// survives idle gaps and large frames. Exercise WSS inside the private
+		// packet stack, including a clean reconnect to the same TLS endpoint.
+		t.Run(family.name+"-WSS", func(t *testing.T) {
+			for round := 0; round < 2; round++ {
+				ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+				defer cancel()
+				raw, err := gonet.DialContextTCP(ctx, st, tcpip.FullAddress{NIC: tunstack.DefaultNIC, Addr: family.addr, Port: 443}, family.proto)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer raw.Close()
+				raw.SetDeadline(time.Now().Add(8 * time.Second))
+				secure := tls.Client(raw, &tls.Config{RootCAs: web.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs, ServerName: "example.com"})
+				if err = secure.HandshakeContext(ctx); err != nil {
+					t.Fatal(err)
+				}
+				cfg, err := websocket.NewConfig("wss://example.com/stream", "https://example.com")
+				if err != nil {
+					t.Fatal(err)
+				}
+				ws, err := websocket.NewClient(cfg, secure)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, size := range []int{32, 49152, len(body), 16} {
+					frame := body[:size]
+					if err = websocket.Message.Send(ws, frame); err != nil {
+						t.Fatalf("WSS write %d: %v", size, err)
+					}
+					var received []byte
+					if err = websocket.Message.Receive(ws, &received); err != nil || !bytes.Equal(frame, received) {
+						t.Fatalf("WSS frame %d failed: %v", size, err)
+					}
+					if size == 49152 {
+						time.Sleep(150 * time.Millisecond)
+					}
+				}
+				ws.Close()
+				cancel()
+			}
 		})
 		t.Run(family.name+"-UDP", func(t *testing.T) {
 			c, err := gonet.DialUDP(st, nil, &tcpip.FullAddress{NIC: tunstack.DefaultNIC, Addr: family.addr, Port: 7777}, family.proto)
@@ -212,6 +269,15 @@ func isolatedStack(t *testing.T, r request, resolvers []string) *stack.Stack {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Darwin's tiny default UNIX datagram queue can fill during a full
+	// duplex TLS burst. Buffer the test socket pair only, never a host utun.
+	for _, fd := range pair {
+		if err := unix.SetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_RCVBUF, 256*1024); err != nil {
+			unix.Close(pair[0])
+			unix.Close(pair[1])
+			t.Fatal(err)
+		}
+	}
 	peerFile := os.NewFile(uintptr(pair[1]), "fixture-peer")
 	packet, err := net.FileConn(peerFile)
 	peerFile.Close()
@@ -221,6 +287,13 @@ func isolatedStack(t *testing.T, r request, resolvers []string) *stack.Stack {
 	}
 	t.Cleanup(func() { _ = packet.Close() })
 	opts := tunOptions("utun-fixture")
+	if setting := os.Getenv("ROVUNET_FIXTURE_MTU"); setting != "" {
+		mtu, err := strconv.Atoi(setting)
+		if err != nil || (mtu != 1500 && mtu != 1400 && mtu != 1360 && mtu != 1280) {
+			t.Fatal("unexpected fixture MTU")
+		}
+		opts.MTU = uint32(mtu)
+	}
 	opts.FileDescriptor = pair[0]
 	opts.AutoRoute = false
 	opts.AutoDetectInterface = false
@@ -238,7 +311,11 @@ func isolatedStack(t *testing.T, r request, resolvers []string) *stack.Stack {
 			t.Error("packet worker cleanup failed")
 		}
 	})
-	link := channel.New(128, 1500, "")
+	link := channel.New(128, opts.MTU, "")
+	if link.MTU() != opts.MTU {
+		t.Fatal("userspace MTU mismatch")
+	}
+	t.Logf("isolated channel MTU=%d (not system utun)", link.MTU())
 	st, err := tunstack.NewGVisorStack(link)
 	if err != nil {
 		t.Fatal(err)
@@ -271,8 +348,21 @@ func isolatedStack(t *testing.T, r request, resolvers []string) *stack.Stack {
 			frame := append([]byte{0, 0, 0, family}, data...)
 			v.Release()
 			p.DecRef()
-			if _, err := packet.Write(frame); err != nil {
-				return
+			// A full socketpair is backpressure, not a dead IP stack. Retry
+			// only the current unsent datagram, preserving order and a deadline.
+			for retry := 0; ; retry++ {
+				n, err := packet.Write(frame)
+				if err == nil {
+					break
+				}
+				if ctx.Err() != nil {
+					return
+				}
+				if n != 0 || !errors.Is(err, unix.ENOBUFS) || retry >= 100 {
+					t.Errorf("fixture datagram write (%d bytes): %v", len(frame), err)
+					return
+				}
+				time.Sleep(time.Millisecond)
 			}
 		}
 	}()
@@ -282,6 +372,9 @@ func isolatedStack(t *testing.T, r request, resolvers []string) *stack.Stack {
 		for {
 			n, err := packet.Read(buf)
 			if err != nil {
+				if ctx.Err() == nil {
+					t.Errorf("fixture datagram read: %v", err)
+				}
 				return
 			}
 			if n < 5 {

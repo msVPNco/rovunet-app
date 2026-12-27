@@ -4,7 +4,7 @@ namespace Rovunet.Platform;
 
 public static class CollectionTestPolicy
 {
-    public const int MaximumParallelTcpProbes=12;
+    public const int MaximumParallelTcpProbes=16;
     // Bound the complete temporary connection+HTTPS test, not just its final GET.
     // Manual connections keep their protocol-specific startup budgets.
     public static TimeSpan AttemptBudget(Profile profile)=>TimeSpan.FromSeconds(ProfileEditing.IsDns(profile)||profile.Protocol=="Tor"?45:12);
@@ -16,25 +16,29 @@ public static class CollectionTestPolicy
         async Task<int> Phase(IReadOnlyList<Profile> paths,bool dns)
         {
             cancellation.ThrowIfCancellationRequested();phaseStarted(dns,paths.Count);int passed=0;
-            // Preserve order around protocols that may need an isolated temporary engine
-            // or identity review. No Task.Run: UI callbacks stay on the caller context.
+            // Rolling window on the caller's context. A slow socket must not stall
+            // unrelated probes. Drain before any engine/trust operation and on failure.
             var pending=new List<Task<bool>>(MaximumParallelTcpProbes);
-            async Task Drain(){
-                if(pending.Count==0)return;
-                var results=await Task.WhenAll(pending);pending.Clear();
-                passed+=results.Count(result=>result);
-            }
-            foreach(var path in paths){
-                if(cancellation.IsCancellationRequested)break;
-                if(canParallelize?.Invoke(path)==true&&!dns){
-                    pending.Add(probe(path,cancellation));
-                    if(pending.Count==MaximumParallelTcpProbes)await Drain();
-                }else{
-                    await Drain();cancellation.ThrowIfCancellationRequested();
-                    if(await probe(path,cancellation))passed++;
+            async Task Drain(bool all){
+                while(pending.Count>0&&(all||pending.Count>=MaximumParallelTcpProbes)){
+                    var done=await Task.WhenAny(pending);
+                    pending.Remove(done);
+                    if(await done)passed++;
                 }
             }
-            await Drain();
+            try{
+                foreach(var path in paths){
+                    cancellation.ThrowIfCancellationRequested();
+                    if(!dns&&canParallelize?.Invoke(path)==true){
+                        pending.Add(probe(path,cancellation));
+                        await Drain(false);
+                    }else{
+                        await Drain(true);
+                        cancellation.ThrowIfCancellationRequested();
+                        if(await probe(path,cancellation))passed++;
+                    }
+                }
+            }finally{await Task.WhenAll(pending);await Drain(true);}
             cancellation.ThrowIfCancellationRequested();return passed;
         }
         if(!phased)return await Phase(profiles,false);

@@ -1,26 +1,27 @@
-# Rovunet macOS — internal 0.1.7.18 candidate
+# Rovunet for macOS · 0.2.1 Beta 35
 
-Native Mac interface for Rovunet, with separate Apple Silicon arm64 and Intel x64 PKG packages. Requires **macOS 15 or newer**. This candidate retains the .15 improvements and fixes legacy status1 partial usage with a null cap, clarifies the three path modes, adopts a live session without reconnecting when monitoring is selected, and bounds precise temporary tests. It retains TCP endpoint ping and adds authenticated UDP protocol checks: HY2 authentication, WireGuard/AWG Noise receipts and small authenticated protocol replies for TUIC/Mieru. Old ICMP-only UDP receipts are invalidated. Precise HTTPS remains separate. The UDP worker has a three-second budget and a four-second host deadline. Ping results never become verified data evidence. Slipstream first-use public certificates are retrieved and encrypted automatically under the owner-authorized first-use policy; existing pins are retained. Smart independent candidate speed comparison remains unavailable with global TUN. HTML UI concepts are separate previews, not a shipped renderer. Apple Silicon local/isolated tests are recorded separately from global TUN acceptance. **Intel is NOT TESTED on physical Intel hardware.** Global TUN/recovery/kill switch remain experimental. The candidate uses prospective public version0.1.8-beta; it does not replace an existing release.
+Local review build **0.1.7.35** for macOS 15 or newer. [Beta 34](https://github.com/msVPNco/rovunet-app/releases/tag/macos-v0.2.1-beta.34) remains the published version. Beta 35 has no public download.
 
-[Published 0.1.7-beta / internal0.1.7.14](https://github.com/msVPNco/rovunet-app/releases/tag/macos-v0.1.7-beta) · [فارسی](https://github.com/msVPNco/rovunet-app/blob/main/docs/macos/README.fa.md) · [English](https://github.com/msVPNco/rovunet-app/blob/main/docs/macos/README.md) · [Русский](https://github.com/msVPNco/rovunet-app/blob/main/docs/macos/README.ru.md) · [简体中文](https://github.com/msVPNco/rovunet-app/blob/main/docs/macos/README.zh-CN.md)
+## Installing a review build
 
-## Install or update
+1. Choose Apple Silicon for an M-series Mac or Intel x64 for an Intel Mac. Compare the PKG SHA-256 with the value delivered for that build. Keep the previous installer.
+2. Disconnect and quit with Command-Q. Install the PKG into Applications. Leave profiles and Keychain entries in place. If prompted after launch, unlock saved profiles on the Mac.
+3. For system-wide VPN, check **Settings → Install / update TUN service**. Install the bundled service before first use or when the signed client changes. Verify its status before enabling TUN. Local app proxies work independently.
+4. This local build is ad hoc signed. Developer ID signing, notarization and the Intel hardware run remain open.
 
-Disconnect normally, quit Rovunet with Command-Q, run the PKG for your processor, then open it from Applications. Keep profiles, subscriptions and Keychain items; retain the previous installer for rollback without clearing data. No DMG is supplied for this candidate. Local ad-hoc signatures are not Developer ID or notarization. Do not disable Gatekeeper. Use the matching dev.4 TUN helper only when needed; global TUN acceptance remains outstanding. Local proxy testing does not need TUN.
+## Changes since Beta 34
 
-M1/M2/M3/M4 and newer M-series Macs use **AppleSilicon-arm64**. Intel Macs use **Intel-x64**. Display size and Air/Pro do not need different packages.
+- Free shows one shared quota per donation. Check the report time, remaining volume, consumed percentage and expiry in the quota details. Unknown usage stays unknown.
+- Saved sources can refresh on launch and on return from the menu bar. Control this per source in Manage collections. Launch at login is optional.
+- Search by localized country, code or flag. Missing labels can use offline IP ranges after the engine manifest has been verified.
+- Quick and HTTPS checks retain independent results. The network monitor tracks loss, jitter and spikes. Real transfer checks decide automatic health.
+- Updates preserve subscription ownership. Removed edits, pinned rows and chain dependencies are kept outside the selectable list for review.
 
-## Features and scope
-
-Compact 14-inch layout, four languages/themes, localized four-state menu-bar mark, subscriptions with usage/expiry, fixed save/apply actions, per-profile selection modes, DNS resolver discovery and separate real tunnel verification, system proxy, opt-in TUN and local proxy for compatible apps such as Telegram. SSH retains first-use host-key approval. Slipstream public certificate first enrollment is automatic; a known changed pin is rejected. The per-profile TLS exception command retrieves and saves its certificate pin without a second confirmation page. Standard CA TLS remains enabled. Manual connection is independent of scans and ping.
-
-[Capability matrix](docs/CAPABILITIES.md) · [Validation scope](docs/TESTING.md) · [Remaining work](docs/BACKLOG.md). See the release's VERIFICATION.json and SHA256SUMS.txt for exact artifact evidence. Hardware owner acceptance covers the Apple Silicon functional base, not an exhaustive protocol or Intel hardware test.
+[راهنمای نصب](packaging/INSTALL-FA.txt) · [گزارش فنی](docs/BETA35-FA.md) · [Testing](docs/TESTING.md) · [Handoff and release notes](docs/BETA35-HANDOFF.md)
 
 ## Build and corresponding source
 
-Keep macos/ beside the unchanged Windows source at **562a3d71670ceb7de909146bf68116d5cc614496**: portable Core projects use explicit source links. The release source archive includes that exact dependency tree. Do not substitute the repository's newer Windows code without revalidating compatibility.
-
-Tools: .NET SDK 10.0.403, Go 1.27.3, PowerShell 7, Python 3, Git. Avalonia 12.1.6 and ZXing 0.16.11 are locked. Native archives, sources and notices are pinned; all eleven engines and private dependencies are recorded per architecture. Native source is supplied separately with the release.
+Use a complete checkout of the exact review commit. macos projects reference portable sources and locale files under windows in that same tree. Do not mix branches. Both architectures use .NET 10, pinned Avalonia 12.1.6, ZXing.Net 0.16.11 and BouncyCastle.Cryptography 2.7.0. See the [handoff](docs/BETA35-HANDOFF.md) for native components, build tools and remaining checks.
 
 ```powershell
 ./scripts/build.ps1 -Rid osx-arm64

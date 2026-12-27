@@ -16,6 +16,21 @@ public static class MacLegacyAccountStatus
             try {
                 if(body.Length>65536)throw new SafeError("INVALID_STATUS");
                 var root=JsonNode.Parse(body,documentOptions:new(){MaxDepth=4})?.AsObject()??throw new SafeError("INVALID_STATUS");
+                // On an unavailable SQLite ledger the panel sends explicit
+                // JSON null for the reading. Validate all other fields using
+                // the strict v1 shape, preserving both nulls in the result.
+                if(root["metering_status"]?.GetValue<string>()=="unavailable"&&
+                    root.ContainsKey("limit_bytes")&&root.ContainsKey("used_bytes")&&root["used_bytes"]==null){
+                    long? cap=root["limit_bytes"]?.GetValue<long>();
+                    if(cap<=0)throw new SafeError("INVALID_STATUS");
+                    root["metering_status"]="not_metered";root["limit_bytes"]=null;
+                    var inactive=AccountStatus.Read(root.ToJsonString());
+                    if(inactive.State=="limit_reached")throw new SafeError("INVALID_STATUS");
+                    return new(){ServerId=inactive.ServerId,AccountId=inactive.AccountId,PeriodId=inactive.PeriodId,
+                        State=inactive.State,ExpiresAt=inactive.ExpiresAt,ExpiryKnown=inactive.ExpiryKnown,
+                        LimitBytes=cap,UsedBytes=null,Metering="unavailable",SampledAt=inactive.SampledAt,
+                        GeneratedAt=inactive.GeneratedAt,Revision=inactive.Revision};
+                }
                 if(!root.ContainsKey("limit_bytes")||root["limit_bytes"]!=null||root["metering_status"]?.GetValue<string>()!="partial"||root["used_bytes"]==null)
                     throw new SafeError("INVALID_STATUS");
                 // Validate an otherwise identical document with the existing

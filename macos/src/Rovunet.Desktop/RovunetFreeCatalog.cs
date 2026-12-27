@@ -1,3 +1,4 @@
+using Rovunet.Platform;
 using System.Globalization;
 using System.Net.Http;
 using System.Reflection;
@@ -18,7 +19,7 @@ namespace Rovunet.Desktop;
 ///   catalog.sig       base64 Ed25519 detached signature over the exact bytes,
 ///                     including the trailing newline
 ///   configs/&lt;id&gt;.json  one AES-256-GCM envelope per entry
-///   revoked.json      item/donation IDs excluded early
+///   unsigned revoked.json cannot authorize removing a saved profile
 ///
 /// The signature is verified before any entry is read; each envelope must match
 /// its signed entry, its SHA-256 and its GCM tag with the prescribed AAD. The
@@ -159,8 +160,14 @@ internal static class RovunetFreeCatalog
 
     // ------------------------------------------------------------------ entries
 
-    internal sealed record Entry(string Id, string DonationId, string CreatedAt, string ExpiresAt,
-        DateTimeOffset Expires, string KeyId, string Path, string Sha256);
+    internal sealed record Entry(string Id, string DonationId, string CreatedAt, string? ExpiresAt,
+        DateTimeOffset? Expires, string KeyId, string Path, string Sha256, long? Used=null, DateTimeOffset? Sample=null);
+    internal const long QuotaBytes=(long)QuotaGiB<<30;
+    static void Unique(JsonElement o){
+        var keys=new HashSet<string>(StringComparer.Ordinal);
+        if(o.ValueKind!=JsonValueKind.Object||o.EnumerateObject().Any(f=>!keys.Add(f.Name)))
+            throw new SafeError("ROVUNET_FREE_UNVERIFIED");
+    }
 
     // -------------------------------------------------------------------- fetch
 
@@ -180,7 +187,7 @@ internal static class RovunetFreeCatalog
 
         var payload = await fetch(SubscriptionUrls.Validate(origin), cancellation, proxyPort);
         var detached = await fetch(SubscriptionUrls.Validate(origin.Replace("catalog.json", "catalog.sig", StringComparison.Ordinal)), cancellation, proxyPort);
-        if (payload.Body.Length > MaxCatalogBytes || !payload.Body.EndsWith('\n'))
+        if (payload.CrossOrigin||detached.CrossOrigin||Encoding.UTF8.GetByteCount(payload.Body) > MaxCatalogBytes || !payload.Body.EndsWith('\n'))
             throw new SafeError("ROVUNET_FREE_UNVERIFIED");
 
         byte[] body = Encoding.UTF8.GetBytes(payload.Body);
@@ -193,18 +200,25 @@ internal static class RovunetFreeCatalog
         verifier.BlockUpdate(body, 0, body.Length);
         if (!verifier.VerifySignature(signature)) throw new SafeError("ROVUNET_FREE_UNVERIFIED");
 
-        var entries = ParseCatalog(payload.Body, DateTimeOffset.UtcNow);
+        // Never retire an entire dated group on the sole evidence of a faulty device clock.
+        var now=payload.Date??SignedGeneration(payload.Body);
+        if(payload.Date==null&&now>DateTimeOffset.UtcNow.AddMinutes(5))throw new SafeError("ROVUNET_FREE_UNVERIFIED");
+        var (entries,generation) = ParseCatalog(payload.Body,now);
+        if(payload.Date==null&&entries.Any(item=>item.Expires.HasValue))
+            throw new SafeError("ROVUNET_FREE_UNVERIFIED");
         string baseAddress = origin[..(origin.LastIndexOf('/') + 1)];
         // Only signed catalog membership authorizes removal.
 
-        var links = new List<(string Group, string Link)>();
+        var links = new List<(Entry Entry, string Link)>();
+        var exhausted=entries.Where(e=>e.Used==QuotaBytes).Select(e=>e.DonationId).ToHashSet();
+        var expired=entries.Where(e=>e.Expires<=now).Select(e=>e.DonationId).ToHashSet();
         string pinnedKeyId = KeyIdText;
         void Report(Entry entry, string stage) => Trace?.Invoke(entry.Id[..8] + ":" + stage);
         foreach (var entry in entries)
         {
             cancellation.ThrowIfCancellationRequested();
-            if (entry.Expires <= DateTimeOffset.UtcNow) { Report(entry, "expired"); continue; }
             if (pinnedKeyId.Length > 0 && !string.Equals(entry.KeyId, pinnedKeyId, StringComparison.Ordinal)) { Report(entry, "key-id"); throw new SafeError("ROVUNET_FREE_UNVERIFIED"); }
+            if(exhausted.Contains(entry.DonationId)||expired.Contains(entry.DonationId))continue;
             string address;
             try { address = ConfigAddress(baseAddress + entry.Path); }
             catch (SafeError) { Report(entry, "address"); throw; }
@@ -212,23 +226,25 @@ internal static class RovunetFreeCatalog
             try { envelope = await fetch(SubscriptionUrls.Validate(address), cancellation, proxyPort); }
             catch (SafeError) { Report(entry, "fetch"); throw; }
             catch (HttpRequestException) { Report(entry, "fetch"); throw; }
-            string stage = TryDecrypt(envelope.Body, entry, aes, out string? link);
+            if(envelope.CrossOrigin)throw new SafeError("ROVUNET_FREE_UNVERIFIED");
+            string stage = TryDecrypt(envelope.Body, entry, aes, out string? link,now);
             Report(entry, stage.Length == 0 ? "ok" : stage);
             if (link == null) throw new SafeError("ROVUNET_FREE_UNVERIFIED");
-            links.Add((entry.DonationId, link));
+            links.Add((entry,link));
         }
         // An authenticated, completely processed empty response can retire an existing collection.
         // Every item in one donation group shares a single 50 GiB budget, so the
         // contract picks a random healthy group first and a random config inside
         // it; six paths of one donor must never look like six independent donors.
         var ordered = links
-            .GroupBy(item => item.Group, StringComparer.Ordinal)
+            .GroupBy(item => item.Entry.DonationId, StringComparer.Ordinal)
             .OrderBy(_ => Random.Shared.Next())
             .SelectMany(group => group.OrderBy(_ => Random.Shared.Next()))
-            .Select(item => item.Link)
             .ToList();
-        return new(string.Join('\n', ordered), payload.Date, ""){
-            FreeGeneratedAt=SignedGeneration(payload.Body),FreeCatalogDigest=Convert.ToHexString(SHA256.HashData(body))
+        return new(string.Join('\n', ordered.Select(item=>item.Link)), payload.Date, ""){
+            FreeItems=ordered.Select(i=>new DonationItem(i.Entry.Id,i.Entry.DonationId,i.Entry.Expires,i.Entry.Used,i.Entry.Sample,ParseTime(i.Entry.CreatedAt))).ToArray(),
+            FreeExpired=expired.Count>0,FreeExhausted=exhausted.Count>0,
+            FreeGeneratedAt=generation,FreeCatalogDigest=Convert.ToHexString(SHA256.HashData(body))
         };
     }
 
@@ -246,24 +262,46 @@ internal static class RovunetFreeCatalog
 
     // -------------------------------------------------------------- verification
 
-    internal static List<Entry> ParseCatalog(string catalogJson, DateTimeOffset now)
+    // A legacy publisher used its Persian calendar only for generated_at.
+    // Interpret it *after* verifying the original signed bytes. Limit this to
+    // old timed, unmetered lists corroborated by their Gregorian creation
+    // times and the authenticated HTTP clock. No envelope/AAD conversion.
+    static DateTimeOffset LegacyGeneration(DateTimeOffset raw)
+    {
+        if(raw.Offset!=TimeSpan.Zero)throw new SafeError("ROVUNET_FREE_UNVERIFIED");
+        try{
+            var date=new PersianCalendar().ToDateTime(raw.Year,raw.Month,raw.Day,0,0,0,0);
+            return new DateTimeOffset(date,TimeSpan.Zero).Add(raw.TimeOfDay);
+        }catch(ArgumentOutOfRangeException){throw new SafeError("ROVUNET_FREE_UNVERIFIED");}
+    }
+
+    static (List<Entry> Items,DateTimeOffset Generated) ParseCatalog(string catalogJson, DateTimeOffset now)
     {
         using var document = JsonDocument.Parse(catalogJson);
-        var root = document.RootElement;
+        var root = document.RootElement;Unique(root);
         if (root.ValueKind != JsonValueKind.Object || root.GetProperty("version").GetInt32() != 2)
             throw new SafeError("ROVUNET_FREE_UNVERIFIED");
         var generated = ParseTime(root.GetProperty("generated_at").GetString());
-        if (generated > now.AddMinutes(5)) throw new SafeError("ROVUNET_FREE_UNVERIFIED");
+        bool legacy=generated.Year is >=1400 and <1500;
+        if(legacy)generated=LegacyGeneration(generated);
+        if (generated.Year<2000||generated > now.AddMinutes(5)) throw new SafeError("ROVUNET_FREE_UNVERIFIED");
         var entriesJson = root.GetProperty("entries");
         if (entriesJson.ValueKind != JsonValueKind.Array || entriesJson.GetArrayLength() > 500)
             throw new SafeError("ROVUNET_FREE_UNVERIFIED");
 
+        if(root.TryGetProperty("count",out var count)&&count.GetInt32()!=entriesJson.GetArrayLength()||
+            root.TryGetProperty("next",out var next)&&next.ValueKind!=JsonValueKind.Null||
+            root.TryGetProperty("has_more",out var more)&&more.GetBoolean()||
+            root.TryGetProperty("pages",out var pages)&&pages.GetInt32()!=1)
+            throw new SafeError("ROVUNET_FREE_UNVERIFIED");
         var entries = new List<Entry>(entriesJson.GetArrayLength());
         var seen = new HashSet<string>(StringComparer.Ordinal);
         string last = "";
         foreach (var node in entriesJson.EnumerateArray())
         {
+            Unique(node);
             var entry = ParseEntry(node);
+            if(entry.Sample>generated.AddMinutes(5)||ParseTime(entry.CreatedAt)>generated.AddMinutes(5))throw new SafeError("ROVUNET_FREE_UNVERIFIED");
             // The contract sorts entries by ID; a reorder is treated as tampering.
             if (entries.Count > 0 && string.CompareOrdinal(entry.Id, last) <= 0)
                 throw new SafeError("ROVUNET_FREE_UNVERIFIED");
@@ -271,7 +309,12 @@ internal static class RovunetFreeCatalog
             if (!seen.Add(entry.Id)) throw new SafeError("ROVUNET_FREE_UNVERIFIED");
             entries.Add(entry);
         }
-        return entries;
+        if(entries.GroupBy(e=>e.DonationId).Any(g=>g.Select(e=>(e.CreatedAt,e.ExpiresAt,e.Used,e.Sample)).Distinct().Count()!=1))
+            throw new SafeError("ROVUNET_FREE_UNVERIFIED");
+        if(legacy&&(entries.Count==0||entries.Any(e=>!e.Expires.HasValue||e.Sample.HasValue)||
+            generated-entries.Max(e=>ParseTime(e.CreatedAt))>TimeSpan.FromHours(1)))
+            throw new SafeError("ROVUNET_FREE_UNVERIFIED");
+        return (entries,generated);
     }
 
     static Entry ParseEntry(JsonElement node)
@@ -280,23 +323,30 @@ internal static class RovunetFreeCatalog
         string donation = node.GetProperty("donation_id").GetString() ?? "";
         string keyId = node.GetProperty("key_id").GetString() ?? "";
         string created = node.GetProperty("created_at").GetString() ?? "";
-        string expires = node.GetProperty("expires_at").GetString() ?? "";
+        string? expires = node.GetProperty("expires_at").GetString();
         if (!IdPattern.IsMatch(id) || !IdPattern.IsMatch(donation) || !KeyIdPattern.IsMatch(keyId))
             throw new SafeError("ROVUNET_FREE_UNVERIFIED");
         if (node.GetProperty("quota_gib").GetInt32() != QuotaGiB) throw new SafeError("ROVUNET_FREE_UNVERIFIED");
         var createdAt = ParseTime(created);
-        var expiresAt = ParseTime(expires);
-        if (expiresAt - createdAt != TimeSpan.FromDays(30)) throw new SafeError("ROVUNET_FREE_UNVERIFIED");
+        DateTimeOffset? expiresAt = expires is null ? null : ParseTime(expires);
+        if (expiresAt is { } end && end - createdAt != TimeSpan.FromDays(30)) throw new SafeError("ROVUNET_FREE_UNVERIFIED");
         if (node.GetProperty("path").GetString() != "configs/" + id + ".json")
             throw new SafeError("ROVUNET_FREE_UNVERIFIED");
         string sha = node.GetProperty("sha256").GetString() ?? "";
         if (sha.Length != 64 || !sha.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f'))
             throw new SafeError("ROVUNET_FREE_UNVERIFIED");
-        return new(id, donation, created, expires, expiresAt, keyId, "configs/" + id + ".json", sha);
+        long? used=null;DateTimeOffset? sample=null;
+        if(node.TryGetProperty("used_bytes",out var raw)||node.TryGetProperty("usage_at",out _)){
+            if(raw.ValueKind!=JsonValueKind.Number||!raw.TryGetInt64(out long value)||value is <0 or >QuotaBytes||
+                !node.TryGetProperty("usage_at",out var stamp))throw new SafeError("ROVUNET_FREE_UNVERIFIED");
+            used=value;sample=ParseTime(stamp.GetString());
+            if(sample<createdAt)throw new SafeError("ROVUNET_FREE_UNVERIFIED");
+        }
+        return new(id, donation, created, expires, expiresAt, keyId, "configs/" + id + ".json", sha,used,sample);
     }
 
     static DateTimeOffset ParseTime(string? raw) =>
-        !string.IsNullOrEmpty(raw) && DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture,
+        raw!=null && Regex.IsMatch(raw,@"\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,9})?(?:Z|[+-][0-9]{2}:[0-9]{2})\z") && DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture,
             DateTimeStyles.RoundtripKind | DateTimeStyles.AssumeUniversal, out var parsed)
             ? parsed.ToUniversalTime()
             : throw new SafeError("ROVUNET_FREE_UNVERIFIED");
@@ -320,7 +370,7 @@ internal static class RovunetFreeCatalog
     {
         link = null;
         if (aesKey.Length != 32) return "key";
-        if (entry.Expires <= (now ?? DateTimeOffset.UtcNow)) return "expired";
+        if (entry.Expires is { } deadline && deadline <= (now ?? DateTimeOffset.UtcNow)) return "expired";
         byte[] raw = Encoding.UTF8.GetBytes(envelopeJson);
         if (raw.Length is < 1 or > MaxEnvelopeBytes) return "size";
         // The signed hash covers the exact ciphertext-file bytes.
@@ -328,7 +378,7 @@ internal static class RovunetFreeCatalog
             return "hash";
 
         using var document = JsonDocument.Parse(envelopeJson);
-        var env = document.RootElement;
+        var env = document.RootElement;Unique(env);
         if (env.GetProperty("version").GetInt32() != 2) return "meta";
         if (env.GetProperty("algorithm").GetString() != "AES-256-GCM") return "meta";
         if (env.GetProperty("id").GetString() != entry.Id ||
@@ -349,7 +399,7 @@ internal static class RovunetFreeCatalog
         if (nonce.Length != 12 || ciphertext.Length < 17) return "encoding";
 
         byte[] aad = Encoding.UTF8.GetBytes(
-            $"rovunet-free-v2|{entry.Id}|{entry.DonationId}|{entry.CreatedAt}|{entry.ExpiresAt}|{entry.KeyId}");
+            $"rovunet-free-v2|{entry.Id}|{entry.DonationId}|{entry.CreatedAt}|{entry.ExpiresAt ?? ""}|{entry.KeyId}");
         byte[] plain = new byte[ciphertext.Length - 16];
         try
         {
@@ -358,7 +408,7 @@ internal static class RovunetFreeCatalog
         }
         catch (CryptographicException) { return "auth"; }
 
-        using var item = JsonDocument.Parse(plain);
+        using var item = JsonDocument.Parse(plain);Unique(item.RootElement);
         // The plaintext carries the original panel item id next to the link; it is
         // deliberately not the random envelope id, so only its shape is checked.
         if (item.RootElement.GetProperty("id").GetString() is not { Length: >= 1 and <= 200 })

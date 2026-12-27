@@ -48,7 +48,8 @@ public sealed partial class MainWindow
         if (!RecordProof(request,reply.Verified)) return false;
         var id=request.Scope.Profile;
         Commit(d=>d.Measurements[id]=new(reply.Verified,reply.ElapsedMs,DateTimeOffset.UtcNow,"https",reply.Verified?1:0,1));
-        freshMeasurements.Add(id);
+        if(!reply.ProbeFallbackUsed)Track(id,data.Measurements[id],request.Scope.Target+"|"+request.Scope.Route);
+        MarkSample(id,data.Measurements[id]);
         if(reply.Verified){ message=L.Text("HTTPS_VERIFIED")+" · "+reply.ElapsedMs+" ms"; messageTone="Green"; }
         else{SafeDiagnostics.Record("probe",reply.Error.Length>0?reply.Error:"PROBE_FAILED");message=L.Text(reply.Error.Length>0?reply.Error:"FAILED");messageTone="Red";}
         RefreshLiveCard(id);UpdateStatus();return true;

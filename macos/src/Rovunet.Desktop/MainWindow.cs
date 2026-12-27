@@ -87,12 +87,21 @@ public sealed partial class MainWindow : Window
         Build();SizeChanged+=(_,_)=>UpdateWidth();
         KeyDown+=OnKey;
         Opened+=(_,_)=>{StartServices();ClampToScreen();};
-        Closing+=(_,e)=>{if(exiting)return;e.Cancel=true;if(data.CloseToTray&&tray!=null){SaveWindowSize();Hide();}else _=Exit();};
+        Closing+=(_,e)=>{
+            if(exiting)return;
+            // Hide only the red close button. Never veto Quit, log out or power off.
+            if(e.CloseReason is WindowCloseReason.OSShutdown or WindowCloseReason.ApplicationShutdown){
+                PrepareForShutdown();return;
+            }
+            e.Cancel=true;if(data.CloseToTray&&tray!=null){SaveWindowSize();Hide();}else _=Exit();};
         PropertyChanged+=(_,e)=>{
+            if(servicesStarted&&IsVisible&&WindowState!=WindowState.Minimized&&
+                (e.Property==IsVisibleProperty||e.Property==WindowStateProperty&&e.OldValue is WindowState.Minimized))
+                QueueOpenRefresh(DateTimeOffset.UtcNow);
             if((e.Property==IsVisibleProperty&&!IsVisible)||(e.Property==WindowStateProperty&&WindowState==WindowState.Minimized))
                 { if(state.State=="connected"){InvalidateProbeEvidence();RefreshLiveCard(activeId);UpdateStatus();} }
         };
-        Closed+=(_,_)=>{liveSample?.Cancel();timer.Stop();updateStop?.Cancel();automaticStop?.Cancel();connectStop?.Cancel();scanStop?.Cancel();tunnelScanStop?.Cancel();collectionStop?.Cancel();client?.Dispose();tray?.Dispose();vault?.Dispose();proxyAuthorization.Dispose();NetworkChange.NetworkAddressChanged-=OnNetworkChange;};
+        Closed+=(_,_)=>{liveSample?.Cancel();timer.Stop();updateStop?.Cancel();automaticStop?.Cancel();connectStop?.Cancel();scanStop?.Cancel();tunnelScanStop?.Cancel();collectionStop?.Cancel();client?.EndSession();tray?.Dispose();vault?.Dispose();proxyAuthorization.Dispose();NetworkChange.NetworkAddressChanged-=OnNetworkChange;};
     }
     void LoadStorage(bool interactive)
     {
@@ -116,7 +125,8 @@ public sealed partial class MainWindow : Window
     }
     void StartServices(){
         if(fixture||!storeHealthy||servicesStarted)return;servicesStarted=true;
-        InstallTray();timer.Tick+=async(_,_)=>await Poll();timer.Start();NetworkChange.NetworkAddressChanged+=OnNetworkChange;
+        QueueOpenRefresh(DateTimeOffset.UtcNow);
+        InstallTray();timer.Tick+=async(_,_)=>{await Poll();await ScheduledRefresh();};timer.Start();NetworkChange.NetworkAddressChanged+=OnNetworkChange;
         // A crashed system-proxy session may need an admin prompt to restore. Show
         // an actionable notice; opening the app itself must not request admin rights.
         try{recoveryPending=new PrivateStore(Path.Combine(PrivateStore.Root,"system-proxy"),vault!).Load<ProxyLeaseJournal>().Services.Count>0;}
@@ -132,7 +142,19 @@ public sealed partial class MainWindow : Window
     }
     void ClampToScreen(){if(Screens.ScreenFromWindow(this) is {} screen){double scale=screen.Scaling,availableWidth=Math.Max(240,screen.WorkingArea.Width/scale-32),availableHeight=Math.Max(320,screen.WorkingArea.Height/scale-32);MinWidth=Math.Min(320,availableWidth);MinHeight=Math.Min(560,availableHeight);Width=Math.Clamp(Width,MinWidth,availableWidth);Height=Math.Clamp(Height,MinHeight,availableHeight);}}
     void SaveWindowSize(){if(fixture||!storeHealthy||WindowState!=Avalonia.Controls.WindowState.Normal)return;try{Commit(d=>{d.WindowWidth=Bounds.Width;d.WindowHeight=Bounds.Height;});}catch(Exception error){Display(error);}}
-    void OnNetworkChange(object? sender,EventArgs e)=>Dispatcher.UIThread.Post(()=>{if(state.State=="connected"){InvalidateProbeEvidence(true);BuildCards();UpdateStatus();}});
+    int networkChangeQueued;
+    void OnNetworkChange(object? sender,EventArgs e)
+    {
+        // macOS may report one transition once per address. Invalidate once per
+        // queued batch. A change during a redraw still schedules the next batch.
+        if(Interlocked.Exchange(ref networkChangeQueued,1)!=0)return;
+        Dispatcher.UIThread.Post(()=>{
+            Interlocked.Exchange(ref networkChangeQueued,0);
+            if(exiting)return;
+            ResumeOpenRefresh(DateTimeOffset.UtcNow);
+            ResetPathEvidence();InvalidateProbeEvidence(true);BuildCards();UpdateStatus();
+        });
+    }
     void Build()
     {
         addFlyout?.Hide();
@@ -145,23 +167,27 @@ public sealed partial class MainWindow : Window
         shell=new Grid{ColumnDefinitions=new("*,0"),FlowDirection=FlowDirection.LeftToRight,Background=palette.Backdrop};
         sidebar=BuildSidebar();Grid.SetColumn(sidebar,1);shell.Children.Add(sidebar);
         var main=new Grid{RowDefinitions=new("Auto,*,Auto"),FlowDirection=FlowDirection.LeftToRight,Name="CompactPane"};shell.Children.Add(main);
-        var header=Card(BuildHeader(),24,new(10,8,10,6));header.Padding=new(0);header.BoxShadow=default;header.Background=palette.Glass("Header");main.Children.Add(header);
+        var header=Card(BuildHeader(),24,new(10,8,10,6));header.MinHeight=72;header.Padding=new(0);header.BoxShadow=default;header.Background=palette.Glass("Header");main.Children.Add(header);
         host=new ContentControl{HorizontalContentAlignment=HorizontalAlignment.Stretch,VerticalContentAlignment=VerticalAlignment.Stretch,ClipToBounds=true};Grid.SetRow(host,1);main.Children.Add(host);
-        cards=new StackPanel{Margin=new(8,4,8,132),Spacing=0,FlowDirection=L.Direction};homeScroll=new ScrollViewer{Content=cards,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        cards=new StackPanel{Margin=new(10,4,10,6),Spacing=0,FlowDirection=L.Direction};homeScroll=new ScrollViewer{Content=cards,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         var home=new Grid{FlowDirection=L.Direction};home.Children.Add(homeScroll);
-        var fabs=new StackPanel{Spacing=12,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Bottom,Margin=new(0,0,16,10),Name="HomeActions"};compactActions=fabs;home.Children.Add(fabs);
+        var fabs=new StackPanel{Spacing=12,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Bottom,Margin=new(0,0,10,8),Name="HomeActions"};compactActions=fabs;
         var add=IconButton("ADD","M12,2 V22 M2,12 H22",ShowAddHub,56);add.Name="AddButton";ButtonSurface(add,Tone("AddSurface"),Tone("OnAccent"));add.CornerRadius=new(20);add.BorderBrush=Tone("Accent");add.BorderThickness=new(1);fabs.Children.Add(add);
         heroPower=IconButton("CONNECT","M12,2 V11 M6,5 A9,9 0 1 0 18,5",()=>_=ToggleConnect(),56);heroPower.Name="ConnectButton";heroPower.CornerRadius=new(20);fabs.Children.Add(heroPower);
         addAnchor=add;
         host.Content=currentBody??home;
-        var status=BuildStatus();status.ZIndex=10;Grid.SetRow(status,2);main.Children.Add(status);Content=shell;
+        var status=BuildStatus();
+        var dock=new Grid{ColumnDefinitions=new("*,Auto"),FlowDirection=L.Direction};
+        dock.Children.Add(status);
+        if(currentBody==null){Grid.SetColumn(fabs,1);dock.Children.Add(fabs);}
+        Grid.SetRow(dock,2);main.Children.Add(dock);Content=shell;
         BuildCards();UpdateStatus();UpdateWidth();InstallNativeMenu();
     }
     void UpdateWidth(){
         if(shell==null)return;
         bool showContext=!Compact;
         double width=Bounds.Width>0?Bounds.Width:Width;
-        shell.ColumnDefinitions[0].Width=showContext?new GridLength(Math.Clamp(width*.39,360,440)):new GridLength(1,GridUnitType.Star);
+        shell.ColumnDefinitions[0].Width=showContext?new GridLength(Math.Clamp(width*.39,380,440)):new GridLength(1,GridUnitType.Star);
         shell.ColumnDefinitions[1].Width=showContext?new GridLength(1,GridUnitType.Star):new GridLength(0);
         sidebar.IsVisible=showContext;
         bool wideConnect=showContext&&currentBody==null;
@@ -176,25 +202,31 @@ public sealed partial class MainWindow : Window
     Border BuildSidebar()
     {
         var grid=new Grid{RowDefinitions=new("Auto,*,Auto"),Background=palette.Glass("Sidebar")};
-        var heading=Label(L.Text(currentBody==null?"CONNECTION_DETAILS":route),22);heading.Margin=new(18,16,12,12);grid.Children.Add(heading);
-        var list=new StackPanel{Margin=new(12,0,12,0),Spacing=12,FlowDirection=L.Direction};
-        wideState=Label("",18);wideState.FontWeight=FontWeight.SemiBold;
+        var heading=Label(L.Text("LAB_MONITOR"),22);heading.Margin=new(18,16,12,12);grid.Children.Add(heading);
+        var list=new StackPanel{Margin=new(16,0,16,0),Spacing=8,FlowDirection=L.Direction};
+        wideState=Label("",14);wideState.FontWeight=FontWeight.SemiBold;
         widePath=Label("",14,"Muted");wideTraffic=Label("",14,"Muted",true);
-        list.Children.Add(Card(new StackPanel{Spacing=8,Children={wideState,widePath,wideTraffic}}));
+        PopulateMonitor(list);
         var chart=new Canvas{Width=300,Height=96,FlowDirection=FlowDirection.LeftToRight,ClipToBounds=true};
         trafficDown=new ShapePath{Name="DownloadHistory",Stroke=Tone("Green"),StrokeThickness=2};
         trafficUp=new ShapePath{Name="UploadHistory",Stroke=Tone("Accent"),StrokeThickness=2};
+        for(int i=1;i<=3;i++)chart.Children.Add(new ShapePath{Data=Geometry.Parse($"M0,{24*i} H300"),Stroke=Tone("Outline"),StrokeThickness=.5,Opacity=.48});
         chart.Children.Add(trafficDown);chart.Children.Add(trafficUp);
         var range=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8,FlowDirection=FlowDirection.LeftToRight};
-        trafficRangeLabel=Label("↓  ↑",12,"Muted",true);range.Children.Add(trafficRangeLabel);
-        foreach(int seconds in new[]{60,300}){var option=ActionButton("CONNECTION_DETAILS",()=>{trafficRange=seconds;RenderTrafficHistory();});option.Content=seconds+" s";option.FlowDirection=FlowDirection.LeftToRight;AutomationProperties.SetName(option,seconds+" s");range.Children.Add(option);}
-        var monitor=new StackPanel{Spacing=8,Children={range,new Viewbox{Stretch=Stretch.Uniform,Child=chart,MaxHeight=150}}};
+        trafficRangeLabel=Label(L.Text("LAB_CHART"),14);trafficRangeLabel.VerticalAlignment=VerticalAlignment.Center;range.Children.Add(trafficRangeLabel);
+        foreach(int seconds in new[]{60,300}){var option=ActionButton("CONNECTION_DETAILS",()=>{trafficRange=seconds;RenderTrafficHistory();});ranges[seconds]=option;option.Content=seconds+" s";option.MinHeight=30;option.Padding=new(10,3);option.CornerRadius=new(15);option.FlowDirection=FlowDirection.LeftToRight;AutomationProperties.SetName(option,seconds+" s");range.Children.Add(option);}
+        chartEmpty=Label(L.Text("MAC_NO_FAKE_METRICS"),12,"Muted");
+        chartEmpty.HorizontalAlignment=HorizontalAlignment.Center;chartEmpty.VerticalAlignment=VerticalAlignment.Center;
+        var monitor=new StackPanel{Spacing=8,Children={range,new Grid{Height=88,Children={new Viewbox{Stretch=Stretch.Fill,Child=chart},chartEmpty}}}};
         list.Children.Add(Card(monitor));
-        list.Children.Add(ActionButton("CONNECTION_DETAILS",ShowConnectionDetails));
-        list.Children.Add(ActionButton("DNS_SCANNER",()=>ShowScanner(Selected)));
+        AddQueue(list);
+        var details=ActionButton("CONNECTION_DETAILS",ShowConnectionDetails);
+        var dns=ActionButton("DNS_SCANNER",()=>ShowScanner(Selected));
+        foreach(var button in new[]{details,dns}){FrameAction(button);button.HorizontalAlignment=HorizontalAlignment.Stretch;}
+        list.Children.Add(Pair(details,dns));
         var scroll=new ScrollViewer{Content=list,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};Grid.SetRow(scroll,1);grid.Children.Add(scroll);
         var footer=new Grid{Margin=new(12,8,18,14),ColumnDefinitions=new("*,Auto"),FlowDirection=FlowDirection.LeftToRight};
-        var build=Label("Rovunet "+BuildVersion.Text,10,"Muted",true);build.VerticalAlignment=VerticalAlignment.Bottom;footer.Children.Add(build);
+        var build=Label("Rovunet "+BuildVersion.SemVer,10,"Muted",true);build.VerticalAlignment=VerticalAlignment.Bottom;footer.Children.Add(build);
         wideActions=new StackPanel{Name="WideConnectArea",HorizontalAlignment=HorizontalAlignment.Right};Grid.SetColumn(wideActions,1);footer.Children.Add(wideActions);Grid.SetRow(footer,2);grid.Children.Add(footer);
         return new Border{Child=grid,BorderBrush=Tone("Outline"),BorderThickness=new(1,0,0,0)};
     }
@@ -247,13 +279,49 @@ public sealed partial class MainWindow : Window
     {
         var body=new StackPanel{Spacing=3,FlowDirection=L.Direction};var row=new Grid{ColumnDefinitions=new("Auto,*,Auto")};
         row.Children.Add(VectorIcon("M12,1 L22,5 V12 C22,18 17,22 12,24 C7,22 2,18 2,12 V5 Z M8,8 H13 Q18,8 16,12 L12,13 L17,18 M8,18 V8",34,state.State=="connected"?"Green":"Muted"));
-        var texts=new StackPanel();statusText=Label("",16);statusText.FontWeight=FontWeight.SemiBold;statusDetail=Label("",11,"Muted");texts.Children.Add(new OverflowMarquee(statusText,26));texts.Children.Add(new OverflowMarquee(statusDetail,20));Grid.SetColumn(texts,1);row.Children.Add(texts);
+        var texts=new StackPanel();statusText=Label("",16);statusText.FontWeight=FontWeight.SemiBold;statusDetail=Label("",11,"Muted");foreach(var text in new[]{statusText,statusDetail}){
+            text.TextWrapping=TextWrapping.NoWrap;text.TextTrimming=TextTrimming.CharacterEllipsis;
+            text.VerticalAlignment=VerticalAlignment.Center;
+            text.Height=text==statusText?25:20;
+            texts.Children.Add(text);
+        }Grid.SetColumn(texts,1);row.Children.Add(texts);
         var details=IconButton("CONNECTION_DETAILS",Icons.PathFor("CONNECTION_DETAILS"),ShowConnectionDetails);Grid.SetColumn(details,2);row.Children.Add(details);body.Children.Add(row);
         statusTraffic=Label("",11,"Muted",true);body.Children.Add(statusTraffic);notice=Label(message,12,"Red");notice.MaxHeight=60;body.Children.Add(notice);
         recoveryAction=ActionButton("MAC_PROXY_RECOVER_NOW",()=>_=Guard(RecoverSystemProxy));recoveryAction.IsVisible=recoveryPending;body.Children.Add(recoveryAction);
-        return new Border{Child=body,Background=palette.Glass("StatusSurface"),CornerRadius=new(24),Margin=new(8,4,8,6),Padding=new(12,10,12,8)};
+        return statusSurface=new Border{Child=body,Background=palette.Glass("StatusSurface"),CornerRadius=new(24),Margin=new(10,4,8,8),Padding=new(10,10,10,8),VerticalAlignment=VerticalAlignment.Bottom};
     }
-    readonly Dictionary<string,(Panel Panel,Control Card)> visiblePathCards=[];
+    readonly Dictionary<(string Source,string Country),int> visibleRows=[];
+    void RenderCountry(StackPanel parent,string source,IGrouping<string,Profile> group,int firstPage){
+        // Keep the entire source in the queue, but only create controls needed on screen.
+        // Expansion appends to this group without recreating the other buttons or cards.
+        var key=(source,group.Key);
+        var rows=group.ToArray();
+        int limit=Math.Max(firstPage,visibleRows.GetValueOrDefault(key));
+        var list=new StackPanel{Spacing=1};
+        parent.Children.Add(list);
+        var shown=new HashSet<string>();
+        void Append(Profile profile){
+            if(shown.Add(profile.Id))list.Children.Add(BuildPathCard(profile));
+        }
+        foreach(var profile in rows.Take(limit))Append(profile);
+        foreach(var profile in rows.Skip(limit))
+            if(profile.Id==activeId||profile.Id==connectingId||profile.Id==data.SelectedId)Append(profile);
+        if(shown.Count>=rows.Length)return;
+        Button more=null!;
+        void UpdateCount(){
+            string label=L.Text("SHOW_PATHS")+"  ·  "+shown.Count+" / "+rows.Length;
+            more.Content=label;AutomationProperties.SetName(more,label);
+        }
+        more=ActionButton("SHOW_PATHS",()=>{
+            limit=Math.Min(rows.Length,limit+24);visibleRows[key]=limit;
+            foreach(var profile in rows.Take(limit))Append(profile);
+            if(shown.Count==rows.Length)parent.Children.Remove(more);
+            else UpdateCount();
+        });
+        more.Name="ShowMoreCountryPaths";more.HorizontalAlignment=HorizontalAlignment.Stretch;
+        FrameAction(more);more.MinHeight=36;more.Margin=new(0,5,0,1);
+        UpdateCount();parent.Children.Add(more);
+    }
     readonly Dictionary<string,TextBlock> resultSummaries=[];
     readonly Dictionary<string,Button> collectionConnections=[];
     string ResultSummary(IEnumerable<Profile> members)
@@ -275,20 +343,14 @@ public sealed partial class MainWindow : Window
     {
         var profile=data.Profiles.FirstOrDefault(p=>p.Id==id);
         if(profile==null)return;
-        if(visiblePathCards.TryGetValue(id,out var visible)){
-            int index=visible.Panel.Children.IndexOf(visible.Card);
-            if(index>=0){
-                var card=BuildPathCard(profile);visible.Panel.Children[index]=card;
-                visiblePathCards[id]=(visible.Panel,card);
-            }
-        }
+        if(refreshMetrics.TryGetValue(id,out var refresh))refresh();
         string group=AutomaticPathPolicy.Collection(profile);
         if(resultSummaries.TryGetValue(group,out var label))
             label.Text=ResultSummary(CollectionProbeMembers(group,data.Profiles.Where(p=>CollectionViewState.Key(p)==group)));
     }
     void BuildCards()
     {
-        if(cards==null)return;visiblePathCards.Clear();resultSummaries.Clear();collectionConnections.Clear();cards.Children.Clear();
+        if(cards==null)return;refreshMetrics.Clear();testActions.Clear();progressLabels.Clear();resultSummaries.Clear();collectionConnections.Clear();cards.Children.Clear();
         if(data.Profiles.Count==0){var empty=new StackPanel{Spacing=8};empty.Children.Add(Label(L.Text("EMPTY_TITLE"),19));empty.Children.Add(Label(L.Text("ADD_HUB_HINT"),14,"Muted"));cards.Children.Add(Card(empty));return;}
         if(!data.Profiles.Any(CountryVisible)){var empty=new StackPanel{Spacing=8};empty.Children.Add(Label(L.Text("COUNTRY_NO_MATCH"),19));empty.Children.Add(Label(string.Format(L.Text("COUNTRY_FILTERED"),data.Profiles.Count),14,"Muted"));empty.Children.Add(ActionButton("COUNTRY_ALL",()=>SetCountryFilter("")));cards.Children.Add(Card(empty));return;}
         string? last=data.Profiles.Where(p=>data.LastConnected.ContainsKey(p.Id)).MaxBy(p=>data.LastConnected[p.Id])?.Id;
@@ -301,35 +363,51 @@ public sealed partial class MainWindow : Window
             bool fastestFilter=data.CollectionCountryFilters.GetValueOrDefault(group.Key,"")==FastestFilter;
             var members=fastestFilter?group.Where(p=>p.Id==activeId||p.Id==connectingId).Concat(probeMembers).DistinctBy(p=>p.Id).ToList():
                 group.Where(p=>probeIds.Contains(p.Id)||p.Id==activeId||p.Id==connectingId).ToList();
-            if(!fastestFilter&&members.Any(p=>freshMeasurements.Contains(p.Id)))
+            if(!fastestFilter&&members.Any(p=>freshMeasurements.Contains(p.Id)||freshQuick.Contains(p.Id)))
                 members=members.OrderByDescending(p=>state.State=="connected"&&p.Id==activeId)
                     .ThenByDescending(p=>p.Id==last).ThenBy(p=>data.Profiles.IndexOf(p)).ToList();
             var first=members.FirstOrDefault()??allMembers[0];string key=group.Key;bool expanded=data.Expanded.GetValueOrDefault(key,false);string toggleKey=expanded?"HIDE_PATHS":"SHOW_PATHS";var body=new StackPanel{Spacing=0};
-            var header=new Grid{ColumnDefinitions=new("*,Auto"),MinHeight=40,Margin=new(8,3,6,3)};
-            var names=new StackPanel();names.Children.Add(new OverflowMarquee(Label(CollectionDisplayName(first,allMembers),15),20));names.Children.Add(new OverflowMarquee(Label(L.Text(first.SourceId.Length>0?"COLLECTION_SUBSCRIPTION":"COLLECTION_MANUAL")+" · "+string.Format(L.Text("PATH_COUNT"),probeMembers.Count),11,"Muted"),16));
-            var identity=new Grid{ColumnDefinitions=new("Auto,*")};var folder=VectorIcon(Icons.PathFor(first.SourceId.Length>0?"MANAGE_COLLECTIONS":"FOLDER"),21);folder.Margin=new(0,0,7,0);identity.Children.Add(folder);Grid.SetColumn(names,1);identity.Children.Add(names);
+            var header=new Grid{ColumnDefinitions=new("*,Auto"),MinHeight=44,Margin=new(8,3,6,3),FlowDirection=L.Direction};
+            var names=new StackPanel();names.Children.Add(new OverflowMarquee(Label(CollectionDisplayName(first,allMembers),16),20));names.Children.Add(new OverflowMarquee(Label(L.Text(first.SourceId.Length>0?"COLLECTION_SUBSCRIPTION":"COLLECTION_MANUAL")+" · "+string.Format(L.Text("PATH_COUNT"),probeMembers.Count),11,"Muted"),16));
+            var identity=names;
             var open=ActionButton(toggleKey,()=>{ToggleCollection(key);});open.Content=identity;open.HorizontalAlignment=HorizontalAlignment.Stretch;open.HorizontalContentAlignment=HorizontalAlignment.Stretch;open.Padding=new(4,0);open.MinHeight=40;header.Children.Add(open);
-            var actions=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};var toggle=IconButton(toggleKey,expanded?"M4,16 L12,8 L20,16":"M4,8 L12,16 L20,8",()=>{ToggleCollection(key);});toggle.Name="CollectionToggle";bool testing=collectionStop!=null&&collectionTestKey==key;var test=IconButton(testing?collectionStop!.IsCancellationRequested?"CANCELLING":"STOP_TEST":"MAC_QUICK_PING",testing?"M6,6 H18 V18 H6 Z":Icons.PathFor("QUICK_PING"),()=>{if(testing)StopCollectionTest();else _=TestCollection(probeMembers,tcp:true,phased:true);});test.Name="CollectionTest";test.IsEnabled=probeMembers.Count>0&&collectionStop==null&&!busy||testing&&!collectionStop!.IsCancellationRequested;if(testing)test.Foreground=Tone("Red");actions.Children.Add(test);actions.Children.Add(toggle);var connect=IconButton("CONNECT","M12,2 V11 M6,5 A9,9 0 1 0 18,5",()=>_=ConnectCollection(members.FirstOrDefault()??first));
+            var actions=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center,FlowDirection=L.Direction};var toggle=IconButton(toggleKey,expanded?"M4,16 L12,8 L20,16":"M4,8 L12,16 L20,8",()=>{ToggleCollection(key);});toggle.Name="CollectionToggle";bool testing=collectionStop!=null&&collectionTestKey==key;var test=IconButton(testing?collectionStop!.IsCancellationRequested?"CANCELLING":"STOP_TEST":"MAC_QUICK_PING",testing?"M6,6 H18 V18 H6 Z":Icons.PathFor("QUICK_PING"),()=>{if(collectionStop!=null&&collectionTestKey==key)StopCollectionTest();else _=TestCollection(probeMembers,tcp:true,phased:true);});test.Name="CollectionTest";testActions[key]=test;test.IsEnabled=probeMembers.Count>0&&collectionStop==null&&!busy||testing&&!collectionStop!.IsCancellationRequested;if(testing)test.Foreground=Tone("Red");actions.Children.Add(test);actions.Children.Add(toggle);var connect=IconButton("CONNECT","M12,2 V11 M6,5 A9,9 0 1 0 18,5",()=>_=ConnectCollection(members.FirstOrDefault()??first));
             connect.Name="CollectionConnect";connect.Tag=key;collectionConnections[key]=connect;actions.Children.Add(connect);
             if(first.SourceId.Length>0){
                 var update=SubscriptionUpdateButton(first.SourceId);
-                update.Content=VectorIcon("M20,11 A8,8 0 1 0 18,17 M20,5 V11 H14",17);
+                string step=subscriptionUpdates.GetValueOrDefault(first.SourceId,"");
+                update.Content=step switch{
+                    "pending"=>VectorIcon("M5,3 H19 L5,21 H19 L5,3 Z",17,"Muted"),
+                    "success"=>VectorIcon("M4,12 L10,18 L20,6",18,"Green"),
+                    "failed" or "stale" or "partial"=>VectorIcon("M12,4 V14 M12,18 V20",18,step=="failed"?"Red":"Yellow"),
+                    _=>VectorIcon("M20,11 A8,8 0 1 0 18,17 M20,5 V11 H14",17)
+                };
+                ToolTip.SetTip(update,L.Text(SubscriptionUpdateKey(first.SourceId)));
                 update.Padding=new(0);actions.Children.Add(update);
             }
             actions.Children.Add(More(()=>FilteredCollectionMenu(probeMembers,allMembers)));
             foreach(var button in actions.Children.OfType<Button>()){
-                button.MinWidth=32;button.Width=32;button.MinHeight=32;button.Height=32;button.Padding=new(3);button.HorizontalContentAlignment=HorizontalAlignment.Center;button.VerticalContentAlignment=VerticalAlignment.Center;
+                button.MinWidth=button.Width=Width<366?35:41;button.MinHeight=button.Height=40;button.Margin=new(0);button.Padding=new(3);button.HorizontalContentAlignment=HorizontalAlignment.Center;button.VerticalContentAlignment=VerticalAlignment.Center;
             }
             Grid.SetColumn(actions,1);header.Children.Add(actions);body.Children.Add(header);
             var summaryLabel=Label(ResultSummary(probeMembers),11,"Muted");resultSummaries[AutomaticPathPolicy.Collection(first)]=summaryLabel;var summary=new OverflowMarquee(summaryLabel,17){Margin=new(12,0,10,3)};
             if(probeMembers.Count==0)body.Children.Add(Label(L.Text("COUNTRY_NO_MATCH"),12,"Muted"));
-            if(testing||GroupMeasurements(probeMembers).Count>0)body.Children.Add(summary);
+            if(testing||probeMembers.Any(p=>GroupMeasurements(probeMembers).ContainsKey(p.Id)))body.Children.Add(summary);
             if(data.CollectionCountryFilters.TryGetValue(key,out var countryFilter)&&countryFilter.Length>0){
                 var countryChip=More(()=>{var countryMenu=new ContextMenu{FlowDirection=L.Direction};CountryMenu(countryMenu,key,allMembers);return countryMenu;});countryChip.Name="ActiveCountryFilter";countryChip.Content=CountryFilterLabel(countryFilter)+" · "+probeMembers.Count+"/"+allMembers.Count;countryChip.Width=double.NaN;countryChip.Height=double.NaN;AutomationProperties.SetName(countryChip,L.Text("COUNTRY_FILTER")+" "+countryChip.Content);countryChip.HorizontalAlignment=HorizontalAlignment.Left;countryChip.Margin=new(10,2,6,6);countryChip.MinHeight=32;countryChip.BorderBrush=Tone("Accent");countryChip.BorderThickness=new(1);body.Children.Add(countryChip);
             }
-            if(testing){var progress=Label(L.Text(collectionTestPhase)+" · "+collectionTestCompleted+" / "+collectionTestTotal,11,"Muted");progress.Name="CollectionTestProgress";progress.Margin=new(18,0,14,4);body.Children.Add(progress);}
+            {var progress=Label(L.Text(collectionTestPhase)+" · "+collectionTestCompleted+" / "+collectionTestTotal,11,"Muted");progressLabels[key]=progress;progress.IsVisible=testing;progress.Name="CollectionTestProgress";progress.Margin=new(18,0,14,4);body.Children.Add(progress);}
             if(first.SourceId.Length>0){
                 var sub=data.Subscriptions.FirstOrDefault(s=>s.Id==first.SourceId);
+                if(expanded&&data.Refreshes.TryGetValue(first.SourceId,out var receipt)){
+                    if(receipt.Reason=="LAB_PARTIAL")body.Children.Add(Label(L.Text("LAB_PARTIAL"),12,"Yellow"));
+                    else if(subscriptionUpdates.GetValueOrDefault(first.SourceId) is "stale" or "failed")
+                        body.Children.Add(Label(L.Text("MAC_STATUS_STALE"),12,"Yellow"));
+                    var delta=string.Format(L.Text("LAB_AGG"),receipt.Added,receipt.Changed,receipt.Removed);
+                    if(receipt.Removed>0)delta+=" · "+L.Text(receipt.Reason);
+                    body.Children.Add(Label(delta+"\n"+(receipt.Reason=="LAB_PARTIAL"?"":L.Text("LAB_OLD")+" · ")+receipt.At.ToLocalTime().ToString("g"),12,"Muted"));
+                }
+                AddFreeSummary(body,allMembers,expanded);
                 if(expanded&&AccountDetails(sub) is {} details)body.Children.Add(details);
                 else if(AccountSummary(sub) is {} account){
                     var quota=new OverflowMarquee(Label(account.Volume+" · "+account.Time,11,account.Warning?"Red":"Muted",true),17);
@@ -340,9 +418,20 @@ public sealed partial class MainWindow : Window
                 }
             }
             if(expanded){
-                var paths=new StackPanel{Margin=new(8,0,8,7),Spacing=0};foreach(var p in members){var pathCard=BuildPathCard(p);paths.Children.Add(pathCard);visiblePathCards[p.Id]=(paths,pathCard);}body.Children.Add(paths);
+                var paths=new StackPanel{Margin=new(12,1,12,10),Spacing=1};
+                var groups=members.GroupBy(CountryOf).OrderBy(g=>g.Key.Length==0).ToArray();
+                int firstPage=members.Count<=80?80:Math.Clamp(60/Math.Max(1,groups.Length),1,24);
+                foreach(var country in groups){
+                    var best=country.Select(BestSample).Where(m=>m!=null).MinBy(m=>m!.ElapsedMs);
+                    string caption=CountryChipText(country.Key)+"  ·  "+country.Count()+(best==null?"":"  ·  "+MeasurementText(best));
+                    var heading=Label(caption,12,"Accent");heading.FontWeight=FontWeight.SemiBold;
+                    heading.Name="CountryHeading";heading.Margin=new(4,7,4,0);AutomationProperties.SetName(heading,caption);
+                    paths.Children.Add(heading);
+                    RenderCountry(paths,key,country,firstPage);
+                }
+                body.Children.Add(paths);
             }
-            var card=Card(body,20,new(0,0,0,12));card.Name="CollectionCard";card.Padding=new(0);card.BoxShadow=default;card.Background=palette.Glass("Collection");cards.Children.Add(card);
+            var card=Card(body,20,new(0,0,0,8));card.Name="CollectionCard";card.BorderBrush=Tone(allMembers.Any(p=>p.Id==activeId)?"Green":expanded?"Accent":"Outline");card.BorderThickness=new(expanded?1.5:1);card.Padding=new(0);card.BoxShadow=default;card.Background=palette.Glass("Collection");cards.Children.Add(card);
         }
         RefreshCollectionConnections();
     }
@@ -367,27 +456,50 @@ public sealed partial class MainWindow : Window
                 icon.Data=Geometry.Parse(connecting?"M6,6 H18 V18 H6 Z":"M12,2 V11 M6,5 A9,9 0 1 0 18,5");
         }
     }
+    static string SharedBalance(DonationItem item)
+    {
+        const long gib=1L<<30;
+        if(item is not {Used:>=0 and <=RovunetFreeCatalog.QuotaBytes,Sample:not null})
+            return L.Text("MAC_SHARED_LIMIT")+"  \u2066"+RovunetFreeCatalog.QuotaGiB+" GiB\u2069 — "+L.Text("FREE_UNKNOWN");
+        long remaining=RovunetFreeCatalog.QuotaBytes-item.Used.Value;
+        string left=remaining>=gib?(remaining/(decimal)gib).ToString("0.##",CultureInfo.InvariantCulture):
+            remaining==0?"0":Bytes(remaining);
+        // Keep the numbers together in RTL without reversing the fraction.
+        return L.Text("LAB_DONATION")+"  \u2066"+left+" / "+RovunetFreeCatalog.QuotaGiB+" GiB\u2069";
+    }
     Control BuildPathCard(Profile profile)
     {
-        var row=new Grid{ColumnDefinitions=new("*,120,132"),MinHeight=46,ClipToBounds=true};
-        var texts=new StackPanel{Spacing=0,ClipToBounds=true};var title=Label(profile.Name,15);title.FontWeight=FontWeight.SemiBold;title.LineHeight=18;texts.Children.Add(new OverflowMarquee(title,18));
+        var row=new Grid{ColumnDefinitions=new("*,92,80"),MinHeight=46,ClipToBounds=true,FlowDirection=L.Direction};
+        var texts=new StackPanel{Spacing=0,ClipToBounds=true};var title=Label(PathTitle(profile),14);title.FontWeight=FontWeight.SemiBold;title.LineHeight=18;texts.Children.Add(new OverflowMarquee(title,18));
         string address=ProfileEditing.IsNative(profile.Raw)?Importer.Fields(profile.Raw)[3]:profile.OvpnConfig.Length>0?Ovpn.RemoteHost(profile.OvpnConfig):Uri.TryCreate(profile.Raw,UriKind.Absolute,out var uri)?uri.Host:"";
-        var hostLabel=Label(address,12,"Muted",true);hostLabel.LineHeight=14;texts.Children.Add(new OverflowMarquee(hostLabel,14));
-        var protocol=Label((CountryOf(profile) is {Length:>0} country?CountryTag.Display(country)+" ":"")+profile.Protocol+(MacTlsPolicy.Approved(data,profile)?" · ⚠ "+L.Text("MAC_TLS_EXCEPTION_ACTIVE"):"")+(activeId==profile.Id&&state.State=="connected"?" · "+L.Text(ConnectionStatusKey()):""),11,MacTlsPolicy.Approved(data,profile)?"Red":activeId==profile.Id?"Green":"Muted",true);protocol.LineHeight=14;texts.Children.Add(new OverflowMarquee(protocol,14));
-        var labels=new Grid{ColumnDefinitions=new("Auto,*")};var link=VectorIcon("M10,15 L7,18 A4,4 0 0 1 1,12 L6,7 A4,4 0 0 1 12,7 M14,9 L17,6 A4,4 0 0 1 23,12 L18,17 A4,4 0 0 1 12,17 M8,16 L16,8",24);link.Margin=new(2,0,10,0);labels.Children.Add(link);Grid.SetColumn(texts,1);labels.Children.Add(texts);
-        var select=ActionButton("SELECT",()=>{if(data.SelectedId==profile.Id)_=ConnectProfile(profile);else _=Guard(()=>SelectPath(profile));});select.Content=labels;select.Padding=new(2,0);select.Margin=new(0);select.BorderThickness=new(0);select.HorizontalAlignment=HorizontalAlignment.Stretch;select.HorizontalContentAlignment=HorizontalAlignment.Stretch;select.MinHeight=46;select.ClipToBounds=true;row.Children.Add(select);
-        var m=DisplayedMeasurement(profile);bool running=testingProfiles.Contains(profile.Id),hasMeasurement=m!=null||running;var measured=new StackPanel{VerticalAlignment=VerticalAlignment.Center,FlowDirection=FlowDirection.LeftToRight,IsVisible=hasMeasurement};if(running)measured.Children.Add(new OverflowMarquee(Label(L.Text("TESTING"),12,"Green"),20));if(m!=null){string tone=m.Stage=="ping-unavailable"?"Muted":freshMeasurements.Contains(profile.Id)?m.Verified||m.Passes>0?"Green":QuickPing.IsQuickStage(m.Stage)?"Muted":"Red":"StaleMetric";if(!running)measured.Children.Add(new OverflowMarquee(Label(MeasurementText(m),12,tone,true),20));if(state.State=="connected"&&activeId==profile.Id&&QuickPing.IsQuickStage(m.Stage)&&data.Measurements.TryGetValue(profile.Id,out var liveMeasurement)&&ConnectionVerified())
-            measured.Children.Add(new OverflowMarquee(Label("HTTPS "+liveMeasurement.ElapsedMs+" ms",11,"Green",true),18));
-        else measured.Children.Add(new OverflowMarquee(Label(m.SampledAt.ToLocalTime().ToString("HH:mm:ss",CultureInfo.InvariantCulture),11,"StaleMetric",true),18));}Grid.SetColumn(measured,1);row.Children.Add(measured);
-        var actions=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};actions.Children.Add(IconButton("EDIT",Icons.PathFor("EDIT"),()=>ShowEditor(profile)));actions.Children.Add(More(()=>PathMenu(profile)));actions.Children.Add(IconButton("DELETE",Icons.PathFor("CLEAR_TESTS"),()=>_=DeleteProfiles([profile])));Grid.SetColumn(actions,2);row.Children.Add(actions);
+        var donation=data.DonationPaths.GetValueOrDefault(profile.Id);
+        string balance=donation==null?"":SharedBalance(donation);
+        var hostLabel=Label(donation==null?address:balance,12,donation==null?"Muted":
+            donation.Used is null or >=(45L<<30)?"Yellow":"Accent",donation==null);
+        if(donation!=null)hostLabel.Name="SharedBalance";
+        hostLabel.LineHeight=14;texts.Children.Add(new OverflowMarquee(hostLabel,14));
+        var protocol=Label(CountryChipText(CountryOf(profile))+" · "+profile.Protocol+(MacTlsPolicy.Approved(data,profile)?" · ⚠ "+L.Text("MAC_TLS_EXCEPTION_ACTIVE"):""),11,MacTlsPolicy.Approved(data,profile)?"Red":activeId==profile.Id?"Green":"Muted",true);
+        if(donation!=null&&address.Length>0)protocol.Text+=" · "+address;
+        protocol.LineHeight=14;texts.Children.Add(new OverflowMarquee(protocol,14));
+        var labels=texts;
+        texts.Margin=new(4,1,6,0);var select=ActionButton("SELECT",()=>{if(data.SelectedId==profile.Id)_=ConnectProfile(profile);else _=Guard(()=>SelectPath(profile));});AutomationProperties.SetName(select,CountryChipText(CountryOf(profile))+" · "+PathTitle(profile)+" · "+profile.Protocol+(balance==""?"":" · "+balance));
+        if(donation!=null){
+            string sample=donation.Sample is {} at?" · "+at.ToLocalTime().ToString("g"):
+                "\n"+L.Text("MAC_USAGE_REMAINING")+" "+L.Text("MAC_UNKNOWN");
+            var expiry=donation.Expires?.ToLocalTime().ToString("g")??L.Text("MAC_NO_EXPIRY");
+            ToolTip.SetTip(select,balance+sample+"\n"+expiry+(address.Length>0?"\n"+address:""));
+        }
+        select.Content=labels;select.Padding=new(2,0);select.Margin=new(0);select.BorderThickness=new(0);select.HorizontalAlignment=HorizontalAlignment.Stretch;select.HorizontalContentAlignment=HorizontalAlignment.Stretch;select.MinHeight=46;select.ClipToBounds=true;select.Tag=profile.Id;row.Children.Add(select);
+        BindMetrics(row,profile);
+        var actions=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};actions.Children.Add(IconButton("EDIT",Icons.PathFor("EDIT"),()=>ShowEditor(profile)));actions.Children.Add(More(()=>PathMenu(profile)));Grid.SetColumn(actions,2);row.Children.Add(actions);
         var card=Card(row,14,new(0,6,0,0),64);card.Name="PathCard";card.Padding=new(8,2,4,2);card.Background=palette.Glass(data.SelectedId==profile.Id?"Selected":"Soft");card.BorderBrush=Tone(activeId==profile.Id&&state.State=="connected"?"Green":data.SelectedId==profile.Id?"Accent":"Outline");card.BorderThickness=new(activeId==profile.Id?2:1);
         void Adapt(double width){
-            double buttonSize=width<350?32:36;
+            double buttonSize=width<306?34:width<360?40:46;
             foreach(var button in actions.Children.OfType<Button>()){button.Width=button.MinWidth=button.Height=button.MinHeight=buttonSize;button.Padding=new(3);}
-            row.ColumnDefinitions[1].Width=new(hasMeasurement?Math.Clamp(width*.23,64,100):0);
-            row.ColumnDefinitions[2].Width=new(buttonSize*3);
+
+            row.ColumnDefinitions[2].Width=new(buttonSize*2);
         }
-        row.SizeChanged+=(_,e)=>Adapt(e.NewSize.Width);Adapt(Math.Max(240,(Compact?Width:Math.Clamp(Width*.39,360,440))-44));return card;
+        row.SizeChanged+=(_,e)=>Adapt(e.NewSize.Width);Adapt(Math.Max(240,(Compact?Width:Math.Clamp(Width*.39,380,440))-44));return card;
     }
     string UsageText(SubscriptionUsage20? u)
     {
@@ -406,12 +518,19 @@ public sealed partial class MainWindow : Window
         statusText.Text=L.Text(ConnectionStatusKey());statusText.Foreground=Tone(state.State=="connected"?(ConnectionVerified()?"Green":"Ink"):state.State is "disconnected" or "error"?"Red":"Ink");
         statusDetail.Text=state.State=="connected"?(state.TunActive?L.Text("MAC_TUN_ACTIVE")+" · ":state.SystemProxyActive?L.Text("MAC_SYSTEM_PROXY_ACTIVE")+" · ":"")+L.Text(ConnectionDetailKey()):L.Text(data.SystemTun?"MAC_TUN_IDLE":data.SystemProxy?"MAC_SYSTEM_PROXY_IDLE":"MAC_LOCAL_PROXY_ONLY");notice.Text=message;notice.Foreground=Tone(messageTone);notice.IsVisible=message.Length>0;
         if(state.State=="connected"&&data.Profiles.FirstOrDefault(p=>p.Id==activeId) is {} tlsProfile&&MacTlsPolicy.Approved(data,tlsProfile))statusDetail.Text+=" · ⚠ "+L.Text("MAC_TLS_EXCEPTION_ACTIVE");
+        ToolTip.SetTip(statusDetail,statusDetail.Text);
         heroPower.Background=state.State=="connected"?Tone("PowerSurface"):Tone("Accent");heroPower.Foreground=state.State=="connected"?Brush.Parse("#1B263D"):Tone("OnAccent");string powerLabel=L.Text(state.State=="connected"?"DISCONNECT":state.State is "connecting" or "engine-started"?"CANCEL":"CONNECT");ToolTip.SetTip(heroPower,powerLabel);AutomationProperties.SetName(heroPower,powerLabel);
+        heroPower.IsEnabled=state.State!="disconnecting";
+        if(!heroPower.IsEnabled){
+            string stopping=L.Text("DISCONNECTING");
+            ToolTip.SetTip(heroPower,stopping);AutomationProperties.SetName(heroPower,stopping);
+            statusDetail.Text="";
+        }
         ButtonSurface(heroPower,heroPower.Background!,heroPower.Foreground!);
         if(state.State!="connected"||!state.TrafficAvailable){trafficHistory.Clear();sampler=new();}
         RenderTrafficHistory();
         statusTraffic.Text=state.TrafficAvailable&&measuredTraffic.Length>0?measuredTraffic:"↑ — B/s   ↓ — B/s · "+L.Text("MAC_NO_FAKE_METRICS");
-        wideState.Text=statusText.Text;wideState.Foreground=statusText.Foreground;widePath.Text=state.State=="connected"?data.Profiles.FirstOrDefault(p=>p.Id==activeId)?.Name??statusDetail.Text:Selected?.Name??statusDetail.Text;wideTraffic.Text=statusTraffic.Text;
+        UpdateMonitor();
         RefreshTray();RefreshCollectionConnections();
         RefreshAppProxyPages();
     }
@@ -420,7 +539,8 @@ public sealed partial class MainWindow : Window
         if(trafficUp==null||trafficDown==null)return;
         var now=DateTimeOffset.UtcNow;
         var points=trafficHistory.Where(p=>(now-p.At).TotalSeconds<=trafficRange).ToArray();
-        trafficRangeLabel.Text="↓  ↑ · "+trafficRange+" s";
+        chartEmpty.IsVisible=points.Length<2;
+        foreach(var (seconds,b) in ranges)b.Background=seconds==trafficRange?Tone("Selected"):Brushes.Transparent;
         double maximum=Math.Max(1,points.Select(p=>Math.Max(p.Up,p.Down)).DefaultIfEmpty(0).Max());
         Geometry? Line(bool upload){
             if(points.Length<2)return null;
@@ -447,13 +567,18 @@ public sealed partial class MainWindow : Window
                 _=SampleActiveLatency(source,revision,activeId,update.HttpPort);
             }
             UpdateStatus();
-        }catch(Exception e){if(revision==connectionRevision&&ReferenceEquals(source,client)){failedId=activeId;state=new(){State="error"};Display(e);client?.Dispose();client=null;activeId="";UpdateStatus();}}finally{polling=false;}
+        }catch(Exception e){if(revision==connectionRevision&&ReferenceEquals(source,client)){failedId=activeId;state=new(){State="error"};Display(e);client=null;activeId="";UpdateStatus();await source.DisposeAsync();}}finally{polling=false;}
     }
-    async Task ToggleConnect(){if(state.State is "connected" or "connecting" or "engine-started"){await Disconnect();return;}if(Selected==null){var choices=data.Profiles.Where(p=>p.CanConnect).ToArray();if(choices.Length==0){ShowAddHub();return;}var choice=choices[Random.Shared.Next(choices.Length)];Commit(d=>d.SelectedId=choice.Id);}await ConnectCollection(Selected!);}
+    async Task ToggleConnect(){if(pendingStop!=null||exiting)return;if(state.State is "connected" or "connecting" or "engine-started"){await Disconnect();return;}if(Selected==null){var choices=data.Profiles.Where(p=>p.CanConnect).ToArray();if(choices.Length==0){ShowAddHub();return;}var choice=choices[Random.Shared.Next(choices.Length)];Commit(d=>d.SelectedId=choice.Id);}await ConnectCollection(Selected!);}
     async Task ConnectProfileCore(Profile profile,bool automatic,CancellationToken cancellation)
     {
-        if(busy)return;if(state.State=="connected"&&activeId==profile.Id){await DisconnectCore();return;}
-        await DisconnectCore();connectionRevision++;busy=true;failedId="";connectingId=profile.Id;state=new(){State="connecting"};message="";UpdateStatus();connectStop=CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        if(busy||exiting||pendingStop!=null)return;
+        if(data.RetiredLayer(profile)||profile.SourceId.Length>0&&!data.Profiles.Any(row=>row.Id==profile.Id&&row.SourceId==profile.SourceId&&row.Raw==profile.Raw)){
+            message=L.Text("LAB_MISSING");messageTone="Yellow";UpdateStatus();return;
+        }
+        if(DonationClosed(profile)){message=L.Text(data.DonationPaths[profile.Id].Used==RovunetFreeCatalog.QuotaBytes?"LAB_QUOTA":"LAB_EXPIRED");messageTone="Red";UpdateStatus();return;}
+        collectionStop?.Cancel();if(state.State=="connected"&&activeId==profile.Id){await DisconnectCore();return;}
+        await DisconnectCore();if(exiting||busy||cancellation.IsCancellationRequested)return;connectionRevision++;busy=true;failedId="";connectingId=profile.Id;state=new(){State="connecting"};message="";UpdateStatus();connectStop=CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         try{
             client=new();
             var attempt=client;
@@ -463,7 +588,7 @@ public sealed partial class MainWindow : Window
             if(reply.State=="trust"){
                 if(automatic)throw new SafeError("MAC_SCAN_TRUST_FIRST");
                 string fingerprint=SshHostKey.Fingerprint(reply.HostKey);
-                if(!await Confirm(L.Text("MAC_TRUST_REVIEW")+"\n\n"+SshHostKey.Scope(profile)+"\n"+fingerprint,attemptToken)){client.Dispose();client=null;state=new();return;}
+                if(!await Confirm(L.Text("MAC_TRUST_REVIEW")+"\n\n"+SshHostKey.Scope(profile)+"\n"+fingerprint,attemptToken)){await attempt.DisposeAsync();if(ReferenceEquals(client,attempt)){client=null;state=new();}return;}
                 Commit(d=>d.SshKeys[SshHostKey.Scope(profile)]=SshHostKey.Normalize(reply.HostKey));
                 reply=await SendConnect(profile,connectStop.Token);
             }
@@ -475,8 +600,16 @@ public sealed partial class MainWindow : Window
                 connectedTick=Stopwatch.GetTimestamp();
                 Commit(d=>{d.SelectedId=profile.Id;d.LastConnected[profile.Id]=DateTimeOffset.UtcNow;if(!automatic)d.PreferredPaths[AutomaticPathPolicy.Collection(profile)]=profile.Id;});
             }
-        }catch(OperationCanceledException){client?.Dispose();client=null;activeId="";state=new();}catch(Exception e){Display(e);client?.Dispose();client=null;state=new(){State="error"};failedId=profile.Id;activeId="";}
-        finally{connectStop.Dispose();connectStop=null;connectingId="";busy=false;BuildCards();if(state.State=="connected"&&activeId==profile.Id)homeScroll.Offset=default;UpdateStatus();}
+        }catch(Exception e){
+            var failed=client;
+            client=null;activeId="";
+            if(!exiting&&pendingStop==null){
+                if(e is OperationCanceledException||connectStop.IsCancellationRequested)state=new();
+                else{Display(e);state=new(){State="error"};failedId=profile.Id;}
+            }
+            if(failed!=null)await failed.DisposeAsync();
+        }
+        finally{connectStop.Dispose();connectStop=null;connectingId="";busy=pendingStop!=null;BuildCards();if(state.State=="connected"&&activeId==profile.Id)homeScroll.Offset=default;UpdateStatus();}
     }
     void UpdateConnectionStage(AgentClient source,CancellationToken cancellation,AgentReply stage)
     {
@@ -494,11 +627,41 @@ public sealed partial class MainWindow : Window
         try{authorization=data.SystemProxy&&!data.SystemTun?proxyAuthorization.Export():[];return await client!.Send(new(){Action="connect",Profile=selected,TlsCertificatePin=MacTlsPolicy.ApprovedPin(data,profile),SystemProxy=data.SystemProxy&&!data.SystemTun,SystemTun=data.SystemTun,TunKillSwitch=data.TunKillSwitch,BypassLan=data.BypassLan,DnsLeakProtection=data.DnsLeakProtection,SplitTunnelApps=data.SplitTunnelApps,ProxyStoreKey=key,ProxyAuthorization=authorization,HostKey=data.SshKeys.GetValueOrDefault(SshHostKey.Scope(profile),""),SlipCertificate=StoredSlipCertificate(profile),LocalHttpPort=data.LocalHttpPort,LocalSocksPort=data.LocalSocksPort},ct);}
         finally{CryptographicOperations.ZeroMemory(key);CryptographicOperations.ZeroMemory(authorization);}
     }
-    async Task DisconnectCore()
+    Task? pendingStop;
+    bool stopNeedsReview;
+    Task DisconnectCore()
     {
-        InvalidateProbeEvidence();connectStop?.Cancel();
-        if(client!=null){try{if(!busy&&!ReferenceEquals(client,automaticProbeInFlight)){var stopped=await client.Send(new(){Action="stop"});if(stopped.Error.Length>0)message=L.Text(stopped.Error);}}catch{message=L.Text("MAC_PROXY_RESTORE_PENDING");}client.Dispose();client=null;}
-        state=new();measuredTraffic="";activeId=connectingId=failedId="";connectedTick=0;UpdateStatus();BuildCards();
+        if(pendingStop!=null)return pendingStop;
+        collectionStop?.Cancel();latency.Clear();InvalidateProbeEvidence();
+        var owner=client;
+        client=null;
+        if(owner==null){
+            connectStop?.Cancel();CompleteDisconnect();return Task.CompletedTask;
+        }
+        bool interrupt=busy||ReferenceEquals(owner,automaticProbeInFlight);
+        string pending=state.TunActive||data.SystemTun?"MAC_TUN_RESTORE_PENDING":
+            state.SystemProxyActive||data.SystemProxy?"MAC_PROXY_RESTORE_PENDING":"CORE_EXITED";
+        busy=true;state=new(){State="disconnecting"};
+        var task=StopOwner();
+        pendingStop=task;
+        connectStop?.Cancel();UpdateStatus();
+        return task;
+
+        async Task StopOwner(){
+            await Task.Yield();
+            try{
+                stopNeedsReview=true;
+                var error=await owner.StopAsync(interrupt,pending);
+                stopNeedsReview=error.Length>0;
+                if(error.Length>0){message=L.Text(error);messageTone="Red";}
+            }finally{
+                pendingStop=null;busy=connectStop!=null;CompleteDisconnect();
+            }
+        }
+    }
+    void CompleteDisconnect(){
+        state=new();measuredTraffic="";activeId=connectingId=failedId="";connectedTick=0;
+        if(!exiting){UpdateStatus();BuildCards();}
     }
     async Task SampleActiveLatency(AgentClient source,long revision,string profileId,int port)
     {
@@ -515,17 +678,15 @@ public sealed partial class MainWindow : Window
                 using var http=new System.Net.Http.HttpClient(handler);
                 string target=HttpsProbePolicy.Targets(data.ProbeUrl,false)[0];
                 using var reply=await http.GetAsync(target,System.Net.Http.HttpCompletionOption.ResponseHeadersRead,timeout.Token);
-                passed=reply.IsSuccessStatusCode;
-                if(passed&&reply.Content.Headers.ContentLength!=0&&reply.StatusCode is not (System.Net.HttpStatusCode.NoContent or System.Net.HttpStatusCode.ResetContent)){
-                    passed=await HttpsProbeBody.Check(reply.Content,timeout.Token);
-                }
+                passed=HttpsProbeBody.ExpectedNoContent(new Uri(target),reply.StatusCode)||
+                    reply.StatusCode==System.Net.HttpStatusCode.OK&&await HttpsProbeBody.Check(reply.Content,timeout.Token);
             }catch(Exception e) when(e is System.Net.Http.HttpRequestException or IOException or OperationCanceledException or SafeError){passed=false;}
             if(cancelled.IsCancellationRequested||exiting||busy||!IsVisible||WindowState==WindowState.Minimized||!data.LiveLatency||collectionStop!=null||
                 revision!=connectionRevision||!ReferenceEquals(client,source)||profileId!=activeId)return;
             // A live sample is transient: avoid rewriting the entire encrypted profile store every seven seconds.
             if(!RecordProof(request,passed))return;
             data.Measurements[profileId]=new(passed,watch.ElapsedMilliseconds,DateTimeOffset.UtcNow,"https",passed?1:0,1);
-            freshMeasurements.Add(profileId);RefreshLiveCard(profileId);UpdateStatus();
+            Track(profileId,data.Measurements[profileId],request.Scope.Target+"|"+request.Scope.Route);MarkSample(profileId,data.Measurements[profileId]);RefreshLiveCard(profileId);UpdateStatus();
         }catch(Exception e){SafeDiagnostics.Error("live-latency","HTTPS_TEST_FAILED",e);}
         finally{liveSample=null;}
     }
@@ -581,14 +742,22 @@ public sealed partial class MainWindow : Window
             var approved=next.Profiles.Where(p=>MacTlsPolicy.Approved(next,p)).Select(p=>p.Id).ToHashSet();
             foreach(var id in next.TlsExceptions.Keys.Where(id=>!approved.Contains(id)).ToArray())next.TlsExceptions.Remove(id);
         }
-        bool probePolicyChanged=data.ProbeUrl!=next.ProbeUrl||data.ProbeFallbacks!=next.ProbeFallbacks;
+        bool probePolicyChanged=data.ProbeUrl!=next.ProbeUrl||data.ProbeFallbacks!=next.ProbeFallbacks||
+            data.GlobalResolverEnabled!=next.GlobalResolverEnabled||data.GlobalResolverList!=next.GlobalResolverList||
+            data.DnsPoolEnabled!=next.DnsPoolEnabled||data.DnsPoolList!=next.DnsPoolList||data.DnsPoolVerify!=next.DnsPoolVerify||
+            data.SystemTun!=next.SystemTun||data.SystemProxy!=next.SystemProxy;
+        var incoming=next.Profiles.ToDictionary(p=>p.Id);
+        var changed=data.Profiles.Where(p=>!incoming.TryGetValue(p.Id,out var other)||p.Raw!=other.Raw||p.SourceId!=other.SourceId).ToArray();
+        foreach(var old in changed){next.Measurements.Remove(old.Id);next.QuickMeasurements.Remove(old.Id);}
+        if(probePolicyChanged){next.Measurements.Clear();next.QuickMeasurements.Clear();}
         CollectionViewState.Normalize(next);store?.Save(next);data=next;OverflowMarquee.SetReducedMotion(this,data.ReducedMotion);
-        if(probePolicyChanged)InvalidateProbeEvidence();
+        foreach(var old in changed)ForgetSample(old.Id);
+        if(probePolicyChanged){ResetPathEvidence();InvalidateProbeEvidence();}
     }
     void Display(Exception e)=>ShowError(e,true);
     void ShowError(Exception e,bool persistDiagnostics){string code=e switch{ImportFailure f=>f.Code,SafeError s=>s.Code,OperationCanceledException=>"CANCELLED",_=>"UNEXPECTED_ERROR"};SafeDiagnostics.Error(route,code,e,e is ImportFailure failure?failure.Option:"");if(persistDiagnostics)RememberDiagnostics();message=L.Text(code)+(e is ImportFailure f2&&f2.Option.Length>0?" · "+f2.Option:code=="UNEXPECTED_ERROR"?" · "+e.GetType().Name:"");messageTone=code=="CANCELLED"?"Muted":"Red";if(notice!=null){notice.Text=message;notice.Foreground=Tone(messageTone);notice.IsVisible=true;}}
     void RememberDiagnostics(){if(fixture||!storeHealthy)return;try{Commit(d=>d.RecentDiagnostics=SafeDiagnostics.Events().ToList());}catch{}}
-    async Task RecoverSystemProxy(){if(fixture||!File.Exists(Path.Combine(PrivateStore.Root,"system-proxy","profiles.enc")))return;RequireIdle();byte[] key=store!.AcquireSessionKey(),authorization=[];try{authorization=proxyAuthorization.Export();using var recovery=new AgentClient();var reply=await recovery.Send(new(){Action="proxy-recover",ProxyStoreKey=key,ProxyAuthorization=authorization});if(reply.Error.Length>0)throw new SafeError(reply.Error);recoveryPending=false;if(recoveryAction!=null)recoveryAction.IsVisible=false;message=L.Text("MAC_PROXY_RECOVERED");SafeDiagnostics.Record("proxy-recovery","OK");UpdateStatus();}finally{CryptographicOperations.ZeroMemory(key);CryptographicOperations.ZeroMemory(authorization);}}
+    async Task RecoverSystemProxy(){if(fixture||!File.Exists(Path.Combine(PrivateStore.Root,"system-proxy","profiles.enc")))return;RequireIdle();byte[] key=store!.AcquireSessionKey(),authorization=[];try{authorization=proxyAuthorization.Export();await using var recovery=new AgentClient();var reply=await recovery.Send(new(){Action="proxy-recover",ProxyStoreKey=key,ProxyAuthorization=authorization});if(reply.Error.Length>0)throw new SafeError(reply.Error);recoveryPending=false;if(recoveryAction!=null)recoveryAction.IsVisible=false;message=L.Text("MAC_PROXY_RECOVERED");SafeDiagnostics.Record("proxy-recovery","OK");UpdateStatus();}finally{CryptographicOperations.ZeroMemory(key);CryptographicOperations.ZeroMemory(authorization);}}
     Button ActionButton(string key,Action action,bool primary=false)
     {
         var b=new Button{Content=L.Text(key),MinHeight=44,Padding=new(12,8),Margin=new(2),CornerRadius=new(10),Foreground=primary?Tone("OnAccent"):Tone("Ink"),Background=primary?Tone("Accent"):Brushes.Transparent};if(primary)ButtonSurface(b,b.Background!,b.Foreground!);
@@ -657,7 +826,18 @@ public sealed partial class MainWindow : Window
         foreach(var (key,item) in trayNativeItems)item.Header=L.Text(key=="CONNECT"?(state.State=="connected"?"DISCONNECT":state.State is "connecting" or "engine-started"?"CANCEL":"CONNECT"):key);
         return trayNativeMenu;
     }
-    async Task Exit(){if(exiting)return;SaveWindowSize();exiting=true;scanStop?.Cancel();tunnelScanStop?.Cancel();collectionStop?.Cancel();if(storeHealthy)await Disconnect();timer.Stop();tray?.Dispose();Close();(Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown();}
+    internal void PrepareForShutdown()
+    {
+        if(exiting)return;
+        exiting=true;
+        refreshStop?.Cancel();timer.Stop();
+        liveSample?.Cancel();updateStop?.Cancel();subscriptionPreviewStop?.Cancel();
+        scanStop?.Cancel();tunnelScanStop?.Cancel();collectionStop?.Cancel();connectStop?.Cancel();automaticStop?.Cancel();
+        // Closing the inherited pipe tells the agent to stop and unwind its leases.
+        // Do not wait on a network probe or start another shutdown from this callback.
+        client?.EndSession();client=null;
+    }
+    async Task Exit(){if(exiting)return;SaveWindowSize();exiting=true;refreshStop?.Cancel();scanStop?.Cancel();tunnelScanStop?.Cancel();collectionStop?.Cancel();if(storeHealthy)await Disconnect();timer.Stop();tray?.Dispose();Close();(Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown();}
     async Task<bool> Confirm(string text,CancellationToken cancellation=default,string? certificate=null)
     {
         var dialog=new Window{Title="Rovunet",Width=480,Height=400,MinHeight=200,Background=Tone("Card"),Foreground=Tone("Ink"),FontFamily=L.Font,WindowStartupLocation=WindowStartupLocation.CenterOwner};var body=new Grid{Margin=new(18),RowDefinitions=new("*,Auto,Auto"),FlowDirection=L.Direction};var content=new StackPanel{Spacing=12};

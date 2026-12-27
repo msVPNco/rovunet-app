@@ -1,3 +1,42 @@
+## Beta 35 · on-device and offline coverage
+
+Use the repository's .NET 10 toolchain from the macOS directory. The first three commands use synthetic profiles, a temporary encrypted store, local socket tests and packaged data. The final script requires the pinned Mihomo checkout, a Release TunFixture build and local Xray. It never requests host routes.
+
+    dotnet run -c Release --project tests/Rovunet.UiTests -- artifacts/check-open --open-review engines/osx-arm64
+    dotnet run -c Release --project tests/Rovunet.QuickPingTests -- --countries engines/osx-arm64
+    dotnet run -c Release --project tests/Rovunet.FeedTests -- artifacts/check-feeds
+    bash scripts/check-local-packets.sh "$MIHOMO_CHECKOUT"
+
+Verified startup shrink from 32 to 30 with an unrelated source and manual row, retry, disabled source, stale completion after connection, cold reload, shared quota retirement, tag rendering and country grouping. Packet tests passed all 20 transport/MTU combinations, eight checks each, plus both negative controls. The Darwin socketpair needed receive buffering and bounded retries for queue saturation during bidirectional WebSocket frames. This does not reproduce an OS route change.
+
+Two optional read-only feed checks require a network connection. Never run these as part of the default suite. Use the reviewed package assemblies for the official source. The tests print aggregate counts only.
+
+    dotnet run -c Release --project tests/Rovunet.FeedTests -- --public-coverage mahsa engines/osx-arm64
+    dotnet "$fixture/Rovunet.FeedTests.dll" --free-summary
+
+## Free-enabled app smoke and UI checks
+
+The managed UI assembly for local product d3d8a9e was built with the validated metadata carried by the owner's existing package. Its only dependency-version difference from the packaged host was the .NET runtime patch. The package retains the previously verified 10.0.16 runtime, native engines and TUN binary. Run the normal UI suite without metadata first. On an isolated copy of the test output replace the product assemblies with those from the expanded package, then use an independent JSON dictionary of SHA-256 digests keyed by MainWindow (Rovunet.dll), ImportReview (Rovunet.Platform.dll), and Profile (Rovunet.Core.dll). Do not use any configuration value as a test argument.
+
+    dotnet "$fixture/Rovunet.UiTests.dll" "$out/free-ui" "$expectedHashes" --free-enabled
+
+The previous fixture expected a disabled placeholder even for a configured app, failing that assertion in all 48 layouts. With explicit expectations, 3,605 unconfigured and 3,656 configured checks passed. The second run verifies the three delivered assembly hashes, all 48 in-app Free actions and absence of the catalog URL in editable text fields. No live catalog or account was accessed. The product commit is unchanged by these fixture-only corrections.
+
+## Disconnect and Mac application context
+
+From macos, build the Release NativeUiFixture and ProxyTests projects. Run the following in a fresh output directory with DOTNET_ROOT set.
+
+    dotnet tests/Rovunet.NativeUiFixture/bin/Release/net10.0/Rovunet.NativeUiFixture.dll "$out/stop" --disconnect
+    bash scripts/check-macos-proxy.sh
+
+The native fixture sends 32 address notifications, stalls a pipe peer, requests stop twice and verifies that the window keeps processing events, the owner detaches, and subsequent changes still register. Before the fix a 3.5 s watchdog was needed, for 4331 ms including the simulated 800 ms unwind. Three independent runs took 906, 919 and 924 ms. Queued resets fell from 32 to 1. This is a local IPC experiment. No physical network is exercised.
+
+The ad-hoc app wrapper runs the same ProxyTests assembly, with neither a system write nor an interactive rights request. All 34 checks passed in the wrapper. SCPreferences commit on the fixture file remained skipped by the OS. Unbundled AuthorizationCreate failed with -60008 without a prompt.
+
+## Local arm64 review · 2026-12-27
+
+The [test report and reproduction commands](LOCAL-MAC-FA.md) separate 4,617 passing managed checks, the native window run and the system proxy authorization failure. The packet suite now accepts 1400, 1360 and 1280 for its isolated channel only. Run `bash scripts/check-local-packets.sh "$MIHOMO_SOURCE"` from macos with the pinned checkout and local fixture apphost. It checks all six subtests for every transport and verifies both negative controls. Physical utun, installed helper and real host shutdown remain outside this test.
+
 # Validation — 0.1.7 Beta 1
 
 The current run is Windows x64, .NET10.0.14 / SDK10.0.403. Native fixtures are pinned Windows engines; no Darwin execution is substituted by these results.

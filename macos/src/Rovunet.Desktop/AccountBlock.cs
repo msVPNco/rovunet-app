@@ -33,8 +33,15 @@ public sealed partial class MainWindow
             double? volumeLeft=limit is >0&&confirmed is {} used?Math.Clamp((double)(limit.Value-used)/limit.Value,0,1):null;
             string volume=status.LimitKind=="unlimited"?L.Text("MAC_UNLIMITED"):
                 limit is {} l&&confirmed is {} c?string.Format(L.Text("ACCOUNT_LEFT"),Bytes(Math.Max(0,l-c)),Bytes(l)):L.Text("MAC_UNKNOWN");
+            if(status.Coverage=="partial"||status.Measurement=="accounted_lower_bound"){
+                volume=(confirmed is {} lower?"≥ "+Bytes(lower):L.Text("MAC_UNKNOWN"))+" / "+
+                    (limit is {} total?Bytes(total):L.Text(status.LimitKind=="unlimited"?"MAC_UNLIMITED":"MAC_UNKNOWN"));
+                volumeLeft=null;
+            }else if(status.Coverage=="unavailable"&&limit!=null){
+                volume=L.Text("MAC_UNKNOWN")+" / "+Bytes(limit.Value);volumeLeft=null;
+            }
             var expiresAt=status.ExpiryKind=="none"?null:status.ExpiresAt;
-            string time=ExpiryText(expiresAt);
+            string time=status.ExpiryKind=="unknown"?L.Text("MAC_UNKNOWN"):ExpiryText(expiresAt);
             var notes=new List<string>();
             if(status.PendingBytes is >0)notes.Add(string.Format(L.Text("ACCOUNT_PENDING"),Bytes(status.PendingBytes.Value)));
             if(status.Coverage=="partial")notes.Add(L.Text("MAC_PARTIAL_COVERAGE"));
@@ -49,7 +56,11 @@ public sealed partial class MainWindow
         long? usedBytes=legacy.UsedBytes;
         double? ratio=cap is >0&&usedBytes is {} u?Math.Clamp((double)(cap.Value-u)/cap.Value,0,1):null;
         string legacyVolume=cap is {} c2&&usedBytes is {} u2?string.Format(L.Text("ACCOUNT_LEFT"),Bytes(Math.Max(0,c2-u2)),Bytes(c2)):L.Text(legacy.Metering=="not_metered"?"MAC_UNLIMITED":"MAC_UNKNOWN");
-        string legacyTime=ExpiryText(legacy.ExpiresAt);
+        if(legacy.Metering=="partial"){
+            legacyVolume=(usedBytes is {} n?"≥ "+Bytes(n):L.Text("MAC_UNKNOWN"))+" / "+(cap is {} max?Bytes(max):L.Text("MAC_UNKNOWN"));
+            ratio=null;
+        }else if(legacy.Metering=="unavailable"){legacyVolume=L.Text("MAC_UNKNOWN");ratio=null;}
+        string legacyTime=legacy.ExpiryKnown?ExpiryText(legacy.ExpiresAt):L.Text("MAC_UNKNOWN");
         string legacyNote=view.Trustworthy?"":L.Text("MAC_STATUS_STALE");
         bool legacyWarning=!view.Trustworthy||legacy.State is "expired" or "limit_reached" or "hold" or "archived";
         return new(title,StateText(legacy.State,view.Trustworthy),legacyVolume,legacyTime,ratio,TimeMeter(legacy.ExpiresAt),legacyNote,legacyWarning);
@@ -91,9 +102,9 @@ public sealed partial class MainWindow
         body.Children.Add(head);
         body.Children.Add(new OverflowMarquee(Label(line.Volume,20),26));
         if(line.VolumeLeft is {} volume)body.Children.Add(Meter(volume,"AccountVolumeMeter","Green"));
-        var time=new Grid{ColumnDefinitions=new("*,Auto")};
+        var time=new StackPanel{Spacing=3};
         time.Children.Add(Label(line.Time,12,"Muted",true));
-        if(line.Note.Length>0){var note=Label(line.Note,11,line.Warning?"Red":"Muted",true);note.HorizontalAlignment=HorizontalAlignment.Right;Grid.SetColumn(note,1);time.Children.Add(note);}
+        if(line.Note.Length>0){var note=Label(line.Note,11,line.Warning?"Red":"Muted",true);time.Children.Add(note);}
         body.Children.Add(time);
         if(line.TimeLeft is {} timeLeft)body.Children.Add(Meter(timeLeft,"AccountTimeMeter",line.Warning?"Red":"Accent"));
         body.Name="AccountDetails";body.Margin=new(14,2,14,6);return body;

@@ -18,6 +18,10 @@ Check(legacyUnknown.LimitBytes==null&&legacyUnknown.UsedBytes==26606875317L&&leg
 foreach(var (key,value) in new (string,JsonNode?)[]{("used_bytes",JsonValue.Create(-1)),("used_bytes",null),("revision",JsonValue.Create(0)),("version",JsonValue.Create(2)),("extra",JsonValue.Create(1)),("limit_bytes",JsonValue.Create(0)),("metering_status",JsonValue.Create("not_metered")),("generated_at",JsonValue.Create("no-time")),("account_id",JsonValue.Create("bad"))})
 Reject(()=>MacLegacyAccountStatus.Read(Change(legacyPartial,key,value)),"legacy-unknown-limit-reject-invalid-"+key+"-"+value);
 Reject(()=>MacLegacyAccountStatus.Read(legacyPartial.Replace("\"version\":1","\"version\":1,\"version\":1")),"legacy-unknown-limit-duplicate-key-rejected");
+var missingLedger=Change(Change(legacyPartial,"metering_status","unavailable"),"used_bytes",null);
+Check(MacLegacyAccountStatus.Read(missingLedger) is {UsedBytes:null,LimitBytes:null,Metering:"unavailable"},"missing-ledger-is-neither-zero-nor-unlimited");
+Check(MacLegacyAccountStatus.Read(Change(missingLedger,"limit_bytes",500)) is {UsedBytes:null,LimitBytes:500},"missing-ledger-keeps-finite-cap");
+Reject(()=>MacLegacyAccountStatus.Read(Change(missingLedger,"account_status","limit_reached")),"missing-ledger-not-exhausted");
 var basic=Read(Body());Check(basic.ConfirmedBytes==10&&basic.PendingBytes==4&&basic.LimitBytes==100,"independent-confirmed-pending-and-limit");
 foreach(var (wire,number) in new[]{("1.0",1L),("1e0",1L),("100e-2",1L),("9007199254740993",9007199254740993L),("9223372036854775807.0",long.MaxValue),("9.223372036854775807e18",long.MaxValue),("0e9999999999999999999999999",0L),("-0",0L)}){
  using var d=JsonDocument.Parse(wire);Check(PanelAccount2.Integer(d.RootElement)==number,"exact-mathematical-int64-"+wire);

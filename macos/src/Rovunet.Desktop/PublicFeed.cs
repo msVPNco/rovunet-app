@@ -7,8 +7,7 @@ using Rovunet.Core;
 
 namespace Rovunet.Desktop;
 
-// منابع عمومی شخص ثالث. هیچ دانلودی بدون اقدام صریح کاربر انجام نمی‌شود
-// و هیچ پروفایل قبلی هنگام خطا حذف نمی‌شود.
+// A saved public subscription may refresh on open. New sources still require user selection.
 public static class PublicFeed
 {
     public sealed record Preset(string Key, string Name, string Url, bool Expand);
@@ -45,11 +44,12 @@ public static class PublicFeed
     public static string DisplayName(string url)=>SourceKey(url) switch{"mahsa"=>L.Text("MAC_SOURCE_MAHSA"),"anonymous"=>L.Text("MAC_SOURCE_ANONYMOUS"),"patterniha"=>L.Text("MAC_SOURCE_PATTERNIHA"),"rovunet"=>"Rovunet Free",_=>""};
     public static async Task<SubscriptionClient.Payload> Fetch(string url,CancellationToken cancellation=default,int proxyPort=0,Func<Uri,int,CancellationToken,Task<SubscriptionClient.Payload>>? download=null)
     {
-        string key=SourceKey(url);var preset=key=="patterniha" ? new Preset("patterniha","Patterniha",PatternihaUrl,false) : Presets.SingleOrDefault(p=>p.Key==key)??throw new SafeError("FETCH_FAILED");
+        string key=SourceKey(url);
         if(key=="rovunet")
             return await RovunetFreeCatalog.Fetch((uri, stop, port)=>download==null
                 ? SubscriptionClient.Fetch(uri,port,cancellation:stop)
                 : download(uri,port,stop),cancellation,proxyPort);
+        var preset=key=="patterniha" ? new Preset("patterniha","Patterniha",PatternihaUrl,false) : Presets.SingleOrDefault(p=>p.Key==key)??throw new SafeError("FETCH_FAILED");
         // Map legacy identity before the first request. Keep the caller's stored
         // subscription URI/ID for merging; never contact Hiddify or ads_url.
         var uri=new Uri(preset.Url);
@@ -77,7 +77,13 @@ public static class PublicFeed
                     string link=item.GetProperty("config").GetString()?.Trim()??"";
                     if(link.Length==0||link.Contains('\r')||link.Contains('\n'))throw new SafeError("MAC_MAHSA_DECODE_FAILED");
                     if(!links.Add(link))continue;
-                    bool reviewable=reviewTlsRejections && (link.StartsWith("ss://",StringComparison.OrdinalIgnoreCase) || link.StartsWith("vless://",StringComparison.OrdinalIgnoreCase) || link.StartsWith("vmess://",StringComparison.OrdinalIgnoreCase));
+                    // All recognized proxy schemes use the same explicit review.
+                    // An unsupported option or TLS request can then be shown
+                    // without granting trust. Malformed feed structures and
+                    // unknown schemes still fail the complete refresh.
+                    int separator=link.IndexOf("://",StringComparison.Ordinal);
+                    bool reviewable=reviewTlsRejections&&separator is >0 and <20&&link[..separator].ToLowerInvariant() is
+                        "ss" or "vless" or "vmess" or "trojan" or "hy2" or "hysteria2" or "tuic" or "anytls" or "trusttunnel" or "wireguard";
                     if(!reviewable){
                         var review=ImportReview.Read(link);
                         if(review.Rejected>0||review.Profiles.Count!=1||!review.Profiles[0].CanConnect)

@@ -5,8 +5,45 @@ namespace Rovunet.Platform;
 
 public sealed record StatusReceipt(DateTimeOffset Received,DateTimeOffset? ServerDate,string Session="",long Tick=0);
 
+public sealed record DonationItem(string Item,string Donation,DateTimeOffset? Expires,long? Used,DateTimeOffset? Sample,DateTimeOffset? Created=null);
+public sealed record DonationReading(DateTimeOffset? Created,long Used,DateTimeOffset Sample);
+
+// Park user-owned customisations in the encrypted store. The shelf is
+// outside Profiles and is never enumerated by the engine or selection code.
+public sealed record RetiredEdit(Profile Row,bool Pinned,string? Original,string? OriginalName,bool Referenced)
+{
+    public override string ToString()=>"RetiredEdit(redacted)";
+}
+public sealed record RefreshReceipt(DateTimeOffset At,DateTimeOffset? Server,string Digest,int Added,int Changed,int Removed,string Reason);
+
 public sealed class AppState
 {
+    public Dictionary<string,RetiredEdit> RetiredEdits {get;set;}=[];
+    public bool RetiredLayer(Profile row){
+        if(!ChainProfiles.IsChain(row.Raw)||RetiredEdits.Count==0)return false;
+        try{return ChainProfiles.Read(row.Raw).Layers.Any(layer=>RetiredEdits.ContainsKey(layer.Id));}
+        catch{return true;}
+    }
+
+    public Dictionary<string,DonationItem> DonationPaths {get;set;}=[];
+    public Dictionary<string,DonationReading> DonationReadings {get;set;}=[];
+
+    // Encrypted checkpoints outlive a removed path. A publisher can replace
+    // all path IDs in one donation; only a newer creation is a renewal.
+    public void ObserveDonation(DonationItem item)
+    {
+        if(DonationReadings.TryGetValue(item.Donation,out var old)){
+            if(old.Created!=null&&(item.Created==null||item.Created<old.Created))throw new SafeError("ROVUNET_FREE_UNVERIFIED");
+            if(old.Created==null||item.Created==old.Created){
+                if(item.Sample==null||item.Used==null||item.Sample<old.Sample||item.Used<old.Used||
+                    item.Sample==old.Sample&&item.Used!=old.Used)throw new SafeError("ROVUNET_FREE_UNVERIFIED");
+            }
+        }
+        if(item is { Sample:{} at,Used:{} count })DonationReadings[item.Donation]=new(item.Created,count,at);
+    }
+    public Dictionary<string,RefreshReceipt> Refreshes {get;set;}=[];
+    public HashSet<string> ScheduledSources {get;set;}=[];
+    public HashSet<string> SkipRefreshOnOpen {get;set;}=[];
     public List<Profile> Profiles {get;set;}=[];
     public Dictionary<string,StatusReceipt> StatusReceipts {get;set;}=[];
     public Dictionary<string,PanelAccountCheckpoint> PanelAccounts2 {get;set;}=[];
@@ -83,19 +120,39 @@ public sealed record GroupUndo(string Id,string Name,string NewGroup);
 public static class SubscriptionMerge
 {
     // Work on a copy; the caller saves encrypted state before installing this result.
-    public static AppState Apply(AppState previous,Uri uri,IReadOnlyList<Profile> imported,string requestedName,SubscriptionUsage20? usage,string safeProviderName="",string? stableSource=null)
+    public static AppState Apply(AppState previous,Uri uri,IReadOnlyList<Profile> imported,string requestedName,SubscriptionUsage20? usage,string safeProviderName="",string? stableSource=null,bool confirmedEmpty=false)
     {
-        if(imported.Count==0)throw new SafeError("NO_SUPPORTED_IMPORT");
+        if(imported.Count==0&&!confirmedEmpty)throw new SafeError("NO_SUPPORTED_IMPORT");
         var next=previous.Copy();string source=stableSource??previous.Subscriptions.FirstOrDefault(s=>s.Url==uri.AbsoluteUri)?.Id??Importer.Fingerprint(uri.AbsoluteUri);
         var subscription=next.Subscriptions.FirstOrDefault(s=>s.Id==source);
         string name=requestedName.Trim().Length>0?requestedName.Trim():subscription?.Name.Length>0?subscription.Name:safeProviderName.Length>0?safeProviderName:uri.IdnHost;
         if(name.Length>120||name.Any(char.IsControl))throw new SafeError("CORE_NAME_INVALID");
-        var old=next.Profiles.Where(p=>p.SourceId==source).GroupBy(p=>p.ItemId.Length>0?p.ItemId:Importer.Fingerprint(p.Raw)).ToDictionary(g=>g.Key,g=>g.First());
+        if(confirmedEmpty&&subscription==null)throw new SafeError("NO_SUPPORTED_IMPORT");
+        var priorRows=next.Profiles.Where(p=>p.SourceId==source).ToList();
+        if(priorRows.GroupBy(p=>p.Id).Any(g=>g.Count()>1)||priorRows.Any(row=>next.Profiles.Any(p=>p.Id==row.Id&&p.SourceId!=source)))
+            throw new SafeError("LAB_PARTIAL");
+        // Preserve historical item keys and migrate an unlabeled URI only on an unambiguous match.
+        var groups=priorRows.GroupBy(p=>p.ItemId.Length>0?p.ItemId:Importer.Fingerprint(p.Raw)).ToList();
+        if(groups.Any(g=>g.Count()>1))throw new SafeError("LAB_PARTIAL");
+        var old=groups.ToDictionary(g=>g.Key,g=>g.Single());
+        static string Stable(string raw)=>Importer.Fingerprint(raw.Contains("://")?raw.Split('#')[0]:raw);
+        var ambiguous=imported.Where(row=>row.ItemId.Length==0).GroupBy(row=>Stable(row.Raw)).Where(g=>g.Count()>1).Select(g=>g.Key).ToHashSet();
+        var seen=new HashSet<string>(StringComparer.Ordinal);
         var fresh=new List<Profile>();
         foreach(var item in imported){
             var p=JsonSerializer.Deserialize<Profile>(JsonSerializer.Serialize(item))!;
             p.SourceId=source;p.CollectionId="sub:"+source;p.CollectionName=name;
-            if(p.ItemId.Length==0)p.ItemId=Importer.Fingerprint(p.Raw);
+            if(p.ItemId.Length==0){
+                var match=priorRows.Where(row=>Stable(next.OverrideSources.GetValueOrDefault(row.Id,row.Raw))==Stable(p.Raw)).ToArray();
+                if(ambiguous.Contains(Stable(p.Raw))||match.Length>1){
+                    var exact=match.Where(r=>next.OverrideSources.GetValueOrDefault(r.Id,r.Raw)==p.Raw).ToArray();
+                    if(exact.Length==0&&match.Length>0)throw new SafeError("LAB_PARTIAL");
+                    match=exact;
+                }
+                if(match.Length>1)throw new SafeError("LAB_PARTIAL");
+                p.ItemId=match.Length==1?(match[0].ItemId.Length>0?match[0].ItemId:Importer.Fingerprint(match[0].Raw)):ambiguous.Contains(Stable(p.Raw))?Importer.Fingerprint(p.Raw):Stable(p.Raw);
+            }
+            if(!seen.Add(p.ItemId))throw new SafeError("LAB_PARTIAL");
             if(old.TryGetValue(p.ItemId,out var prior)){
                 bool edited=next.OverrideSources.TryGetValue(prior.Id,out var baseline);
                 if(!MacProfileEditing.SameFeedEndpoint(baseline??prior.Raw,p)){
@@ -112,16 +169,55 @@ public static class SubscriptionMerge
             if(!old.ContainsKey(p.ItemId))p.Id=Guid.NewGuid().ToString("N");
             fresh.Add(p);
         }
-        next.Profiles.RemoveAll(p=>p.SourceId==source);next.Profiles.AddRange(fresh);
-        next.Subscriptions.RemoveAll(s=>s.Id==source);next.Subscriptions.Add(new(){Id=source,Url=uri.AbsoluteUri,Name=name,Usage=usage??subscription?.Usage,StatusBody=subscription?.StatusBody??""});
+        foreach(var row in fresh.Where(row=>priorRows.Any(old=>old.Id==row.Id&&old.Raw!=row.Raw))){
+            next.Measurements.Remove(row.Id);next.QuickMeasurements.Remove(row.Id);
+        }
+        // Preserve the card position and the user's ping order, even when
+        // a signed donation catalog shuffles its items on each download.
+        if(priorRows.Count==0)next.Profiles.AddRange(fresh);
+        else{
+            var replacements=fresh.ToDictionary(p=>p.Id);
+            var merged=new List<Profile>(next.Profiles.Count+fresh.Count);
+            foreach(var row in next.Profiles){
+                if(row.SourceId!=source)merged.Add(row);
+                else if(replacements.Remove(row.Id,out var current))merged.Add(current);
+                if(ReferenceEquals(row,priorRows[^1]))merged.AddRange(replacements.Values);
+            }
+            next.Profiles=merged;
+        }
+        if(subscription==null)next.Subscriptions.Add(new(){Id=source,Url=uri.AbsoluteUri,Name=name,Usage=usage});
+        else{subscription.Url=uri.AbsoluteUri;subscription.Name=name;subscription.Usage=usage??subscription.Usage;}
         var ids=next.Profiles.Select(p=>p.Id).ToHashSet();
-        foreach(string id in next.OverrideSources.Keys.Where(k=>!ids.Contains(k)).ToArray()){next.OverrideSources.Remove(id);next.OverrideNames.Remove(id);}
-        foreach(var retired in old.Values.Where(row=>!ids.Contains(row.Id))){
+        Retire(next,old.Values.Where(row=>!ids.Contains(row.Id)).ToList());
+        if(next.SelectedId.Length>0&&!ids.Contains(next.SelectedId))next.SelectedId="";
+        return next;
+    }
+
+    public static void Retire(AppState next,IReadOnlyCollection<Profile> retiredRows){
+        var removed=retiredRows.Select(row=>row.Id).ToHashSet();
+        next.Profiles.RemoveAll(p=>removed.Contains(p.Id));
+        if(removed.Contains(next.SelectedId))next.SelectedId="";
+        if(removed.Count==0)return;
+        var references=new HashSet<string>();
+        foreach(var chain in next.Profiles.Where(p=>ChainProfiles.IsChain(p.Raw))){
+            try{foreach(var part in ChainProfiles.Read(chain.Raw).Layers)references.Add(part.Id);}
+            catch{continue;}
+        }
+        foreach(var retired in retiredRows){
+            bool locked=retired.BlockReason.Length>0;
+            if(ProfileEditing.IsNative(retired.Raw)){
+                try{locked|=Importer.Fields(retired.Raw)[34]=="0";}catch{locked=true;}
+            }
+            if(next.Pinned.Contains(retired.Id)||next.OverrideSources.ContainsKey(retired.Id)||locked||references.Contains(retired.Id))
+                next.RetiredEdits[retired.Id]=new(retired,next.Pinned.Contains(retired.Id),next.OverrideSources.GetValueOrDefault(retired.Id),
+                    next.OverrideNames.GetValueOrDefault(retired.Id),references.Contains(retired.Id));
+            next.OverrideSources.Remove(retired.Id);next.OverrideNames.Remove(retired.Id);
+            next.DonationPaths.Remove(retired.Id);next.GroupUndo.Remove(retired.Id);
+            if(next.Scan?.ProfileId==retired.Id)next.Scan=null;
+            next.EarlierScans.RemoveAll(x=>x.ProfileId==retired.Id);
             next.Pinned.Remove(retired.Id);next.SlipCertificates.Remove(retired.Id);next.TlsExceptions.Remove(retired.Id);next.Measurements.Remove(retired.Id);next.QuickMeasurements.Remove(retired.Id);next.LastConnected.Remove(retired.Id);
             foreach(var key in next.PreferredPaths.Where(pair=>pair.Value==retired.Id).Select(pair=>pair.Key).ToArray())next.PreferredPaths.Remove(key);
         }
-        if(next.SelectedId.Length>0&&!ids.Contains(next.SelectedId))next.SelectedId="";
-        return next;
     }
 }
 

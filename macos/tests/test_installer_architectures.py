@@ -18,6 +18,16 @@ class InstallerArchitectures(unittest.TestCase):
         self.assertEqual(root.find('pkg-ref/must-close/app').get('id'),'org.rovunet.macos.development')
         self.assertIsNone(root.find('installation-check'))
 
+    def test_package_version_matches_application(self):
+        import plistlib
+        info=plistlib.loads((ROOT/'packaging/Info.plist').read_bytes())
+        version=ET.parse(ROOT/'Directory.Build.props').findtext('.//Version')
+        for rid in installer.ARCHITECTURES:
+            root=ET.fromstring(installer.distribution((ROOT/'packaging/app-installer/Distribution.xml').read_bytes(),rid))
+            self.assertIn(version.replace('-beta.',' Beta '),root.findtext('title'))
+            self.assertEqual(root.find('product').get('version'),info['CFBundleVersion'])
+            self.assertEqual(root.find('pkg-ref').get('version'),info['CFBundleVersion'])
+
     def test_unknown_architecture_is_not_packaged(self):
         with self.assertRaises(KeyError):installer.distribution((ROOT/'packaging/app-installer/Distribution.xml').read_bytes(),'osx-unknown')
 

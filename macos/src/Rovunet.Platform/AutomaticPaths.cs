@@ -17,6 +17,21 @@ public static class AutomaticPathPolicy
         var values=samples.ToArray();
         return values.Length==3&&values.All(value=>value>0)?values.Select(value=>value!.Value).Order().ElementAt(1):null;
     }
+    // Randomise donors before routes. Each group gets a first attempt before a
+    // second route of the same quality. A TCP-only result cannot prove health.
+    public static List<Profile> DonationOrder(IEnumerable<Profile> rows,Func<Profile,string> donation,
+        Func<Profile,int> health,Random random)
+    {
+        var order=new List<Profile>();
+        foreach(var tier in rows.GroupBy(health).OrderBy(g=>g.Key)){
+            var groups=tier.GroupBy(donation).Select(g=>g.ToArray()).ToArray();
+            random.Shuffle(groups);
+            foreach(var group in groups)random.Shuffle(group);
+            for(int i=0;i<groups.Max(g=>g.Length);i++)
+                foreach(var group in groups)if(i<group.Length)order.Add(group[i]);
+        }
+        return order;
+    }
     public static bool CanProbeTogether(Profile first,Profile second)=>
         !(IsWireGuard(first)&&IsWireGuard(second));
     static bool IsWireGuard(Profile p)=>p.Protocol is "WireGuard" or "AmneziaWG"||
@@ -36,6 +51,7 @@ public interface IAutomaticPathSession
 public interface IAutomaticPathHost
 {
     IReadOnlyList<Profile> Members(string collection);
+    List<Profile>? OrderDonations(List<Profile> eligible)=>null;
     string NetworkStamp {get;}
     bool Visible {get;}
     long NowMs {get;}
@@ -56,6 +72,7 @@ public sealed class AutomaticPathController(IAutomaticPathHost host)
         var members=host.Members(key).Where(p=>AutomaticPathPolicy.Collection(p)==key&&p.Id!=excluding&&
             p.CanConnect&&p.Protocol!="DoH · DNS only").ToList();
         if(members.Count==0)return [];
+        if(host.OrderDonations(members) is {} fair)return fair.Take(AutomaticPathPolicy.MaxCandidates).ToList();
         int offset=cursor%members.Count;
         var next=members.Skip(offset).Concat(members.Take(offset)).Take(AutomaticPathPolicy.MaxCandidates).ToList();
         cursor=(offset+next.Count)%members.Count;

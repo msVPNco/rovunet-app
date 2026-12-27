@@ -1,3 +1,20 @@
+## Beta 35 acceptance still pending
+
+- Wait for the owner's new panel deployment. Check signed meter samples shared across one donation, null expiry, exhaustion with source retirement, and failure recovery on the live VPS.
+- Validate a login on a separate user account, actual sleep and shutdown, and a long-lived WebSocket across a physical route change. Do not disrupt a working session to gather this evidence.
+- Validate the Intel package and both hosted builds once authorized. Hold public distribution until then.
+
+## Follow-up acceptance
+
+The read-only proxy authorization test now runs in a locally signed Mac app. Keep interactive SCPreferences write/restore, live utun, physical shutdown, and an actual network handover as separate acceptance checks. A successful authorization round trip does not verify them.
+
+## Local arm64 review · 2026-12-27
+
+- Recheck a real shutdown with an active session in a disposable macOS guest. Validate authorized proxy recovery, sleep, forced stop, network change, split routes, DNS leaks and fail-closed behavior there.
+- Record actual utun MTU and selected route in that guest, including a direct negative control, before using any value. The offline selection tests have no production side effects.
+- Check Intel, signed distribution, official private build inputs and live Free, resolver and OpenVPN endpoints separately. Recheck native VoiceOver and interaction with a fully expanded 500-path list. Track the remaining UI timer gaps and animation CPU.
+- [Evidence and remaining limitations](LOCAL-MAC-FA.md).
+
 # Remaining work — 0.1.7 Beta 1
 
 All original requests, origins, priorities, dependencies, acceptance criteria and next steps are retained individually in TASK-REGISTRY.json and the two tables in WORK-STATUS-FA.md. Nothing was dropped because it was absent from the new attachment.

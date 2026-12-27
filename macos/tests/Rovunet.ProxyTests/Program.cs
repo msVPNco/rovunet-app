@@ -31,6 +31,7 @@ prefs.FailCommit=true;try{new SystemProxyLease(prefs,journal).Start(18083,10811)
 string root=Path.Combine(Path.GetFullPath(args.FirstOrDefault()??"artifacts"),"proxy-private-"+Guid.NewGuid().ToString("N"));using(var ownership=new PrivateProxyJournal(root,new Vault())){Reject(()=>{using var duplicate=new PrivateProxyJournal(root,new Vault());},"second-instance-cannot-own-same-proxy-journal");}
 SafeDiagnostics.Record("import-review","MAC_OPTION_NOT_READY","mport");SafeDiagnostics.Record("import-review","UNEXPECTED_ERROR","vless://private-secret@server.example.invalid");string report=SafeDiagnostics.Json("fixture","error",false,true,false);Check(report.Contains("mport")&&!report.Contains("private-secret")&&!report.Contains("server.example.invalid"),"diagnostics-redact-sensitive-argument");
 SafeDiagnostics.Error("HOME","UNEXPECTED_ERROR",new InvalidOperationException("private-secret server.example.invalid"));report=SafeDiagnostics.Json("fixture","error",false,true,false);Check(report.Contains("InvalidOperationException")&&!report.Contains("private-secret")&&!report.Contains("server.example.invalid"),"exception-type-recorded-without-exception-message");
+Console.WriteLine($"Proxy isolated: {checks} checks, {failures} failures");
 if(OperatingSystem.IsMacOS()){
     await NativePreferencesFixture.Run(Check);
     NativeTestApplication.Initialize();

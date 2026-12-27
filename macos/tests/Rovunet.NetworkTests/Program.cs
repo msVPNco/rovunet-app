@@ -13,6 +13,10 @@ using Runtime=Rovunet.Agent.Runtime;
 EnginePaths.Root=Path.GetFullPath(args[0]);string output=Path.GetFullPath(args[1]);Directory.CreateDirectory(output);
 int checks=0,failures=0;var rows=new List<object>();
 void Check(bool passed,string name){checks++;if(!passed){failures++;Console.WriteLine("FAIL "+name);}rows.Add(new{name,passed});}
+Check(!await Runtime.CheckPayload(new ByteArrayContent([]),CancellationToken.None),"empty-200-is-not-traffic");
+Check(!HttpsProbeBody.ExpectedNoContent(new Uri("https://example.invalid/"),HttpStatusCode.NoContent),"unexpected-204-rejected");
+Check(HttpsProbeBody.ExpectedNoContent(new Uri("https://example.invalid/generate_204"),HttpStatusCode.NoContent),"expected-204-allowed");
+Check(!HttpsProbeBody.ExpectedNoContent(new Uri("https://example.invalid/generate_204"),HttpStatusCode.ResetContent),"reset-not-accepted");
 int Port(){var l=new TcpListener(IPAddress.Loopback,0);l.Start();int p=((IPEndPoint)l.LocalEndpoint).Port;l.Stop();return p;}
 async Task Respond(TcpListener listener,CancellationToken ct,bool tls=false)
 {
@@ -51,6 +55,7 @@ try {
     await Task.Delay(200);
     using(var direct=new HttpClient(new SocketsHttpHandler{UseProxy=false}){Timeout=TimeSpan.FromSeconds(3)})Check(await direct.GetStringAsync("http://127.0.0.1:"+httpPort+"/")=="Rovunet fixture data","controlled-http-fixture-ready");
     var started=await runtime.Connect(profile,false,CancellationToken.None);Check(started.State=="connected"&&!started.Verified,"manual-connect-without-probe");Check(stages.Contains("engine-started"),"engine-start-distinct-from-ready");
+    await LocalHttps.Exercise(started.HttpPort,Check);
     using var client=new HttpClient(new SocketsHttpHandler{Proxy=new WebProxy("http://127.0.0.1:"+started.HttpPort),UseProxy=true,AllowAutoRedirect=false}){Timeout=TimeSpan.FromSeconds(8)};
     Check(await client.GetStringAsync("http://127.0.0.1:"+httpPort+"/")=="Rovunet fixture data","http-body-through-real-vless");
     using var socks=new HttpClient(new SocketsHttpHandler{Proxy=new WebProxy("socks5://127.0.0.1:"+started.SocksPort),UseProxy=true,AllowAutoRedirect=false}){Timeout=TimeSpan.FromSeconds(8)};

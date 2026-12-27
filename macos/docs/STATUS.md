@@ -1,3 +1,16 @@
-undefined
+## macOS 0.2.1 Beta 35 · local candidate
+
+Build 0.1.7.35 is for local Apple Silicon review. It includes the earlier shutdown, disconnect and latency work, offline country labels, source-scoped startup refresh, and per-row shared balances. The installed TUN helper and routing policy are unchanged. GitHub builds, VPS acceptance of new quota-only donations, tagging and public release are deferred. See [the review notes](BETA35-FA.md).
+
+## Local arm64 follow-up to 2a516af
+
+The unresponsive probe case now exits through one shared stop operation. The tray hides the ordinary window and does not veto OS shutdown. A signed test app passed the proxy authorization round trip on the Mac that returned -60008 under the command-line host. This establishes only read access and session transfer. No authorization policy or production TUN helper was changed.
+
+# macOS local review · 2026-12-27
+
+Apple Silicon, local only. The shutdown regression reproduced with the original assemblies. The revised window accepts OS shutdown and still hides on a normal close when configured. Managed Release outputs were built without owner keys. Installed software and GitHub were left unchanged. This branch is not cleared for distribution. See [the Persian report](LOCAL-MAC-FA.md).
+
+V2 subscription rotation on an existing panel now waits for fresh account status. Ten local checks cover early responses, retry, encrypted persistence and a second verified account. The separate Linux panel QA was not run.
+
 ## Beta 34 approved Design Review 02 revision (candidate)
 The owner confirmed the supplied offline HTML reference (Android Code 70), including an explicit wide-window Connect override. The compact home uses fixed lower Add/Connect controls, a 420 DIP default, a 320 DIP minimum, and a 760 DIP adaptive breakpoint. Wide content preserves a 360–440 DIP portrait pane, draws real sampled network rates in a secondary pane, and moves the sole Connect action to the physical right at 80 DIP. No synthetic traffic or new Free credentials. The prior exact candidate passed both architecture managed/native fixtures and Intel DMG validation; the ARM signing attempt encountered runner timestamp skew and its queued retry was cancelled. This changed source requires a fresh two-architecture CI run. No publication.

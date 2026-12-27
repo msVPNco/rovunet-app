@@ -17,14 +17,15 @@ using Rovunet.Core;
 using Rovunet.Desktop;
 using Rovunet.Platform;
 
-if(!OperatingSystem.IsMacOS()||args.Length!=1)return 2;
-NativeCheck.Output=Path.GetFullPath(args[0]);Directory.CreateDirectory(NativeCheck.Output);
+if(!OperatingSystem.IsMacOS()||args.Length is <1 or >2)return 2;
+NativeCheck.DisconnectCase=args.Contains("--disconnect");NativeCheck.Large=args.Length==2&&args[1]=="--burst500";NativeCheck.Stress=args.Length==2&&args[1]=="--stress";NativeCheck.ShutdownCase=args.Length==2&&args[1]=="--quit";NativeCheck.Burst=NativeCheck.Large||NativeCheck.Stress||args.Length==2&&args[1]=="--burst";NativeCheck.Output=Path.GetFullPath(args[0]);Directory.CreateDirectory(NativeCheck.Output);
 return AppBuilder.Configure<NativeCheck>().UsePlatformDetect()
     .With(new AvaloniaNativePlatformOptions{RenderingMode=[AvaloniaNativeRenderingMode.OpenGl,AvaloniaNativeRenderingMode.Software]})
     .StartWithClassicDesktopLifetime(args);
 
 sealed class NativeCheck:Application
 {
+    public static bool DisconnectCase,Burst,ShutdownCase,Stress,Large;
     public static string Output="";
     static readonly BindingFlags Fields=BindingFlags.Instance|BindingFlags.NonPublic;
     public override void Initialize(){
@@ -34,17 +35,153 @@ sealed class NativeCheck:Application
     public override void OnFrameworkInitializationCompleted(){
         if(ApplicationLifetime is IClassicDesktopStyleApplicationLifetime life){
             var seed=new AppState{Language="fa",Theme="dark",Expanded=new(){{"ui-fixture",true}},CloseToTray=false,WindowWidth=560,WindowHeight=680};
-            for(int i=0;i<24;i++){
+            for(int i=0;i<(Large?500:Burst?120:24);i++){
                 var p=Importer.Single("vless://00000000-0000-4000-8000-000000000001@fixture.invalid:443?security=tls#"+Uri.EscapeDataString("کانفیگ آزمایشی با عنوان طولانی برای اندازه‌گیری حرکت نوشته‌ها در پنجرهٔ مک "+i));
+                if(Burst){p.CountryCode=(i%5) switch {0=>"US",1=>"DE",2=>"FR",3=>"CA",_=>""};p.Name="مسیر آزمایشی "+(i+1);p.ItemId=i.ToString();}
                 p.CollectionId="ui-fixture";p.CollectionName="آزمایش رابط";seed.Profiles.Add(p);
             }
             seed.SelectedId=seed.Profiles[0].Id;
-            var window=new MainWindow(seed,true){Title="Rovunet · آزمون رابط"};
-            life.MainWindow=window;window.Opened+=async(_,_)=>{
-                try{await Run(window,seed);life.Shutdown(0);}catch(Exception e){Console.Error.WriteLine(e.GetBaseException().GetType().Name+": "+e.GetBaseException().Message);life.Shutdown(1);}
+            var window=new MainWindow(seed,true,testProbe:Burst?Sample:null){Title="Rovunet · آزمون رابط"};
+            bool initialized=false;life.MainWindow=window;window.Opened+=async(_,_)=>{if(initialized)return;initialized=true;
+                try{if(ShutdownCase){ShutdownCase=false;
+                    await Task.Delay(150);
+                    var close=typeof(Window).GetMethod("OnClosing",Fields)!;
+                    seed.CloseToTray=true;
+                    var tray=new TrayIcon();
+                    typeof(MainWindow).GetField("tray",Fields)!.SetValue(window,tray);
+                    bool Cancelled(WindowCloseReason reason){
+                        var e=(WindowClosingEventArgs)Activator.CreateInstance(typeof(WindowClosingEventArgs),
+                            BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public,null,[reason,false],null)!;
+                        close.Invoke(window,[e]);return e.Cancel;
+                    }
+                    bool hide=Cancelled(WindowCloseReason.WindowClosing)&&!window.IsVisible;
+                    window.Show();await Task.Delay(150);
+                    bool blocked=Cancelled(WindowCloseReason.OSShutdown);
+                    Console.WriteLine(JsonSerializer.Serialize(new{redButtonHides=hide,shutdownBlocked=blocked}));
+                    if(blocked||!hide)throw new Exception("shutdown behavior");
+                    if(!life.TryShutdown())throw new Exception("application quit cancelled");
+                    return;
+                }
+                if(DisconnectCase)await TestDisconnect(window,seed);else if(Burst)await RunBurst(window,seed);else await Run(window,seed);life.Shutdown(0);}catch(Exception e){typeof(MainWindow).GetField("exiting",Fields)!.SetValue(window,true);Console.Error.WriteLine(e.GetBaseException().GetType().Name+": "+e.GetBaseException().Message);life.Shutdown(1);}
             };
         }
         base.OnFrameworkInitializationCompleted();
+    }
+    static async Task TestDisconnect(MainWindow w,AppState seed){
+        var type=typeof(MainWindow);
+        object? Call(string name,params object?[] args)=>type.GetMethod(name,Fields)!.Invoke(w,args);
+        void Set(string name,object value)=>type.GetField(name,Fields)!.SetValue(w,value);
+        long Epoch()=>(long)type.GetField("networkEpoch",Fields)!.GetValue(w)!;
+        long before=Epoch();
+        for(int i=0;i<32;i++)Call("OnNetworkChange",null,EventArgs.Empty);
+        await Dispatcher.UIThread.InvokeAsync(()=>{},DispatcherPriority.Background);
+        long updates=Epoch()-before;
+        // A pipe peer consumes the request, never acknowledges it and needs time
+        // to unwind after EOF. No profiles, helper or network access.
+        using var worker=Process.Start(new ProcessStartInfo("/bin/sh"){
+            UseShellExecute=false,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,
+            ArgumentList={"-c","/bin/cat >/dev/null; /bin/sleep 0.8"}
+        })!;
+        var agent=(AgentClient)Activator.CreateInstance(typeof(AgentClient),Fields,null,[worker],null)!;
+        Set("client",agent);Set("activeId",seed.SelectedId);Set("state",new AgentReply{State="connected",Verified=true});
+        var probe=agent.Send(new(){Action="probe"});
+        await Task.Delay(60);
+        var clock=Stopwatch.StartNew();
+        int ticks=0;
+        var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(30)};
+        timer.Tick+=(_,_)=>ticks++;timer.Start();
+        using var rescue=new CancellationTokenSource();
+        var watchdog=Task.Run(async()=>{
+            try{await Task.Delay(3500,rescue.Token);worker.StandardInput.Close();}
+            catch(OperationCanceledException){}
+        });
+        var stop=(Task)Call("DisconnectCore")!;
+        bool cleared=(string?)Call("ConnectionStatusKey")=="DISCONNECTING";
+        bool shared=ReferenceEquals(stop,Call("DisconnectCore"));
+        await stop;timer.Stop();rescue.Cancel();await watchdog;
+        try{await probe;}catch(SafeError){}
+        long elapsed=clock.ElapsedMilliseconds;
+        bool detached=type.GetField("client",Fields)!.GetValue(w)==null;
+        Console.WriteLine(JsonSerializer.Serialize(new{elapsed,ticks,updates,cleared,detached,shared}));
+        if(elapsed>=2600||ticks<6||updates!=1||!cleared||!detached||!shared)throw new Exception("stop stalled or repeated network invalidation");
+        Call("OnNetworkChange",null,EventArgs.Empty);
+        await Dispatcher.UIThread.InvokeAsync(()=>{},DispatcherPriority.Background);
+        if(Epoch()!=before+2)throw new Exception("subsequent change was lost");
+        Set("exiting",true);
+        Call("OnNetworkChange",null,EventArgs.Empty);
+        await Dispatcher.UIThread.InvokeAsync(()=>{},DispatcherPriority.Background);
+        if(Epoch()!=before+2)throw new Exception("network event handled after exit");
+    }
+    static async Task<Measurement> Sample(Profile profile,bool quick,CancellationToken cancel){
+        int i=int.Parse(profile.ItemId);
+        await Task.Delay((i%4) switch{0=>8,1=>12,2=>50,_=>80},cancel);
+        bool ok=i%2==0;
+        return new(false,ok?25+i:0,DateTimeOffset.UtcNow,"tcp",ok?1:0,1);
+    }
+    static async Task RunBurst(MainWindow w,AppState seed){
+        var mw=typeof(MainWindow);
+        object? Call(string n,params object?[] args)=>mw.GetMethod(n,Fields)!.Invoke(w,args);
+        await Task.Delay(350);
+        if(Stress){
+            var scroller=(ScrollViewer)mw.GetField("homeScroll",Fields)!.GetValue(w)!;
+            var test=w.GetVisualDescendants().OfType<Button>().Single(b=>b.Name=="CollectionTest");
+            test.Focus();
+            var round=(Task)Call("TestCollection",seed.Profiles,1,true,false)!;
+            scroller.Offset=new(0,460);
+            await Task.Delay(45);
+            if(!test.IsEnabled||!test.IsFocused||scroller.Offset.Y<300)throw new Exception("test focus or scroll changed");
+            Call("StopCollectionTest");await round;
+            Call("SetCountryFilter","US,DE");
+            await Task.Delay(90);
+            int count=w.GetVisualDescendants().OfType<Border>().Count(b=>b.Name=="PathCard");
+            if(count!=48)throw new Exception("filter scope "+count);
+            Call("SetCountryFilter","");
+            await Task.Delay(120);
+            scroller.Offset=default;
+        }
+        long prev=Stopwatch.GetTimestamp();double max=0;
+        var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(16)};
+        void Tick(){long now=Stopwatch.GetTimestamp();max=Math.Max(max,Stopwatch.GetElapsedTime(prev,now).TotalMilliseconds);prev=now;}
+        timer.Tick+=(_,_)=>Tick();timer.Start();
+        var watch=Stopwatch.StartNew();
+        var task=(Task)Call("TestCollection",seed.Profiles,1,true,false)!;
+        await task; Tick();watch.Stop();timer.Stop();
+        var state=(AppState)mw.GetField("data",Fields)!.GetValue(w)!;
+        if(state.QuickMeasurements.Count!=(Large?500:120))throw new InvalidOperationException("row count");
+        await Task.Delay(350);
+        using var img=new RenderTargetBitmap(new PixelSize((int)w.Bounds.Width,(int)w.Bounds.Height),new Vector(96,96));
+        img.Render(w);img.Save(Path.Combine(Output,"burst.png"),PngBitmapEncoderOptions.Default);
+        Console.WriteLine(JsonSerializer.Serialize(new{elapsed=watch.ElapsedMilliseconds,maxTickGapMs=max,attempted=state.QuickMeasurements.Count,passed=state.QuickMeasurements.Values.Count(m=>m.Passes>0)}));
+        if(Large){
+            var before=w.GetVisualDescendants().OfType<Border>().Count(b=>b.Name=="PathCard");
+            var more=w.GetVisualDescendants().OfType<Button>().First(b=>b.Name=="ShowMoreCountryPaths");
+            more.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            await Task.Delay(200);
+            int after=w.GetVisualDescendants().OfType<Border>().Count(b=>b.Name=="PathCard");
+            if(before>61||after<=before||state.QuickMeasurements.Count!=500)throw new Exception("incomplete large queue");
+            Console.WriteLine($"PASS visible {before} to {after}, measured all 500");
+        }
+        if(Stress){
+            // Gallery only. No agent, routes, user data or network requests.
+            w.Width=1120;w.Height=860;
+            string selected=seed.SelectedId;
+            var now=DateTimeOffset.UtcNow;
+            state.Measurements[selected]=new(true,64,now,"https",1,1);
+            Call("MarkSample",selected,state.Measurements[selected]);
+            mw.GetField("activeId",Fields)!.SetValue(w,selected);
+            mw.GetField("state",Fields)!.SetValue(w,new AgentReply{State="connected",Verified=true,TrafficAvailable=true,UploadedBytes=2293760,DownloadedBytes=106954752});
+            mw.GetField("measuredTraffic",Fields)!.SetValue(w,"↑ 42 KiB/s   ↓ 1.6 MiB/s");
+            var series=(Queue<(DateTimeOffset,double,double)>)mw.GetField("trafficHistory",Fields)!.GetValue(w)!;
+            for(int i=60;i>=0;i--)
+                series.Enqueue((now.AddSeconds(-i),43008+130000*Math.Abs(Math.Sin(i*.73)),1677722+620000*Math.Sin(i*.42)+170000*Math.Sin(i*1.94)));
+            foreach(int n in new[]{72,70,62,68,64})Call("Track",selected,new Measurement(true,n,now,"https",1,1),"fixture");
+            Call("BuildCards");Call("UpdateStatus");
+            await Task.Delay(450);
+            using var preview=new RenderTargetBitmap(new PixelSize((int)w.Bounds.Width,(int)w.Bounds.Height),new Vector(96,96));
+            preview.Render(w);preview.Save(Path.Combine(Output,"monitor-demo.png"),PngBitmapEncoderOptions.Default);
+            Console.WriteLine("PASS scroll, focus, stop, filter 48/120, restart, synthetic monitor");
+        }
+        mw.GetField("exiting",Fields)!.SetValue(w,true);
     }
     static async Task Run(MainWindow w,AppState seed){
         var mw=typeof(MainWindow);object? Call(string n,params object?[] args)=>mw.GetMethod(n,Fields)!.Invoke(w,args);

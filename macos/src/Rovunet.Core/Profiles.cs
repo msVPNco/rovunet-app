@@ -170,7 +170,7 @@ public static class Importer
         }
         else throw new SafeError("UNSUPPORTED_FORMAT");
         if (string.IsNullOrWhiteSpace(p.Name)) p.Name = p.Protocol;
-        p.CountryCode = CountryTag.From(p.Name);
+        p.CountryCode = CountryHint.From(p.Name);
         if (p.CollectionId.Length == 0) p.CollectionId = "manual:" + Fingerprint(raw);
         if (p.CanConnect && p.OvpnConfig.Length == 0 && !TransportPlan.UsesHelper(p.Raw) && !TransportPlan.UsesNaive(p.Raw)) _ = Connection(p);
         return p;
@@ -183,7 +183,7 @@ public static class Importer
         catch { blocked = "INVALID_IMPORT"; }
         bool changed = stored.Protocol != protocol || stored.BlockReason != blocked;
         stored.Protocol = protocol; stored.BlockReason = blocked;
-        stored.CountryCode = CountryTag.From(stored.Name);
+        stored.CountryCode = CountryHint.From(stored.Name);
         // Names, source/item IDs, groups, raw choices and selected IDs are not migrated.
         return changed;
     }

@@ -15,7 +15,7 @@ public static class MacProtocols
         var parsed=Extended(raw);if(parsed==null)return Importer.Single(raw);
         Profile profile;
         if(ProfileEditing.IsNative(raw))profile=Importer.Single(ValidationEnvelope(raw));else profile=new();
-        profile.Raw=raw;profile.Protocol=parsed.Protocol;profile.Name=string.IsNullOrWhiteSpace(parsed.Name)?parsed.Protocol:parsed.Name;if(profile.Name.Length>200||profile.Name.Any(char.IsControl))throw new SafeError("CORE_NAME_INVALID");if(profile.CollectionId.Length==0)profile.CollectionId="manual:"+Importer.Fingerprint(raw);profile.CountryCode=CountryTag.From(profile.Name);profile.BlockReason="";return profile;
+        profile.Raw=raw;profile.Protocol=parsed.Protocol;profile.Name=string.IsNullOrWhiteSpace(parsed.Name)?parsed.Protocol:parsed.Name;if(profile.Name.Length>200||profile.Name.Any(char.IsControl))throw new SafeError("CORE_NAME_INVALID");if(profile.CollectionId.Length==0)profile.CollectionId="manual:"+Importer.Fingerprint(raw);profile.CountryCode=CountryHint.From(profile.Name);profile.BlockReason="";return profile;
     }
     public static bool RefreshCapabilities(Profile stored)
     {
