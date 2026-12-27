@@ -7,6 +7,13 @@ public static class HttpsProbePolicy
         if(targetsRemaining<1)throw new ArgumentOutOfRangeException(nameof(targetsRemaining));
         return Math.Max(1,remainingMs/targetsRemaining);
     }
+    // The first TUN request can include the initial encrypted DNS exchange.
+    // Leave at least half the round to fallbacks when there is more than one.
+    public static int TunAttemptBudget(int remainingMs,int targetsRemaining,bool first)
+    {
+        int share=AttemptBudget(remainingMs,targetsRemaining);
+        return first&&targetsRemaining>1 ? Math.Max(share,remainingMs/2) : share;
+    }
     public static string[] Targets(string configured,bool fallbacks)
     {
         if(!Uri.TryCreate(configured,UriKind.Absolute,out var uri)||uri.Scheme!="https"||uri.UserInfo.Length>0||uri.Fragment.Length>0)throw new SafeError("HTTPS_REQUIRED");

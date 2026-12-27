@@ -18,7 +18,9 @@ public sealed partial class MainWindow
     void SetHomeContent(UIElement home)
     {
         if(navigationShell==null){navigationShell=new Grid();navigationShell.ColumnDefinitions.Add(new());navigationShell.ColumnDefinitions.Add(new(){Width=new(1,GridUnitType.Star)});navigationShell.RowDefinitions.Add(new(){Height=GridLength.Auto});navigationShell.RowDefinitions.Add(new());navigationShell.SetResourceReference(Panel.BackgroundProperty,"PageBg");Grid.SetRowSpan(sidebarContent,2);navigationShell.Children.Add(sidebarContent);Grid.SetColumn(homeContent,1);Grid.SetColumn(pageContent,1);Grid.SetRow(homeContent,1);Grid.SetRow(pageContent,1);navigationShell.Children.Add(homeContent);navigationShell.Children.Add(pageContent);Content=navigationShell;
-            if(WantsHtml29)navigationShell.Visibility=Visibility.Hidden;
+            // Hidden still measures every card, text run and marquee before
+            // Loaded. The fallback stays available without blocking first paint.
+            if(WantsHtml29)navigationShell.Visibility=Visibility.Collapsed;
             PreviewKeyDown+=(_,e)=>{if(pageStack.Count>0&&e.Key==Key.Escape){pageStack[^1].Close();e.Handled=true;}};
         }
         // Keep desktop navigation present while the content area hosts a nested editor or scanner.

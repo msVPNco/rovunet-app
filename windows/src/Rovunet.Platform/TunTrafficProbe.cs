@@ -58,7 +58,7 @@ public static class TunTrafficProbe
             int remaining = 18000 - (int)total.ElapsedMilliseconds;
             if (remaining <= 0) break;
             using var attempt = CancellationTokenSource.CreateLinkedTokenSource(stop);
-            reply.ProbeAttemptBudgetMs = HttpsProbePolicy.AttemptBudget(remaining, targets.Length - i);
+            reply.ProbeAttemptBudgetMs = HttpsProbePolicy.TunAttemptBudget(remaining, targets.Length - i, i == 0);
             attempt.CancelAfter(reply.ProbeAttemptBudgetMs);
             var clock = Stopwatch.StartNew();
             reply.ProbeTargetsTried = i + 1;

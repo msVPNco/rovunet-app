@@ -58,7 +58,7 @@ public sealed partial class MainWindow
         if(!WantsHtml29||htmlStarting29||html29!=null||navigationShell==null)return;htmlStarting29=true;
         try{
             string dataFolder=fixtureMode?Path.Combine(htmlFixtureFolder29??throw new InvalidOperationException(),"webview-data"):RendererFolder25;
-            var native=navigationShell;native.Visibility=Visibility.Hidden;Content=null;htmlHost29=new Grid();htmlHost29.Children.Add(native);
+            var native=navigationShell;native.Visibility=Visibility.Collapsed;Content=null;htmlHost29=new Grid();htmlHost29.Children.Add(native);
             html29=new WebView2{DefaultBackgroundColor=System.Drawing.Color.FromArgb(255,23,36,55)};htmlHost29.Children.Add(html29);Content=htmlHost29;
             // A hung WebView runtime must not leave the entire client hidden.
             // Keep the native view usable if the renderer never starts.

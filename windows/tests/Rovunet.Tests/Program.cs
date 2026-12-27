@@ -555,6 +555,13 @@ Test("ssh-pin-scope-uses-real-endpoint",()=>{var p=Importer.Single(ManualProfile
 Test("https-probe-alternatives-stay-https-and-deduplicate",()=>{var targets=HttpsProbePolicy.Targets("https://example.com/",true);Check(targets.Length==3&&targets[0]=="https://example.com/"&&targets.All(t=>new Uri(t).Scheme=="https"));Check(targets.Contains("https://github.com/"));Check(HttpsProbePolicy.Targets("https://example.com/",false).Length==1);});
 Test("https-probe-rejects-credentials-and-plain-http",()=>{Reject(()=>HttpsProbePolicy.Targets("http://example.com/",true),"HTTPS_REQUIRED");Reject(()=>HttpsProbePolicy.Targets("https://fixture:fixture@example.com/",true),"HTTPS_REQUIRED");});
 Test("probe-uncertain-does-not-weaken-changed-key-or-auth",()=>Check(HttpsProbePolicy.Unconfirmed("PROBE_TIMEOUT")&&HttpsProbePolicy.Unconfirmed("SSH_TRUST_REQUIRED")&&!HttpsProbePolicy.Unconfirmed("SSH_KEY_CHANGED")&&!HttpsProbePolicy.Unconfirmed("SSH_AUTH_FAILED")&&!HttpsProbePolicy.Unconfirmed("CORE_START_FAILED")));
+Test("tun25-encrypted-first-lookup-leaves-fallback-budget",()=>{
+    Check(HttpsProbePolicy.TunAttemptBudget(18000,4,true)==9000);
+    Check(HttpsProbePolicy.TunAttemptBudget(9000,3,false)==3000);
+    Check(HttpsProbePolicy.TunAttemptBudget(6000,2,false)==3000);
+    Check(HttpsProbePolicy.TunAttemptBudget(3000,1,false)==3000);
+    Check(HttpsProbePolicy.TunAttemptBudget(18000,1,true)==18000);
+});
 Test("https-slow-primary-reserves-existing-round-for-fallbacks",()=>{Check(HttpsProbePolicy.AttemptBudget(24000,3)==8000);Check(HttpsProbePolicy.AttemptBudget(16000,2)==8000);Check(HttpsProbePolicy.AttemptBudget(8000,1)==8000);Check(HttpsProbePolicy.AttemptBudget(24000,1)==24000);Check(HttpsProbePolicy.AttemptBudget(0,3)==1);});
 Test("local-ipv4-discovery-keeps-order-and-deduplicates-dual-stack",()=>{var values=LocalResolverPolicy36.SelectIpv4(new[]{"2001:db8::53","192.0.2.53","198.51.100.53","192.0.2.53","::","0.0.0.0","127.0.0.1"}.Select(System.Net.IPAddress.Parse));Check(values.SequenceEqual(new[]{"192.0.2.53:53","198.51.100.53:53"}));});
 Test("local-ipv4-discovery-does-not-invent-a-public-resolver",()=>{Check(LocalResolverPolicy36.SelectIpv4(new[]{System.Net.IPAddress.Parse("2001:db8::53")}).Length==0);Check(LocalResolverPolicy36.SelectIpv4(new[]{System.Net.IPAddress.Parse("192.0.2.53")}).Single()=="192.0.2.53:53");});
