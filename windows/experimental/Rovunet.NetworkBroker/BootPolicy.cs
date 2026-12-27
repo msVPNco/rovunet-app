@@ -13,12 +13,12 @@ internal sealed class BootReceipt
 }
 internal sealed class BootPolicy(string root)
 {
-    string DirectoryPath=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),"Rovunet-Network-Lab");
+    string DirectoryPath=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),"Rovunet-Network");
     string Pathname=>Path.Combine(DirectoryPath,"boot-policy.json");
     string Machine=>Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography","MachineGuid","") as string??"";
     Guid Installation()
     {
-        string file=Path.Combine(root,"NETWORK-LAB-ACCEPTANCE.json");TrustedInstallation29.ProtectedAcl(new FileInfo(file));
+        string file=Path.Combine(root,"NETWORK-INSTALL.json");TrustedInstallation29.ProtectedAcl(new FileInfo(file));
         using var doc=JsonDocument.Parse(File.ReadAllBytes(file));
         if(!doc.RootElement.TryGetProperty("installId",out var id)||!id.TryGetGuid(out var result)||result==Guid.Empty)throw new SafeError("BROKER_BOOT_RECEIPT_INVALID");return result;
     }
@@ -37,7 +37,7 @@ internal sealed class BootPolicy(string root)
     }
     public void Arm()
     {
-        TrustedInstallation29.RequireAdmin();TrustedInstallation29.RequireLab(root);if(new ProtectedJournal29().Read()!=null)throw new SafeError("BROKER_RECOVERY_REQUIRED");
+        TrustedInstallation29.RequireAdmin();TrustedInstallation29.RequireInstalled(root);if(new ProtectedJournal29().Read()!=null)throw new SafeError("BROKER_RECOVERY_REQUIRED");
         if(Read()!=null)throw new SafeError("BROKER_BOOT_RECOVERY_REQUIRED");
         var receipt=new BootReceipt{Installation=Installation(),Root=root,Machine=Machine};Write(receipt);
         using var wfp=new PersistentWfp29();wfp.BootBaseline(receipt.Installation,false);receipt.Phase="armed";Write(receipt);
@@ -61,10 +61,10 @@ internal sealed class BootPolicy(string root)
     }
     public static int Command(string[] args)
     {
-        if(args is not ["--boot-arm" or "--boot-disarm","--accept-isolated-lab"])return 12;
+        if(args is not ["--boot-arm" or "--boot-disarm"])return 12;
         try{
-            TrustedInstallation29.RequireAdmin();string root=TrustedInstallation29.Root();TrustedInstallation29.Manifest(root);TrustedInstallation29.RequireLab(root);
-            using var mutex=new Mutex(false,@"Global\Rovunet.ExperimentalNetworkBroker");bool acquired;
+            TrustedInstallation29.RequireAdmin();string root=TrustedInstallation29.Root();TrustedInstallation29.Manifest(root);TrustedInstallation29.RequireInstalled(root);
+            using var mutex=new Mutex(false,@"Global\Rovunet.NetworkBroker");bool acquired;
             try{acquired=mutex.WaitOne(0);}catch(AbandonedMutexException){acquired=true;}
             if(!acquired)throw new SafeError("BROKER_SESSION_OWNERSHIP_CONFLICT");
             try{var policy=new BootPolicy(root);if(args[0]=="--boot-arm")policy.Arm();else{if(new ProtectedJournal29().Read()!=null)throw new SafeError("BROKER_RECOVERY_REQUIRED");policy.Disarm();}}finally{mutex.ReleaseMutex();}

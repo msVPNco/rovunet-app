@@ -39,22 +39,38 @@ public static class PrivateStore
     // hold the UI while the encrypted file is flushed to disk, which can take
     // over a second on a busy disk. The plaintext is serialized on the caller's
     // thread, so the write never races a later edit.
-    public static void SaveInBackground<T>(string directory,string name,T value)
+    public static Task SaveInBackground<T>(string directory,string name,T value)
     {
         var path=StorePath(directory,name);byte[] plain=JsonSerializer.SerializeToUtf8Bytes(value);
         if(plain.Length>MaxBytes-4096){CryptographicOperations.ZeroMemory(plain);throw new SafeError("PRIVATE_STORE_FAILED");}
-        Task.Run(()=>{
-            try{lock(WriteGate)WriteEncrypted(path,plain);}
+        long sequence=Interlocked.Increment(ref WriteSequence);
+        return Task.Run(()=>{
+            try{WriteOrdered(path,plain,sequence);}
+            catch(SafeError){System.Diagnostics.Trace.TraceWarning("PRIVATE_STORE_VIEW_SAVE_FAILED");}
             finally{CryptographicOperations.ZeroMemory(plain);}
         });
     }
     static readonly object WriteGate=new();
+    static readonly Dictionary<string,long> LastWritten=new(StringComparer.OrdinalIgnoreCase);
+    static long WriteSequence;
+    // A queued older view snapshot must not overwrite a later synchronous
+    // profile, trust checkpoint or other successful private-store transaction.
+    static void WriteOrdered(string path,byte[] plain,long sequence)
+    {
+        lock(WriteGate)
+        {
+            if(LastWritten.TryGetValue(path,out var written)&&sequence<=written)return;
+            WriteEncrypted(path,plain);
+            LastWritten[path]=sequence;
+        }
+    }
     // The explicit directory permits independent Windows fixtures without an
     // environment-variable override of the real user's store.
     public static void SaveIn<T>(string directory,string name,T value)
     {
         var path=StorePath(directory,name);byte[] plain=JsonSerializer.SerializeToUtf8Bytes(value);
-        try{lock(WriteGate)WriteEncrypted(path,plain);}finally{CryptographicOperations.ZeroMemory(plain);}
+        long sequence=Interlocked.Increment(ref WriteSequence);
+        try{WriteOrdered(path,plain,sequence);}finally{CryptographicOperations.ZeroMemory(plain);}
     }
     static void WriteEncrypted(string path,byte[] plain)
     {
@@ -96,11 +112,16 @@ public sealed class UserData
     public List<Profile> Profiles { get; set; } = [];
     public List<Subscription> Subscriptions { get; set; } = [];
     public Dictionary<string,Status2Authority> Status2Authorities {get;set;}=[];
+    // Installation-wide, not deleted or reset with a collection or an official URL rotation.
+    public FreeCatalogCheckpoint? OfficialFreeCheckpoint {get;set;}
     public string Language { get; set; } = "fa";
     public string SelectedId { get; set; } = "";
     public List<string> RecentProfileIds { get; set; } = [];
     public Dictionary<string,string> CollectionRoutingModes { get; set; } = [];
     public HashSet<string> PinnedProfileIds { get; set; } = [];
+    // Same per-user protected store as profiles. These are never candidates,
+    // aliases or import sources. Restoring a saved customization is explicit.
+    public Dictionary<string,RetiredCustomization24> RetiredCustomizations {get;set;}=[];
     public HashSet<string> FastSlipProfiles { get; set; } = [];
     public Dictionary<string,string> SlipCertificates { get; set; } = [];
     public Dictionary<string,SlipTrustPin29> SlipTrustPins {get;set;}=[];
@@ -108,6 +129,13 @@ public sealed class UserData
     public Dictionary<string,string> SshKeyScopes { get; set; } = [];
     public Dictionary<string,string> SshTlsCertificates { get; set; } = [];
     public bool UseSystemProxy { get; set; } = true;
+    public bool SystemTun { get; set; }
+    public bool TunKillSwitch { get; set; }
+    public bool TunUdp { get; set; }
+    public bool BypassLan { get; set; } = true;
+    public bool DnsLeakProtection { get; set; } = true;
+    public string SystemProxyMode { get; set; } = "normal";
+    public List<string> SplitTunnelApps { get; set; } = [];
     public int LocalHttpPort {get;set;}=10809;
     public int LocalSocksPort {get;set;}=10808;
     public bool CloseToTray { get; set; } = true;
@@ -136,6 +164,10 @@ public sealed class UserData
     public Dictionary<string,string> LocalOverrideSources { get; set; } = [];
     public Dictionary<string,string> LocalOverrideNames { get; set; } = [];
     public Dictionary<string, bool> ExpandedCollections { get; set; } = [];
+    /// <summary>Legacy global filter, retained for loading old stores only. Its owning collection was never recorded.</summary>
+    public string CountryFilter { get; set; } = "";
+    /// <summary>Independent country filters keyed by stable collection identity. Missing means all countries.</summary>
+    public Dictionary<string,string> CollectionCountryFilters { get; set; } = [];
     public string? OpenCollectionId { get; set; }
     public int CollectionExpansionRevision { get; set; }
     public Dictionary<string, DateTimeOffset> SubscriptionUpdated { get; set; } = [];
@@ -216,4 +248,13 @@ public sealed class GroupChange
     public string Previous { get; set; }="";
     public string Name { get; set; }="";
     public string Group { get; set; }="";
+}
+
+public sealed class RetiredCustomization24
+{
+    public Profile Profile {get; set;}=new();
+    public bool Pinned {get; set;}
+    public string? OriginalName {get; set;}
+    public string? OriginalRaw {get; set;}
+    public override string ToString()=>"RetiredCustomization(redacted)";
 }

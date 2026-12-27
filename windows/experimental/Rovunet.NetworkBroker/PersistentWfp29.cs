@@ -61,14 +61,22 @@ internal sealed class PersistentWfp29:IDisposable
     static void Require(uint status,string? check=null){if(status!=0){var error=new SafeError("BROKER_WFP_FAILED");error.Data["nativeStatus"]=status;if(check!=null)error.Data["check"]=check;throw error;}}
     public PersistentWfp29(bool dynamicSession=false){this.dynamicSession=dynamicSession;var session=new WfpSession29{Flags=dynamicSession?1u:0u,Wait=5000};Require(FwpmEngineOpen0(IntPtr.Zero,10,IntPtr.Zero,ref session,out engine));}
     public static Guid Key(Guid session,string label)=>new(SHA256.HashData(Encoding.UTF8.GetBytes("Rovunet/network/v1/"+session.ToString("N")+"/"+label)).AsSpan(0,16));
-    public static string[] Labels(int engines,IPAddress[] peers,bool withTun)
+    public static string[] Labels(int engines,IPAddress[] peers,bool withTun,(IPAddress Network,int Length)[]? lanRanges=null)
     {
+        lanRanges??=[];
         var labels=new List<string>();for(int layer=0;layer<4;layer++){
             labels.AddRange(new[]{"loopback/"+layer,"dhcp/"+layer,"block/"+layer});
             if(layer>=2)foreach(int type in new[]{130,131,132,133,134,135,136,137,143})labels.Add("nd/"+layer+"/"+type);
-            if(withTun)labels.Add("tun/"+layer);
+            if(withTun){labels.Add("tun/"+layer);labels.Add("tun-reauth/"+layer);}
+            foreach(int range in LanIndices(lanRanges,layer))labels.Add("lan/"+layer+"/"+range);
             for(int app=0;app<engines;app++)for(int peer=0;peer<peers.Length;peer++)if((layer<2)==(peers[peer].AddressFamily==System.Net.Sockets.AddressFamily.InterNetwork))labels.Add("peer/"+layer+"/"+app+"/"+peer);
         }return labels.ToArray();
+    }
+    static IEnumerable<int> LanIndices(IReadOnlyList<(IPAddress Network,int Length)> ranges,int layer)
+    {
+        var family=layer<2?System.Net.Sockets.AddressFamily.InterNetwork:System.Net.Sockets.AddressFamily.InterNetworkV6;
+        for(int index=0;index<ranges.Count;index++)
+            if(ranges[index].Network.AddressFamily==family)yield return index;
     }
     static WfpCondition29 Scalar(Guid field,uint type,ulong value,uint match=0)=>new(){Field=field,Match=match,Value=new(){Type=type,Value=(UIntPtr)value}};
     static WfpCondition29 Pointer(Guid field,uint type,IntPtr value)=>new(){Field=field,Value=new(){Type=type,Value=(UIntPtr)(nuint)value}};
@@ -81,11 +89,23 @@ internal sealed class PersistentWfp29:IDisposable
     IntPtr App(NativeMemory29 memory,string path){Require(FwpmGetAppIdFromFileName0(path,out var p));try{var blob=Marshal.PtrToStructure<WfpBlob29>(p);if(blob.Length is 0 or >32768)throw new SafeError("BROKER_WFP_FAILED");var bytes=new byte[blob.Length];Marshal.Copy(blob.Data,bytes,0,bytes.Length);return memory.Value(new WfpBlob29{Length=blob.Length,Data=memory.Bytes(bytes)});}finally{FwpmFreeMemory0(ref p);}}
     WfpCondition29 Address(NativeMemory29 memory,IPAddress ip){var bytes=ip.GetAddressBytes();if(bytes.Length==16)return Pointer(RemoteAddress,11,memory.Bytes(bytes));return Pointer(RemoteAddress,0x100,memory.Value(new V4Mask29{Address=BinaryPrimitives.ReadUInt32BigEndian(bytes),Mask=uint.MaxValue}));}
     [StructLayout(LayoutKind.Sequential)]struct V4Mask29{public uint Address,Mask;}
-    public void Install(Guid session,string[] applications,IPAddress[] peers,ulong tunLuid)
+    // FWP_V6_ADDR_AND_MASK: 16 address bytes followed by a prefix length.
+    [StructLayout(LayoutKind.Sequential)]struct V6Mask29{[MarshalAs(UnmanagedType.ByValArray,SizeConst=16)]public byte[] Addr;public byte Prefix;}
+    internal static int V6MaskSize=>Marshal.SizeOf<V6Mask29>();
+    WfpCondition29 Prefix(NativeMemory29 memory,(IPAddress Network,int Length) range)
     {
+        var bytes=range.Network.GetAddressBytes();
+        if(bytes.Length==16)return Pointer(RemoteAddress,0x101,memory.Value(new V6Mask29{Addr=bytes,Prefix=(byte)range.Length}));
+        uint mask=range.Length==0?0u:range.Length>=32?uint.MaxValue:uint.MaxValue<<(32-range.Length);
+        return Pointer(RemoteAddress,0x100,memory.Value(new V4Mask29{Address=BinaryPrimitives.ReadUInt32BigEndian(bytes),Mask=mask}));
+    }
+    public void Install(Guid session,string[] applications,IPAddress[] peers,ulong tunLuid,IReadOnlyList<(IPAddress Network,int Length)>? lanRanges=null)
+    {
+        lanRanges??=[];
         using var memory=new NativeMemory29();Require(FwpmTransactionBegin0(engine,0));bool committed=false;
         try{
             EnsureSublayer(memory);var appIds=applications.Select(path=>App(memory,path)).ToArray();
+            var lanConditions=lanRanges.Select(range=>Prefix(memory,range)).ToArray();
             void Add(int layer,string label,uint action,byte weight,params WfpCondition29[] conditions){
                 var key=Key(session,label);uint exists=FwpmFilterGetByKey0(engine,ref key,out var prior);
                 if(exists==0){try{if(Marshal.PtrToStructure<WfpFilter29>(prior).Sublayer!=Sublayer)throw new SafeError("BROKER_WFP_OWNERSHIP_CONFLICT");return;}finally{FwpmFreeMemory0(ref prior);}}
@@ -99,7 +119,17 @@ internal sealed class PersistentWfp29:IDisposable
                 Add(layer,"loopback/"+layer,0x1002,20,Scalar(Flags,3,1,6));
                 Add(layer,"dhcp/"+layer,0x1002,20,Scalar(Protocol,1,17),Scalar(LocalPort,2,layer<2?68u:546u),Scalar(RemotePort,2,layer<2?67u:547u));
                 if(layer>=2)foreach(int type in new[]{130,131,132,133,134,135,136,137,143})Add(layer,"nd/"+layer+"/"+type,0x1002,20,Scalar(Protocol,1,58),Scalar(LocalPort,2,(uint)type),Scalar(RemotePort,2,0));
-                if(tunLuid!=0){var luid=memory.Value(tunLuid);Add(layer,"tun/"+layer,0x1002,18,Pointer(LocalInterface,4,luid),Pointer(layer%2==0?NextInterface:ArrivalInterface,4,luid));}
+                if(tunLuid!=0){
+                    var luid=memory.Value(tunLuid);
+                    var local=Pointer(LocalInterface,4,luid);
+                    bool connect=layer%2==0;
+                    Add(layer,"tun/"+layer,0x1002,18,local,Pointer(connect?NextInterface:ArrivalInterface,4,luid));
+                    // ALE reauthorizes a response at the original flow's layer.
+                    // On that packet only the opposite directional field is set.
+                    const uint isReauthorize=0x4;
+                    Add(layer,"tun-reauth/"+layer,0x1002,18,local,Pointer(connect?ArrivalInterface:NextInterface,4,luid),Scalar(Flags,3,isReauthorize,6));
+                }
+                foreach(int range in LanIndices(lanRanges,layer))Add(layer,"lan/"+layer+"/"+range,0x1002,19,lanConditions[range]);
                 for(int app=0;app<appIds.Length;app++)for(int peer=0;peer<peers.Length;peer++)if((layer<2)==(peers[peer].AddressFamily==System.Net.Sockets.AddressFamily.InterNetwork))Add(layer,"peer/"+layer+"/"+app+"/"+peer,0x1002,19,Pointer(AppId,12,appIds[app]),Address(memory,peers[peer]));
                 Add(layer,"block/"+layer,0x1001,0);
             }

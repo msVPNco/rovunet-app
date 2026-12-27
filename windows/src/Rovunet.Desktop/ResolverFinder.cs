@@ -76,7 +76,7 @@ public sealed partial class MainWindow
         var c=new StackPanel{Margin=new(20)};
         c.Children.Add(Text(L.Text(profiles.Count==0?"SCAN_NEEDS_PROFILE":"SELECT_PATH"),14));
         var choose=new ComboBox{ItemsSource=profiles,DisplayMemberPath=nameof(Profile.Name),SelectedItem=profiles.FirstOrDefault(p=>p.Id==data.SelectedId)??profiles.FirstOrDefault()};
-        c.Children.Add(choose);
+        c.Children.Add(OutlinedField("PROFILE_NAME",choose));
         var withProfile=Button("FIND_DNS",()=>{if(choose.SelectedItem is Profile selected){d.DialogResult=true;ResolverFinder(selected);}},true);withProfile.IsEnabled=profiles.Count>0;c.Children.Add(withProfile);
         c.Children.Add(Button("SCAN_STANDALONE",()=>{d.DialogResult=true;ResolverFinder(null);}));
         c.Children.Add(Button("DNS_CHECK",DnsDialog));
@@ -106,7 +106,6 @@ public sealed partial class MainWindow
         var panel=new StackPanel{Margin=new(18,8,18,20)};var modeHost=new StackPanel();var wireHost=new StackPanel();var basicFields=new WrapPanel();
         panel.Children.Add(Text(profile==null?L.Text("SCAN_STANDALONE"):profile.Name+"  ·  "+profile.Protocol,17));
         var standaloneDomain=new TextBox{Text=fields[3],MinHeight=34,FlowDirection=FlowDirection.LeftToRight};
-        if(profile==null){panel.Children.Add(Text(L.Text("TUNNEL_DOMAIN"),12,Muted));panel.Children.Add(standaloneDomain);}
         var selectors=new StackPanel();panel.Children.Add(selectors);
         ComboBox Select(string key, params (string Value,string Label)[] items)
         {

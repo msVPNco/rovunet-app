@@ -26,6 +26,8 @@
   "invalidPath": "Choose a regular Rovunet subfolder, rather than a drive root or system directory.",
   "successHint": "Rovunet is ready. Select Finish to close the installer.",
   "admin": "Installing in Program Files requires administrator approval in the Windows prompt.",
+  "desktopExit": "Rovunet did not exit in time. Choose Exit in Rovunet and retry.",
+  "networkServiceStop": "The Rovunet network service did not stop for the upgrade.",
   "appRunning": "Rovunet is open or an installation file is in use. Choose Exit from its menu, then retry.",
   "launchUser": "After closing this elevated installer, open Rovunet from your regular account.",
   "runtimeInstalling": "Preparing WebView2 for the application…",

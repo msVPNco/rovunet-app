@@ -1,3 +1,7 @@
+## Country flag artwork
+
+The 100px PNGs in HtmlShell/country-flags come from [svg-country-flags 1.2.10](https://github.com/hampusborgos/country-flags) by Hampus Borgos and contributors, revision 45a6328c0fea4e60320c26b6ce07a8c2facee931. The upstream package identifies the flags as public domain. The local subset covers the codes accepted by Rovunet.Core.CountryTag. Rendering requires no network requests.
+
 # Rovunet Windows — attribution and source availability
 
 Copyright (C) 2026 Rovunet contributors. Windows adaptation started 2026-11-08.
@@ -103,3 +107,12 @@ native/handshake30. Preserved dependency licences/notices are in licenses/Handsh
 the accompanying Rovunet-Handshake30-0.1.4-preview.4-source.zip includes vendor sources.
 No full Mihomo source is copied into the helper. Existing AmneziaWG/Tor/Xray/transport
 notices and their corresponding-source requirements remain unchanged.
+
+RV-WIN-008 experimental free routes use the unmodified Aether 2.5.0
+(AGPL-3.0) and its bundled Psiphon tunnel core (GPL-3.0).
+Official corresponding source and build scripts:
+https://github.com/CluvexStudio/Aether/tree/v2.5.0
+https://github.com/CluvexStudio/Aether/releases/tag/v2.5.0
+The release includes the bundled Psiphon source provenance and license
+notices. Complete upstream LICENSES are included with the executables.
+Rovunet is independent of these service providers.

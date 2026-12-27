@@ -10,7 +10,7 @@ public sealed partial class MainWindow
     DialogWindow BuildExtraProtocolEditor(Profile profile,Action<Profile>? imported=null)
     {
         var model=ExtraProfileEditing.Read(profile)??throw new SafeError("UNSUPPORTED_FORMAT");var values=model.Fields.ToDictionary(StringComparer.Ordinal);
-        bool supplemental=model.Kind is "anytls" or "tuic" or "mierus";
+        bool supplemental=model.Kind is "anytls" or "tuic" or "mierus" or "trusttunnel";
         if(imported!=null){values["server"]="";foreach(string key in new[]{"auth","uuid","username","password"})if(values.ContainsKey(key))values[key]="";}
         var page=Dialog(imported!=null?"ADD":"EDIT_PROFILE");var panel=new StackPanel{Margin=new(20)};panel.Children.Add(Text(profile.Protocol,22));panel.Children.Add(Text(L.Text("CORE_SERVER_MATCH"),12,Muted));
         var name=new TextBox{Text=profile.Name,Tag="extra:name"};panel.Children.Add(OutlinedField("PROFILE_NAME",name));var frames=new Dictionary<string,FrameworkElement>();
@@ -39,11 +39,16 @@ public sealed partial class MainWindow
                 Choice("multiplexing","SUP_MULTIPLEXING",["","MULTIPLEXING_OFF","MULTIPLEXING_LOW","MULTIPLEXING_MIDDLE","MULTIPLEXING_HIGH"]);
                 Choice("handshake-mode","SUP_HANDSHAKE",["","HANDSHAKE_DEFAULT","HANDSHAKE_STANDARD","HANDSHAKE_NO_WAIT"]);Field("traffic-pattern","SUP_PATTERN");
             }else{
-                Field("sni","CORE_SNI");Field("alpn","CORE_ALPN");
+                Field("sni","CORE_SNI");
+                if(model.Kind=="trusttunnel"){
+                    var transport=new ComboBox{Tag="extra:quic",FlowDirection=FlowDirection.LeftToRight,ItemsSource=new[]{"HTTP/2","HTTP/3 (QUIC)"},SelectedIndex=values["quic"]=="true"?1:0};
+                    transport.SelectionChanged+=(_,_)=>values["quic"]=transport.SelectedIndex==1?"true":"false";
+                    panel.Children.Add(OutlinedField("TRANSPORT",transport));
+                }else Field("alpn","CORE_ALPN");
                 if(model.Kind=="anytls"){
                     Choice("fp","CORE_FINGERPRINT",["","chrome","firefox","safari","ios","android","edge","random","randomized"]);
                     Field("idle-session-check-interval","SUP_CHECK_INTERVAL");Field("idle-session-timeout","SUP_IDLE_TIMEOUT");Field("min-idle-session","SUP_MIN_IDLE");
-                }else{
+                }else if(model.Kind=="tuic"){
                     Choice("congestion_control","CONGESTION_CONTROL",["","cubic","new_reno","bbr"]);Choice("udp_relay_mode","SUP_RELAY",["","native","quic"]);
                     Choice("reduce_rtt","SUP_REDUCE_RTT",["","false","true"]);Field("heartbeat","SUP_HEARTBEAT");
                 }

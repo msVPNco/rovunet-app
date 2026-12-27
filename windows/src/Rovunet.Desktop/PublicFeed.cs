@@ -34,7 +34,14 @@ public static class PublicFeed
         "https://raw.githubusercontent.com/hiddify/hiddify-app/refs/heads/main/test.configs/mahsa",
         "https://raw.githubusercontent.com/hiddify/hiddify-app/main/test.configs/mahsa"];
     static readonly string[] AnonymousAliases=["https://raw.githubusercontent.com/4n0nymou3/multi-proxy-config-fetcher/main/configs/proxy_configs.txt","https://github.com/4n0nymou3/multi-proxy-config-fetcher/blob/main/configs/proxy_configs.txt"];
-    public static Preset? Resolve(string url)=>MahsaAliases.Contains(url.Trim(),StringComparer.Ordinal)?Presets[0]:AnonymousAliases.Contains(url.Trim(),StringComparer.Ordinal)?Presets[1]:Presets.FirstOrDefault(p=>p.Url==url.Trim());
+    public static Preset? Resolve(string url)
+    {
+        string address = url.Trim();
+        if (MahsaAliases.Contains(address, StringComparer.Ordinal)) return Presets[0];
+        if (AnonymousAliases.Contains(address, StringComparer.Ordinal)) return Presets[1];
+        if (RovunetFreeCatalog.IsOfficialAddress(address)) return Presets.FirstOrDefault(p => p.Key == "rovunet");
+        return Presets.FirstOrDefault(p => p.Url == address);
+    }
     public static bool IsRemoved(string url)=>Uri.TryCreate(url,UriKind.Absolute,out var uri)&&uri.Scheme=="https"&&(uri.IdnHost is "raw.githubusercontent.com" or "github.com")&&uri.AbsolutePath.StartsWith("/patterniha/Free-Configs/",StringComparison.OrdinalIgnoreCase);
     public static string CanonicalUrl(string url){if(IsRemoved(url))throw new SafeError("PUBLIC_SOURCE_REMOVED");return Resolve(url)?.Url??url;}
 
@@ -51,12 +58,12 @@ public static class PublicFeed
         if(Resolve(url)?.Key=="mahsa"&&batch.Skipped.Values.Any(count=>count>0))throw new SafeError("MAHSA_VALIDATION_FAILED");
     }
 
-    public static async Task<SubscriptionClient.Payload> Fetch(string url, CancellationToken cancellation = default, int proxyPort = 0)
-        =>await FetchUsing28(url,(uri,stop,port)=>SubscriptionClient.Fetch(uri,port,cancellation:stop,githubRaw32:uri.AbsoluteUri==MahsaApi32),cancellation,proxyPort);
-    internal static async Task<SubscriptionClient.Payload> FetchUsing28(string url,Func<Uri,CancellationToken,int,Task<SubscriptionClient.Payload>> fetch,CancellationToken cancellation=default,int proxyPort=0)
+    public static async Task<SubscriptionClient.Payload> Fetch(string url, CancellationToken cancellation = default, int proxyPort = 0, FreeCatalogCheckpoint? previous = null)
+        =>await FetchUsing28(url,(uri,stop,port)=>SubscriptionClient.Fetch(uri,port,cancellation:stop,githubRaw32:uri.AbsoluteUri==MahsaApi32),cancellation,proxyPort,previous);
+    internal static async Task<SubscriptionClient.Payload> FetchUsing28(string url,Func<Uri,CancellationToken,int,Task<SubscriptionClient.Payload>> fetch,CancellationToken cancellation=default,int proxyPort=0,FreeCatalogCheckpoint? previous=null)
     {
         string canonical=CanonicalUrl(url);
-        if(Resolve(canonical)?.Key=="rovunet")return await RovunetFreeCatalog.Fetch(fetch,cancellation,proxyPort);
+        if(Resolve(canonical)?.Key=="rovunet")return await RovunetFreeCatalog.Fetch(fetch,cancellation,proxyPort,previous);
         if(Resolve(canonical)?.Key!="mahsa")return await fetch(SubscriptionUrls.Validate(canonical),cancellation,proxyPort);
         using var budget=CancellationTokenSource.CreateLinkedTokenSource(cancellation);budget.CancelAfter(TimeSpan.FromSeconds(25));
         try{

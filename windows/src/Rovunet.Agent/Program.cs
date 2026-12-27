@@ -71,7 +71,7 @@ try
             {
                 reply = cmd.Action switch
                 {
-                    "connect" => runtime.Connect(cmd.Profile ?? throw new SafeError("INVALID_MESSAGE"), cmd.SystemProxy && !probeOnly, lifetime.Token, cmd.HostKey, cmd.SlipCertificate, cmd.SlipInterval,cmd.SshTlsCa,cmd.LocalHttpPort,cmd.LocalSocksPort,chainIdentities:cmd.ChainIdentities,enableUdp:cmd.EnableUdp).GetAwaiter().GetResult(),
+                    "connect" => runtime.Connect(cmd.Profile ?? throw new SafeError("INVALID_MESSAGE"), cmd.SystemProxy && !probeOnly, lifetime.Token, cmd.HostKey, cmd.SlipCertificate, cmd.SlipInterval,cmd.SshTlsCa,cmd.LocalHttpPort,cmd.LocalSocksPort,chainIdentities:cmd.ChainIdentities,enableUdp:cmd.EnableUdp,systemProxyMode:cmd.SystemProxyMode,bypassLan:cmd.BypassLan,requireTunPeers:cmd.RequireTunPeers).GetAwaiter().GetResult(),
                     "disconnect" => runtime.Stop(),
                     "probe" => runtime.Probe(cmd.ProbeUrl, pending.Probe!.Token,false,cmd.ProbeFallbacks,cmd.ProbeTimeoutMs).GetAwaiter().GetResult(),
                     "status" => runtime.Status(),

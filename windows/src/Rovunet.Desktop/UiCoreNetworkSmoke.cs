@@ -12,13 +12,54 @@ using Rovunet.Platform;
 namespace Rovunet.Desktop;
 public sealed partial class MainWindow
 {
-    public async Task<bool> RunCoreNetworkSmoke(string report)
+    sealed class FixtureProxy21(int port):IWebProxy
+    {
+        public ICredentials? Credentials{get;set;}
+        public bool IsBypassed(Uri uri)=>false;
+        public Uri GetProxy(Uri uri)=>new("http://127.0.0.1:"+port);
+    }
+    public async Task<bool> RunCoreNetworkSmoke(string report,bool isolated=false)
     {
         var checks=new Dictionary<string,bool>();bool networkAttempted=false;var before=new WinInetProxy().Read();string engine=Path.Combine(AppContext.BaseDirectory,"engines","xray.exe");
         using var lifetime=new CancellationTokenSource(TimeSpan.FromMinutes(3));using var rsa=RSA.Create(2048);
-        var request=new CertificateRequest("CN=localhost",rsa,HashAlgorithmName.SHA256,RSASignaturePadding.Pkcs1);var san=new SubjectAlternativeNameBuilder();san.AddDnsName("localhost");request.CertificateExtensions.Add(san.Build());request.CertificateExtensions.Add(new X509BasicConstraintsExtension(true,false,0,true));
+        var request=new CertificateRequest("CN=localhost",rsa,HashAlgorithmName.SHA256,RSASignaturePadding.Pkcs1);var san=new SubjectAlternativeNameBuilder();san.AddDnsName("localhost");if(isolated)san.AddIpAddress(IPAddress.Parse("198.18.0.10"));request.CertificateExtensions.Add(san.Build());request.CertificateExtensions.Add(new X509BasicConstraintsExtension(true,false,0,true));
         using var generated=request.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-5),DateTimeOffset.UtcNow.AddDays(1));using var certificate=X509CertificateLoader.LoadPkcs12(generated.Export(X509ContentType.Pfx),null,X509KeyStorageFlags.UserKeySet);
         string[] pem=certificate.ExportCertificatePem().Split('\n'),privatePem=rsa.ExportPkcs8PrivateKeyPem().Split('\n');var tls=Obj(("certificates",new[]{Obj(("certificate",pem),("key",privatePem))}),("alpn",new[]{"h2","http/1.1"}));
+        // The lab client can open only the local Xray HTTP proxy. Direct
+        // access to the echo server fails even if the proxy is bypassed.
+        string target="https://example.com/";
+        int tlsAccepted=0,httpReplied=0;
+        using var echo=new TcpListener(IPAddress.Loopback,0);
+        if(isolated){echo.Start();target="https://198.18.0.10/";}
+        async Task Reply(){
+            while(!lifetime.IsCancellationRequested){
+                try{
+                    using var socket=await echo.AcceptTcpClientAsync(lifetime.Token);
+                    // A terminal SOCKS fixture, not a forwarder. The server
+                    // hands it exactly one reserved address and port. Reject
+                    // all other requests. Never change Xray's loopback policy.
+                    var net=socket.GetStream();
+                    var hello=new byte[2];await net.ReadExactlyAsync(hello,lifetime.Token);
+                    if(hello[0]!=5||hello[1]==0)continue;
+                    var auth=new byte[hello[1]];await net.ReadExactlyAsync(auth,lifetime.Token);
+                    if(!auth.Contains((byte)0))continue;
+                    await net.WriteAsync(new byte[]{5,0},lifetime.Token);
+                    var dest=new byte[10];await net.ReadExactlyAsync(dest,lifetime.Token);
+                    if(!dest.SequenceEqual(new byte[]{5,1,0,1,198,18,0,10,1,187}))continue;
+                    await net.WriteAsync(new byte[]{5,0,0,1,127,0,0,1,0,0},lifetime.Token);
+                    Interlocked.Increment(ref tlsAccepted);
+                    using var stream=new SslStream(socket.GetStream());
+                    await stream.AuthenticateAsServerAsync(new SslServerAuthenticationOptions{ServerCertificate=certificate},lifetime.Token);
+                    using var reader=new System.IO.StreamReader(stream);
+                    if(!(await reader.ReadLineAsync(lifetime.Token)??"").StartsWith("GET / HTTP/",StringComparison.Ordinal))continue;
+                    while(await reader.ReadLineAsync(lifetime.Token) is {Length:>0}){}
+                    Interlocked.Increment(ref httpReplied);
+                    await stream.WriteAsync("HTTP/1.1 200 OK\r\nContent-Length: 1\r\nConnection: close\r\n\r\nR"u8.ToArray(),lifetime.Token);
+                }catch(OperationCanceledException){return;}
+                catch(Exception e)when(e is System.IO.IOException or SocketException or AuthenticationException){}
+            }
+        }
+        var replying=isolated?Task.Run(Reply):Task.CompletedTask;
         using var decoy=new TcpListener(IPAddress.Loopback,0);decoy.Start();int decoyPort=((IPEndPoint)decoy.LocalEndpoint).Port;
         var decoyConnections=new List<Task>();var accept=Task.Run(async()=>{try{while(!lifetime.IsCancellationRequested){var socket=await decoy.AcceptTcpClientAsync(lifetime.Token);decoyConnections.Add(Task.Run(async()=>{using(socket)using(var stream=new SslStream(socket.GetStream()))try{await stream.AuthenticateAsServerAsync(new SslServerAuthenticationOptions{ServerCertificate=certificate,EnabledSslProtocols=SslProtocols.Tls13,ApplicationProtocols=[SslApplicationProtocol.Http2,SslApplicationProtocol.Http11]},lifetime.Token);await stream.ReadExactlyAsync(new byte[1],lifetime.Token);}catch{}}));}}catch(OperationCanceledException){}catch(SocketException){}});
         try{
@@ -48,18 +89,38 @@ public sealed partial class MainWindow
                         edits=new(){{"privatekey",Std(clientWg.Private)},{"publickey",Std(serverWg.Public)},{"endpoint","127.0.0.1:"+serverPort},{"address","10.66.0.2/32"},{"allowedips","0.0.0.0/0"},{"dns","1.1.1.1"},{"mtu","1420"},{"persistentkeepalive","25"},{"presharedkey",psk}};
                         inbound.Remove("streamSettings");inbound["protocol"]="wireguard";inbound["settings"]=Obj(("secretKey",Std(serverWg.Private)),("address",new[]{"10.66.0.1/32"}),("peers",new[]{Obj(("publicKey",Std(clientWg.Public)),("preSharedKey",psk),("allowedIPs",new[]{"10.66.0.2/32"}))}),("noKernelTun",true),("mtu",1420));
                     }
-                    var serverConfig=Obj(("log",Obj(("loglevel","none"))),("inbounds",new[]{inbound}),("outbounds",new[]{Obj(("protocol","freedom"))}));server=await Start(serverConfig,jobs);
+                    var serverConfig=Obj(("log",Obj(("loglevel","none"))),("inbounds",new[]{inbound}),("outbounds",new[]{Obj(("protocol","freedom"))}));
+                    if(isolated)serverConfig["outbounds"]=new JsonArray(Obj(("protocol","socks"),("settings",Obj(("servers",new[]{Obj(("address","127.0.0.1"),("port",((IPEndPoint)echo.LocalEndpoint).Port))})))));
+                    server=await Start(serverConfig,jobs);
                     var original=Importer.Single(raw);var edited=CoreProfileEditing.Apply(original,"Edited network fixture",edits).Profile;var config=JsonNode.Parse(CoreLinks.Runtime(edited,http,socks))!.AsObject();checks[kind+"_original_unchanged"]=original.Raw==raw;
                     if(kind is "xhttp" or "hysteria2")config["outbounds"]![0]!["streamSettings"]!["tlsSettings"]!["certificates"]=JsonSerializer.SerializeToNode(new[]{Obj(("certificate",pem),("usage","verify"))});
                     checks[kind+"_no_direct_fallback"]=config["outbounds"]!.AsArray().Count==1;clientProcess=await Start(config,jobs);await Wait(http,clientProcess,lifetime.Token);
-                    using var handler=new SocketsHttpHandler{Proxy=new WebProxy("http://127.0.0.1:"+http),UseProxy=true,AllowAutoRedirect=false,ConnectTimeout=TimeSpan.FromSeconds(12)};using var web=new HttpClient(handler){Timeout=TimeSpan.FromSeconds(18)};networkAttempted=true;using var response=await web.GetAsync("https://example.com/",HttpCompletionOption.ResponseHeadersRead,lifetime.Token);var bytes=await response.Content.ReadAsByteArrayAsync(lifetime.Token);checks[kind+"_edited_profile_public_https"]=response.IsSuccessStatusCode&&bytes.Length>0;
+                    using var handler=new SocketsHttpHandler{Proxy=new WebProxy("http://127.0.0.1:"+http),UseProxy=true,AllowAutoRedirect=false,ConnectTimeout=TimeSpan.FromSeconds(12)};
+                    if(isolated){
+                        handler.Proxy=new FixtureProxy21(http);
+                        handler.ConnectCallback=async (context,ct)=>{
+                            if(context.DnsEndPoint.Port!=http||context.DnsEndPoint.Host!="127.0.0.1")throw new InvalidOperationException("lab proxy bypass");
+                            var conn=new Socket(AddressFamily.InterNetwork,SocketType.Stream,ProtocolType.Tcp);
+                            try{await conn.ConnectAsync(IPAddress.Loopback,http,ct);return new NetworkStream(conn,true);}
+                            catch{conn.Dispose();throw;}
+                        };
+                    }
+                    if(isolated)handler.SslOptions.CertificateChainPolicy=new X509ChainPolicy{
+                        TrustMode=X509ChainTrustMode.CustomRootTrust,CustomTrustStore={certificate},DisableCertificateDownloads=true,
+                        RevocationMode=X509RevocationMode.NoCheck};
+                    using var web=new HttpClient(handler){Timeout=TimeSpan.FromSeconds(18)};networkAttempted=true;using var response=await web.GetAsync(target,HttpCompletionOption.ResponseHeadersRead,lifetime.Token);using var bodyDeadline = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+                    bodyDeadline.CancelAfter(TimeSpan.FromSeconds(5));
+                    using var body = await response.Content.ReadAsStreamAsync(bodyDeadline.Token);
+                    checks[kind+(isolated?"_edited_profile_isolated_https":"_edited_profile_public_https")] =
+                        response.IsSuccessStatusCode && await body.ReadAsync(new byte[1], bodyDeadline.Token) == 1;
                 }catch(Exception e){checks[kind+"_failure_"+e.GetType().Name+(e is SafeError safe?"_"+safe.Code:"")]=false;}
                 finally{foreach(var owned in new[]{clientProcess,server})if(owned!=null){try{if(!owned.HasExited)owned.Kill(true);await owned.WaitForExitAsync();}finally{owned.Dispose();}}}
             }
+            if(isolated)checks["five_echo_responses"]=httpReplied==5;
             checks["proxy_unchanged"]=before==new WinInetProxy().Read();
         }catch(Exception e){checks["failure_"+e.GetType().Name]=false;}
-        finally{lifetime.Cancel();decoy.Stop();await accept;await Task.WhenAll(decoyConnections);}
-        bool passed=checks.Count>0&&checks.Values.All(x=>x);using var output=new FileStream(report,FileMode.CreateNew);JsonSerializer.Serialize(output,new{suite="Production editor -> pinned Xray local protocol server -> public HTTPS",external_network_tested=networkAttempted,target="https://example.com/",ephemeral_fixture_certificate_only=true,system_certificate_store_modified=false,checks,passed},new JsonSerializerOptions{WriteIndented=true});return passed;
+        finally{lifetime.Cancel();echo.Stop();await replying;decoy.Stop();await accept;await Task.WhenAll(decoyConnections);}
+        bool passed=checks.Count>0&&checks.Values.All(x=>x);using var output=new FileStream(report,FileMode.CreateNew);JsonSerializer.Serialize(output,new{suite=isolated?"Production editor -> pinned Xray local protocol server -> private TLS echo":"Production editor -> pinned Xray local protocol server -> public HTTPS",external_network_tested=!isolated&&networkAttempted,target,tlsAccepted,httpReplied,ephemeral_fixture_certificate_only=true,system_certificate_store_modified=false,checks,passed},new JsonSerializerOptions{WriteIndented=true});return passed;
         async Task<Process> Start(JsonObject config,ProcessJob job){var info=new ProcessStartInfo(engine){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true};info.ArgumentList.Add("run");info.ArgumentList.Add("-c");info.ArgumentList.Add("stdin:");var process=Process.Start(info)??throw new SafeError("CORE_START_FAILED");job.Assign(process);_=process.StandardOutput.BaseStream.CopyToAsync(Stream.Null);_=process.StandardError.BaseStream.CopyToAsync(Stream.Null);await process.StandardInput.WriteAsync(config.ToJsonString());process.StandardInput.Close();return process;}
         async Task<(string Private,string Public)> Pair(){using var process=Process.Start(new ProcessStartInfo(engine){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,ArgumentList={"x25519"}})!;string text=await process.StandardOutput.ReadToEndAsync();_=await process.StandardError.ReadToEndAsync();await process.WaitForExitAsync();var lines=text.Split('\n').Where(l=>l.Contains(':')).Select(l=>l.Split(':',2)).ToDictionary(l=>l[0].Trim(),l=>l[1].Trim());return(lines["PrivateKey"],lines.GetValueOrDefault("PublicKey",lines.GetValueOrDefault("Password (PublicKey)",lines.GetValueOrDefault("Password",""))));}
         static JsonObject Obj(params (string Key,object? Value)[] fields){var node=new JsonObject();foreach(var (key,value)in fields)node[key]=value is JsonNode j?j.DeepClone():JsonSerializer.SerializeToNode(value);return node;}

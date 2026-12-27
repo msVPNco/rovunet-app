@@ -1,9 +1,10 @@
 using System.IO;
 using System.Reflection;
+using System.Security.Cryptography;
 
 namespace Rovunet.Setup;
 
-internal sealed class InstallProblem(string code) : Exception(code) { public string Code {get;} = code; }
+internal sealed class InstallProblem(string code, int nativeError = 0) : Exception(code) { public string Code {get;} = code; public int NativeError {get;} = nativeError; }
 internal static class InstallTransaction
 {
     internal const string Marker="Rovunet-Windows";
@@ -21,6 +22,17 @@ internal static class InstallTransaction
         string marker=Path.Combine(target,"review-install.marker");
         bool known=File.Exists(marker)&&new[]{Marker,"Rovunet-private-review7","Rovunet-private-review8","Rovunet-private-review9"}.Contains(File.ReadAllText(marker).Trim());
         if(!known)known=InstallService.RegisteredPaths().Any(p=>Path.GetFullPath(p).TrimEnd('\\').Equals(target,StringComparison.OrdinalIgnoreCase));
+        // A failed uninstall may have removed the entry DLL but left a
+        // registered broker. Only repair a known, non-redirected machine path.
+        if(known&&InstallService.MachinePath(target)&&!File.Exists(Path.Combine(target,"Rovunet.dll"))){
+            string broker=Path.Combine(target,"Rovunet.NetworkBroker.exe");
+            string dll=Path.ChangeExtension(broker,".dll");
+            string? service=Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\RovunetNetwork","ImagePath",null) as string;
+            if(string.Equals(service,"\""+broker+"\" --service",StringComparison.OrdinalIgnoreCase)&&
+               File.Exists(broker)&&File.Exists(dll)&&
+               (File.GetAttributes(broker)&FileAttributes.ReparsePoint)==0&&(File.GetAttributes(dll)&FileAttributes.ReparsePoint)==0&&
+               AssemblyName.GetAssemblyName(dll).Name=="Rovunet.NetworkBroker")return true;
+        }
         try{if(!known||AssemblyName.GetAssemblyName(Path.Combine(target,"Rovunet.dll")).Name!="Rovunet")throw new InstallProblem("unknownFolder");}
         catch(InstallProblem){throw;}catch{throw new InstallProblem("unknownFolder");}return true;
     }
@@ -30,6 +42,7 @@ internal static class InstallTransaction
         var files=Directory.EnumerateFiles(source,"*",SearchOption.AllDirectories).Select(f=>(Source:f,Relative:Path.GetRelativePath(source,f))).ToArray();
         string backup=Path.Combine(Path.GetDirectoryName(destination)!,".Rovunet-backup-"+Guid.NewGuid().ToString("N"));
         var changed=new List<(string Target,string? Backup,FileAttributes Attributes)>();var locks=new List<FileStream>();bool retainBackup=false;
+        var identical=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         try
         {
             // Test every existing destination before changing any file. An active/locked app must close first.
@@ -37,12 +50,27 @@ internal static class InstallTransaction
             {
                 var target=Child(destination,file.Relative);
                 for(var d=new DirectoryInfo(Path.GetDirectoryName(target)!);d!=null&&d.FullName.StartsWith(destination,StringComparison.OrdinalIgnoreCase);d=d.Parent)if(d.Exists&&(d.Attributes&FileAttributes.ReparsePoint)!=0)throw new InstallProblem("invalidPath");
-                if(File.Exists(target)) {var attributes=File.GetAttributes(target);if((attributes&FileAttributes.ReparsePoint)!=0)throw new InstallProblem("invalidPath");try{locks.Add(File.Open(target,FileMode.Open,(attributes&FileAttributes.ReadOnly)!=0?FileAccess.Read:FileAccess.ReadWrite,FileShare.None));}catch(IOException){throw new InstallProblem("appRunning");}}
+                if(File.Exists(target)) {
+                    var attributes=File.GetAttributes(target);
+                    if((attributes&FileAttributes.ReparsePoint)!=0)throw new InstallProblem("invalidPath");
+                    for(int attempt=0;;attempt++){
+                        try{locks.Add(File.Open(target,FileMode.Open,(attributes&FileAttributes.ReadOnly)!=0?FileAccess.Read:FileAccess.ReadWrite,FileShare.None));break;}
+                        catch(IOException){if(attempt>=60)throw new InstallProblem("appRunning");Thread.Sleep(250);}
+                    }
+                    // The runtime and engines dominate an upgrade. Never trust a
+                    // timestamp or size alone, and still check every lock first.
+                    var existing=locks[^1];
+                    if(existing.Length==new FileInfo(file.Source).Length){
+                        using var incoming=File.OpenRead(file.Source);
+                        if(SHA256.HashData(existing).AsSpan().SequenceEqual(SHA256.HashData(incoming)))identical.Add(file.Relative);
+                    }
+                }
             }
             foreach(var handle in locks)handle.Dispose();locks.Clear();
             Directory.CreateDirectory(destination);Directory.CreateDirectory(backup);int count=0;
             foreach(var file in files.OrderBy(f=>f.Relative=="review-install.marker"?1:0))
             {
+                if(identical.Contains(file.Relative))continue;
                 string target=Child(destination,file.Relative);string? saved=null;FileAttributes attributes=FileAttributes.Normal;Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                 if(File.Exists(target)){attributes=File.GetAttributes(target);saved=Child(backup,file.Relative);Directory.CreateDirectory(Path.GetDirectoryName(saved)!);File.Copy(target,saved,false);}
                 changed.Add((target,saved,attributes));string temporary=target+".rovunet-"+Guid.NewGuid().ToString("N");

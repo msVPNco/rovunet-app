@@ -49,7 +49,7 @@ public static class ChainProfiles
     {
         if(layers.Count>4)return "CHAIN_LAYER_COUNT";
         if(complete&&layers.Count<2)return "CHAIN_LAYER_COUNT";
-        if(layers.Any(p=>IsChain(p.Raw)||!p.CanConnect))return "CHAIN_UNSUPPORTED";
+        if(layers.Any(p=>IsChain(p.Raw)||!p.CanConnect||p.Protocol=="TrustTunnel"))return "CHAIN_UNSUPPORTED";
         string[] kinds=layers.Select(Kind).ToArray();
         string[] allowed=["dnstt","sayedns","vaydns","soar","slipstream","ssh","naive","snowflake","doh","socks5","xray","combo"];
         if(kinds.Any(k=>!allowed.Contains(k)))return "CHAIN_SINGLE_LAYER_ONLY";

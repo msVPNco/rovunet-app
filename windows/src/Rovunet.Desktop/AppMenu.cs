@@ -48,16 +48,27 @@ public sealed partial class MainWindow
     }
     void SortGroup(List<Profile> group,bool reliability)
     {
-        if(group.Count>0)collectionRuns.Remove(CollectionKey(group[0]));
+        group=CountryTestScope(group).ToList();if(group.Count==0)return;
+        collectionRuns.Remove(CollectionKey(group[0]));
         bool Fresh(Rovunet.Platform.PathMeasurement m)=>UiPolicy.MeasurementFresh(m.SampledAt,DateTimeOffset.UtcNow);
-        var measured=group.Where(p=>PreferPing29(p,out var ping)?ping.Reachable&&UiPolicy.MeasurementFresh(ping.SampledAt,DateTimeOffset.UtcNow):data.Measurements.TryGetValue(p.Id,out var m)&&m.Verified&&Fresh(m)&&LatestRound(p,m)).ToDictionary(p=>p.Id,p=>PreferPing29(p,out var ping)?ping.ElapsedMs:data.Measurements[p.Id].ElapsedMs);
+        long? SortLatency(Profile profile)
+        {
+            var https = data.Measurements.GetValueOrDefault(profile.Id);
+            if (HasCurrentPing29(profile, out var direct) && (https == null || direct.SampledAt >= https.SampledAt))
+                return direct.Reachable && UiPolicy.MeasurementFresh(direct.SampledAt, DateTimeOffset.UtcNow)
+                    ? direct.ElapsedMs : null;
+            return https != null && https.Verified && Fresh(https) && LatestRound(profile, https) ? https.ElapsedMs : null;
+        }
+        var measured = group.Select(p => (p.Id, Latency: SortLatency(p)))
+            .Where(item => item.Latency.HasValue).ToDictionary(item => item.Id, item => item.Latency!.Value);
         var order=reliability?group.OrderByDescending(p=>data.Measurements.TryGetValue(p.Id,out var m)&&Fresh(m)&&LatestRound(p,m)&&m.Attempts>0?(double)m.Passes/m.Attempts:0).ThenBy(p=>measured.GetValueOrDefault(p.Id,long.MaxValue)).ToArray():CollectionProbePlan.DisplayOrder(group,measured);
         var ids=group.Select(p=>p.Id).ToHashSet();int i=0;var old=data.Profiles;
         data.Profiles=old.Select(p=>ids.Contains(p.Id)?order[i++]:p).ToList();try{Save();}catch{data.Profiles=old;throw;}BuildCards();
     }
     void ClearTests(List<Profile> group)
     {
-        if(group.Count>0)collectionRuns.Remove(CollectionKey(group[0]));
+        group=CountryTestScope(group).ToList();if(group.Count==0)return;
+        collectionRuns.Remove(CollectionKey(group[0]));
         var old=data.Measurements;var oldPings=data.PingMeasurements;var ids=group.Select(p=>p.Id).ToHashSet();data.Measurements=old.Where(x=>!ids.Contains(x.Key)).ToDictionary();data.PingMeasurements=oldPings.Where(x=>!ids.Contains(x.Key)).ToDictionary();
         try{Save();}catch{data.Measurements=old;data.PingMeasurements=oldPings;throw;}foreach(string id in ids){measurements.Remove(id);livePings29.Remove(id);}BuildCards();
     }

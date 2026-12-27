@@ -40,6 +40,36 @@ public sealed partial class MainWindow
             Setup("smart");routingProbeFixture28=(_,_)=>Task.FromResult(new AgentReply{Verified=true,ElapsedMs=100});int attempts=0;
             routingConnectFixture28=p=>{attempts++;if(p.Id==b.Id)throw new SafeError("AGENT_FAILED");activeProfile=p;SetState(new(){State="connected"});return Task.CompletedTask;};await TickRouting28(true);
             checks["failed_smart_reconnect_restores_original_once"]=attempts==2&&state.State=="connected"&&activeProfile==a&&data.SelectedId==a.Id;
+            foreach(bool secondWorks in new[]{true,false}){
+                Setup("manual");
+                fullTunSession=true;
+                var sequence=new List<string>();
+                routingConnectFixture28=p=>{
+                    sequence.Add(p.Id);
+                    activeProfile=p;
+                    fullTunSession=true;
+                    SetState(new(){State="connected",TunActive=true,Verified=p.Id==a.Id || secondWorks});
+                    return Task.CompletedTask;
+                };
+                SwitchPath(b);
+                if(operationDone!=null)await operationDone.Task;
+                checks[secondWorks?"tun_manual_keeps_verified_replacement":"tun_manual_restores_verified_origin_once"]=
+                    sequence.SequenceEqual(secondWorks?new[]{b.Id}:new[]{b.Id,a.Id}) &&
+                    data.SelectedId==(secondWorks?b.Id:a.Id) && state.Verified;
+                fullTunSession=false;
+            }
+            Setup("manual");
+            fullTunSession=true;
+            networkFixtureMode=true;
+            int blockedAttempts=0;
+            routingConnectFixture28=_=>{blockedAttempts++;return Task.CompletedTask;};
+            var savedRecovery=recoverConnection;
+            try{
+                recoverConnection=()=>throw new SafeError("PROXY_RECOVERY_CONFLICT");
+                SwitchPath(b);
+                if(operationDone!=null)await operationDone.Task;
+                checks["tun_failed_cleanup_blocks_replacement"]=blockedAttempts==0 && state.State=="error" && data.SelectedId==a.Id;
+            }finally{recoverConnection=savedRecovery;networkFixtureMode=false;fullTunSession=false;}
             routingConnectFixture28=null;
             foreach(string mode in new[]{"manual","failover","smart"})foreach(bool failed in new[]{false,true})foreach(long? current in new long?[]{null,0,1000,long.MaxValue})foreach(long candidate in new[]{0L,500,501,long.MaxValue}){
                 bool expected=mode!="manual"&&candidate>0&&(failed||mode=="smart"&&current>0&&candidate<=current.Value/2);checks[$"policy_{mode}_{failed}_{current}_{candidate}"]=RouteSelection28.ShouldReplace(mode,failed,current,candidate)==expected;

@@ -1,0 +1,8 @@
+{
+  "go": "go version go1.27.3 windows/amd64",
+  "patch": "6780eeeb27c7eda5e79a6310a4f7f91ba7cb725d",
+  "source": "3f27ef39f8c96bbfbc8b0b9bb10f5c9ef60149d8",
+  "file": "rovunet-trust.exe",
+  "sha256": "e3a1585be45c77b2b8bcdb26995e5b2f1e86045cc73674fe0e18a35fc66819b0",
+  "correspondingSourceSha256": "ea3b698209fffee6c464d0ed668e183880db8cb641b9e5bd0c822b5f319545f6"
+}

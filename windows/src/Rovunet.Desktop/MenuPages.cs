@@ -24,9 +24,9 @@ public sealed partial class MainWindow
         var menu=target??new ContextMenu{FlowDirection=L.Direction};
         MenuHeading(menu,"MENU_CONNECTION");menu.Items.Add(connectItem);
         menu.Items.Add(MenuAction("LAST_TEST",()=>ShowMeasurement(profile)));
-        var quick=MenuAction("QUICK_PING",()=>QuickPing29([profile]));quick.IsEnabled=CollectionProbePlan.IsDirect(profile);quick.ToolTip=quick.IsEnabled?L.Text("QUICK_PING"):L.Text("QUICK_DNS_EXCLUDED");menu.Items.Add(quick);
-        menu.Items.Add(MenuAction("DETAILED_HTTPS",()=>CollectionTestDialog([profile])));
-        menu.Items.Add(MenuAction("STABILITY_TEST",()=>CollectionTestDialog([profile],3)));
+        var quick=MenuAction("QUICK_PING",()=>QuickPing29([profile],collectionScope:false));quick.IsEnabled=CollectionProbePlan.IsDirect(profile);quick.ToolTip=quick.IsEnabled?L.Text("QUICK_PING"):L.Text("QUICK_DNS_EXCLUDED");menu.Items.Add(quick);
+        menu.Items.Add(MenuAction("DETAILED_HTTPS",()=>CollectionTestDialog([profile],collectionScope:false)));
+        menu.Items.Add(MenuAction("STABILITY_TEST",()=>CollectionTestDialog([profile],3,collectionScope:false)));
         menu.Items.Add(MenuAction("STOP_TEST",CancelCollectionTest));
         if(ProfileEditing.IsDns(profile))menu.Items.Add(MenuAction("FIND_DNS",()=>ResolverFinder(profile)));
         MenuHeading(menu,"MENU_MANAGE");menu.Items.Add(edit);
@@ -63,27 +63,33 @@ public sealed partial class MainWindow
     void RefreshCollectionMenu(ContextMenu menu,List<Profile> members)
     {
         bool idle=!busy&&state.State is "disconnected" or "error";
+        var scoped=CountryTestScope(members).Where(p=>SupportPolicy.Allowed(p,data.IncludeExperimental)).ToArray();
         foreach(var item in menu.Items.OfType<MenuItem>().Where(i=>i.Tag is string)){
             item.IsEnabled=!busy;
-            if(item.Tag is "CONNECT"){bool active=members.Any(p=>p.Id==activeProfile?.Id)&&state.State is "connected" or "connecting";item.Header=L.Text(active?state.State=="connected"?"DISCONNECT":"CANCEL":"CONNECT");item.IsEnabled=!busy&&(active||members.Any(p=>p.CanConnect));}
+            if(item.Tag is "CONNECT"){bool active=members.Any(p=>p.Id==ConnectionOwner17?.Id)&&state.State is "connected" or "connecting";item.Header=L.Text(active?state.State=="connected"?"DISCONNECT":"CANCEL":"CONNECT");item.IsEnabled=active||!busy&&scoped.Any(p=>p.CanConnect);}
             if(item.Tag is "SHOW_PATHS")item.Header=L.Text(data.OpenCollectionId==CollectionKey(members[0])?"HIDE_PATHS":"SHOW_PATHS");
             if(item.Tag is "RENAME" or "DELETE_COLLECTION" or "TEST_COLLECTION" or "DETAILED_HTTPS" or "STABILITY_TEST")item.IsEnabled=idle;
-            if(item.Tag is "QUICK_PING")item.IsEnabled=members.Any(p=>SupportPolicy.Allowed(p,data.IncludeExperimental)&&CollectionProbePlan.IsDirect(p))&&!busy&&state.State is not("connecting" or "disconnecting");
+            if(item.Tag is "TOP_FIVE_HTTPS")item.IsEnabled=idle&&TopFive21(members).Count>0;
+            if(item.Tag is "QUICK_PING")item.IsEnabled=scoped.Any(CollectionProbePlan.IsDirect)&&!busy&&state.State is not("connecting" or "disconnecting");
+            if(item.Tag is "TEST_COLLECTION" or "DETAILED_HTTPS" or "STABILITY_TEST")item.IsEnabled=idle&&scoped.Length>0;
             if(item.Tag is "UPDATE")item.IsEnabled=!updatingSubscriptions20.Contains(members[0].SourceId)&&!PublicFeed.IsRemoved(data.Subscriptions.FirstOrDefault(s=>s.Id==members[0].SourceId)?.Url??"");
             if(item.Tag is "MOVE_COLLECTION")item.IsEnabled=idle&&members.All(p=>p.SourceId.Length==0);
             if(item.Tag is "STOP_TEST")item.IsEnabled=currentCollection is{Running:true}&&currentCollection.Key==CollectionKey(members[0]);
             if(item.Tag is "SORT_RESULTS"){
                 item.IsEnabled=!busy&&members.Any(p=>data.Measurements.ContainsKey(p.Id)||HasCurrentPing29(p,out _));
-                foreach(var sort in item.Items.OfType<MenuItem>())sort.IsEnabled=sort.Tag is "SORT_LATENCY"?members.Any(p=>PreferPing29(p,out var ping)?ping.Reachable:data.Measurements.GetValueOrDefault(p.Id)?.Verified==true):sort.Tag is "CLEAR_TESTS"?members.Any(p=>data.Measurements.ContainsKey(p.Id)||HasCurrentPing29(p,out _)):members.Any(p=>data.Measurements.ContainsKey(p.Id));
+                foreach(var sort in item.Items.OfType<MenuItem>())sort.IsEnabled=sort.Tag is "SORT_LATENCY"?scoped.Any(p=>(HasCurrentPing29(p,out var ping)&&ping.Reachable)||data.Measurements.GetValueOrDefault(p.Id)?.Verified==true):sort.Tag is "CLEAR_TESTS"?scoped.Any(p=>data.Measurements.ContainsKey(p.Id)||HasCurrentPing29(p,out _)):scoped.Any(p=>data.Measurements.ContainsKey(p.Id));
             }
         }
     }
     void ConnectCollection(List<Profile> members)
     {
-        var chosen=members.FirstOrDefault(p=>p.Id==data.SelectedId)??members.FirstOrDefault(p=>p.CanConnect);
-        if(chosen==null)return;
-        if(state.State is "connected" or "connecting"&&members.Any(p=>p.Id==activeProfile?.Id)){RequestDisconnect();return;}
-        SwitchPath(chosen);
+        if(state.State is "connected" or "connecting"&&members.Any(p=>p.Id==ConnectionOwner17?.Id)){RequestDisconnect();return;}
+        var scoped=CountryTestScope(members);
+        var chosen=scoped.FirstOrDefault(p=>p.Id==data.SelectedId&&p.CanConnect)??scoped.FirstOrDefault(p=>p.CanConnect);
+        if(chosen!=null){
+            if(!fixtureMode&&UseSmartConnect18(chosen)&&state.State=="disconnected"&&client==null&&!fullTunSession)StartSmartConnect18(chosen,scoped);
+            else SwitchPath(chosen);
+        }
     }
     void ToggleCollection(List<Profile> members)
     {
@@ -98,11 +104,12 @@ public sealed partial class MainWindow
         if(members.Count==0)return;
         string key=CollectionKey(members[0]);
         if(busy){if(data.OpenCollectionId!=key)ToggleCollection26(key);return;}
-        var chosen=members.FirstOrDefault(p=>p.Id==data.SelectedId)??members.FirstOrDefault(p=>p.CanConnect);
+        var scoped=CountryTestScope(members);
+        var chosen=scoped.FirstOrDefault(p=>p.Id==data.SelectedId)??scoped.FirstOrDefault(p=>p.CanConnect);
         if(chosen!=null&&chosen.Id!=data.SelectedId){
             CancelRouting28();string old=data.SelectedId;data.SelectedId=chosen.Id;
             try{SaveView();}catch{data.SelectedId=old;lastError="PRIVATE_STORE_FAILED";}
-            if(!htmlReady29)RefreshCards();
+            if(data.Profiles.FirstOrDefault(p=>p.Id==old) is {} previous&&!CollectionProbePlan.MatchesCountry(previous,CountryFilter17(previous))&&previous.Id!=ConnectionOwner17?.Id){cardsSignature="";BuildCards();}else if(!htmlReady29)RefreshCards();
         }
         if(data.OpenCollectionId!=key)ToggleCollection26(key);else QueueHtml29();
     }
@@ -129,9 +136,24 @@ public sealed partial class MainWindow
     }
     void ShowMeasurement(Profile profile)
     {
-        if(PreferPing29(profile,out var ping)){string success=ping.Mechanism=="tuic-authenticated-relay"?"HANDSHAKE_RELAY_OK":ping.Mechanism is not("" or "tcp")?"HANDSHAKE_OK":"PING_REPLIED";Info("LAST_TEST",profile.Name+"\n"+ping.SampledAt.ToLocalTime().ToString("g",CultureInfo.CurrentCulture)+"\n"+L.Text(ping.Reachable?success:ping.Error)+"\n"+(ping.Reachable?ping.ElapsedMs.ToString(CultureInfo.InvariantCulture)+" ms":"—")+"\n"+L.Text(ping.Mechanism is not("" or "tcp")?"HANDSHAKE_SCOPE":"PING_SCOPE"));return;}
-        if(!data.Measurements.TryGetValue(profile.Id,out var result))return;
-        Info("LAST_TEST",profile.Name+"\n"+result.SampledAt.ToLocalTime().ToString("g",CultureInfo.CurrentCulture)+"\n"+L.Text(result.Verified?"HTTPS_VERIFIED":result.Error.Length>0?result.Error:"TEST_UNCONFIRMED")+"\n"+result.ElapsedMs.ToString(CultureInfo.InvariantCulture)+" ms · "+result.Passes+"/"+result.Attempts);
+        var sections = new List<string>();
+        if (HasCurrentPing29(profile, out var ping))
+        {
+            bool handshake = ping.Mechanism is not ("" or "tcp");
+            sections.Add(L.Text(handshake ? "DIRECT_HANDSHAKE_LABEL" : "DIRECT_PING_LABEL") + "\n"
+                + ping.SampledAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture) + "\n"
+                + L.Text(PingResultKey(ping)) + " · " + (ping.Reachable ? ping.ElapsedMs.ToString(CultureInfo.InvariantCulture) + " ms" : "—")
+                + "\n" + L.Text(handshake ? "HANDSHAKE_SCOPE" : "PING_SCOPE"));
+        }
+        if (data.Measurements.TryGetValue(profile.Id, out var result))
+        {
+            sections.Add(L.Text("TUNNEL_LATENCY_LABEL") + "\n"
+                + result.SampledAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture) + "\n"
+                + L.Text(result.Verified ? "HTTPS_VERIFIED" : result.Error.Length > 0 ? result.Error : "TEST_UNCONFIRMED")
+                + " · " + (result.Verified ? result.ElapsedMs.ToString(CultureInfo.InvariantCulture) + " ms" : "—")
+                + " · " + result.Passes + "/" + result.Attempts);
+        }
+        if (sections.Count > 0) Info("LAST_TEST", profile.Name + "\n\n" + string.Join("\n\n", sections));
     }
     void MoveProfiles(List<Profile> profiles)
     {
@@ -157,9 +179,6 @@ public sealed partial class MainWindow
     void PublicSourcesPage()
     {
         var page=Dialog("PUBLIC_SOURCES");var panel=new StackPanel{Margin=new(20)};panel.Children.Add(Text(L.Text("PUBLIC_CONSENT"),14,Muted));
-        // The Free source is drawn by its own card below, with the one-click
-        // action, so the generic review card must not show it a second time.
-        foreach(var preset in PublicFeed.Presets){if(preset.Key=="rovunet")continue;var body=new StackPanel();body.Children.Add(Text(preset.DisplayName,19));body.Children.Add(Text(L.Text("PUBLIC_PREVIEW_HINT"),12,Muted));body.Children.Add(Button("REVIEW_IMPORT",()=>SubscriptionDialog(null,preset.Url),true));panel.Children.Add(Card(body));}
         var free=new StackPanel();free.Children.Add(Text(L.Text("SOURCE_ROVUNET"),19));
         if (RovunetFreeCatalog.Enabled)
         {
@@ -178,6 +197,12 @@ public sealed partial class MainWindow
         }
         else free.Children.Add(Text(L.Text("ROVUNET_FREE_UNAVAILABLE"),12,Muted));
         panel.Children.Add(Card(free));
+        panel.Children.Add(BuildFreeQuick08(page));
+        var tor=new StackPanel();tor.Children.Add(Text("Tor · Snowflake",19));tor.Children.Add(Text(L.Text("TOR_BRIDGES_HINT"),12,Muted));
+        var addTor=Button("ADD",()=>BuildAlternativeEditor25("snowflake").ShowDialog(),true);addTor.Content=L.Text("ADD")+" · Tor";System.Windows.Automation.AutomationProperties.SetName(addTor,L.Text("ADD")+" · Tor");tor.Children.Add(addTor);panel.Children.Add(Card(tor));
+        // The Free source is drawn by its own card below, with the one-click
+        // action, so the generic review card must not show it a second time.
+        foreach(var preset in PublicFeed.Presets){if(preset.Key=="rovunet")continue;var body=new StackPanel();body.Children.Add(Text(preset.DisplayName,19));body.Children.Add(Text(L.Text("PUBLIC_PREVIEW_HINT"),12,Muted));body.Children.Add(Button("REVIEW_IMPORT",()=>SubscriptionDialog(null,preset.Url),true));panel.Children.Add(Card(body));}
         page.Content=panel;page.ShowDialog();
     }
     void ShareQr(List<Profile> profiles)

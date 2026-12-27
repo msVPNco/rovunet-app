@@ -30,7 +30,7 @@
 | Xray | HTTP/SOCKS روی loopback؛ یک outbound و بدون fallback مستقیم؛ TLS/REALITY با اعتبارسنجی اصلی |
 | ProxyLease | ثبت durable پیش از تغییر؛ حفظ PAC/AutoDetect/bypass/flags؛ بازیابی فقط در صورت تعلق تنظیمات به همین نشست |
 | Runtime / ProcessJob | کنترل فرایند و Job Object با KILL_ON_JOB_CLOSE؛ drain محدود بدون ثبت خروجی خام |
-| TUN broker / آینده | دسترسی مدیریتی محدود، مالکیت route/DNS/TUN و ژورنال مستقل؛ در نمونهٔ فعلی وجود ندارد |
+| TUN broker / اختیاری | سرویس LocalSystem نصب‌شده در Program Files: مالکیت route/DNS/TUN، ژورنال محافظت‌شده، WFP پایدار/پویا و IPC محدود؛ فقط با انتخاب صریح کاربر و پس از تأیید هویت client فعال می‌شود |
 
 اتصال: اعتبارسنجی کانفیگ → تأیید هش هسته → Job → اجرای Xray → کانفیگ از stdin →
 آمادگی listener محلی با مهلت ۱۰ثانیه → ثبت recovery و تنظیمات قبلی → اعمال پراکسی.
@@ -49,8 +49,14 @@ recovery را اجرا می‌کند. اگر همهٔ فرایندها هم‌ز
 نیازمند بازیابی دستی است. تمام این مسیرهای native هنوز روی Windows آزمایش نشده‌اند.
 
 پراکسی سیستم فقط تنظیم WinINET پیش‌فرض همان کاربر/LAN را مدیریت می‌کند؛
-WinHTTP، تمام برنامه‌ها، اتصال dial-up/VPN، UDP و DNS کل دستگاه را پوشش نمی‌دهد.
-هیچ route یا DNS سیستم در نمونهٔ فعلی تغییر نمی‌کند. این نمونه kill switch نیست.
+WinHTTP، تمام برنامه‌ها، اتصال dial-up/VPN و UDP را پوشش نمی‌دهد. مسیر و DNS سیستم
+تنها در حالت TUN اختیاری (سرویس شبکه) تغییر می‌کند. گزینه‌های آن: kill switch
+(فیلترهای پایدار WFP با اجازهٔ loopback/DHCP/ND/همتای منتخب/TUN)، split tunnelling
+(فهرست سفید نام فایل اجرایی با قواعد process در Xray؛ ناسازگار با kill switch)،
+bypass LAN (اجازهٔ پیشوندهای on-link رابط‌های فیزیکی در همان فیلترها)، و
+DNS leak protection (قفل DNS آداپتور TUN به resolver تونل؛ kill switch به آن نیاز دارد).
+این مسیرها با تست‌های portable و config-test هستهٔ پین‌شده پوشش داده شده‌اند، اما
+پذیرش نهایی TUN/WFP/نشت روی سخت‌افزار واقعی هنوز انجام نشده است.
 
 ## حریم خصوصی و اعتماد
 

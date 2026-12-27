@@ -73,7 +73,12 @@ public sealed partial class MainWindow
                     originalClipboard=new DataObject();bool complete=true;
                     foreach(string format in formats){var value=original!.GetData(format,false);if(value is string text)originalClipboard.SetData(format,text,false);else if(value is MemoryStream memory)originalClipboard.SetData(format,new MemoryStream(memory.ToArray()),false);else if(value is byte[] bytes)originalClipboard.SetData(format,bytes.ToArray(),false);else{complete=false;break;}}
                     if(complete){originalEmpty=formats.Length==0;replaceClipboard=true;Clipboard.SetText(url);subscriptionClipboardReadFixture33=null;var native=Page();await Click(Native(native.Paste));checks["native_windows_clipboard_paste"]=await Wait(Field(native.Input)+"?.value==="+JsonSerializer.Serialize(url));
-                        checks["native_clipboard_unchanged_by_paste"]=Clipboard.GetText()==url;nativeRoundtrip=true;nativeScope="real text clipboard paste only, original restored in finally";native.Page.Close();
+                        checks["native_clipboard_unchanged_by_paste"]=Clipboard.GetText()==url;nativeRoundtrip=true;nativeScope="Windows clipboard paste and public application link, original restored in finally";native.Page.Close();
+                        await Idle18();
+                        var share=headerActions41.Children.OfType<System.Windows.Controls.Button>().Single(x=>Equals(x.Tag,"COPY_APP_LINK"));
+                        await Click(Native(share));
+                        await Idle18();
+                        checks["share_copies_only_public_app_link"]=Clipboard.GetText()==WindowsUpdates26;
                     }else nativeScope="existing clipboard could not be fully captured; left untouched";
                 }else nativeScope="existing non-text clipboard formats left untouched";
             }catch(System.Runtime.InteropServices.ExternalException){nativeScope="clipboard unavailable; synthetic pointer coverage retained";}

@@ -21,10 +21,10 @@ public sealed partial class MainWindow
             checks["quick_dispatches_all_four_udp_protocols_with_two_handshake_workers"]=calls==4&&maxActive==2&&data.PingMeasurements.Count==4;
             checks["authenticated_quick_results_do_not_overwrite_https"]=https==JsonSerializer.Serialize(data.Measurements)&&collectionRuns["handshake30"].Results.Values.All(r=>!r.Verified);
             var rowHy=rows.Single(r=>r.Profile==hy);var rowTuic=rows.Single(r=>r.Profile==tuic);var rowWg=rows.Single(r=>r.Profile==wg);var rowAwg=rows.Single(r=>r.Profile==awg);
-            checks["999_and_exact_1000_green_1001_amber_rejection_red"]=rowHy.Timing.Foreground==Green&&rowTuic.Timing.Foreground==Green&&rowWg.Timing.Foreground==Amber&&rowAwg.Result.Foreground==Red;
-            checks["tuic_has_relay_proof_label_and_slow_has_explicit_label"]=rowTuic.Result.Text==L.Text("HANDSHAKE_RELAY_OK")&&rowWg.Result.Text.Contains(L.Text("PING_SLOW"));
+            checks["999_and_exact_1000_green_1001_amber_rejection_red"]=rowHy.DirectTiming.Foreground==Green&&rowTuic.DirectTiming.Foreground==Green&&rowWg.DirectTiming.Foreground==Amber&&rowAwg.DirectTiming.Foreground==Red;
+            checks["tuic_has_relay_proof_label_and_slow_has_explicit_label"]=((string)rowTuic.DirectTiming.ToolTip).Contains(L.Text("HANDSHAKE_RELAY_OK"))&&((string)rowWg.DirectTiming.ToolTip).Contains(L.Text("PING_SLOW"))&&rowTuic.Timing.Text=="77 ms";
             var loaded=PrivateStore.LoadFrom<UserData>(store,"profiles.dpapi")!;checks["mechanism_and_separate_https_survive_dpapi_reload"]=loaded.PingMeasurements[tuic.Id].Mechanism=="tuic-authenticated-relay"&&loaded.Measurements[tuic.Id].Verified;
-            livePings29.Clear();RefreshCards();checks["historical_authenticated_ping_is_gray"]=rowHy.Timing.Foreground==Muted&&rowTuic.Timing.Foreground==Muted;
+            livePings29.Clear();RefreshCards();checks["historical_authenticated_ping_is_gray"]=rowHy.DirectTiming.Foreground==Muted&&rowTuic.DirectTiming.Foreground==Muted;
             int previousCalls=calls;SetState(new(){State="connected"});activeProfile=wg;string cached=JsonSerializer.Serialize(data.PingMeasurements);QuickPing29([wg]);await collectionTask!;
             checks["same_active_wireguard_identity_is_skipped_without_roaming"]=calls==previousCalls&&cached==JsonSerializer.Serialize(data.PingMeasurements)&&collectionRuns["handshake30"].Pending[wg.Id]=="HANDSHAKE_ACTIVE_CONFLICT"&&state.State=="connected";
             SetState(new());activeProfile=null;

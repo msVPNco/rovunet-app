@@ -15,7 +15,13 @@ public sealed partial class MainWindow
     readonly Dictionary<string,int> routingCursor28=[];
     Func<Profile,CancellationToken,Task<AgentReply>>? routingProbeFixture28;
     Func<Profile,Task>? routingConnectFixture28;
-    string RoutingMode28(Profile? p)=>p==null?"manual":RouteSelection28.Normalize(data.CollectionRoutingModes.GetValueOrDefault(CollectionKey(p)));
+    string RoutingMode28(Profile? p)
+    {
+        if(p==null)return "manual";
+        if(data.CollectionRoutingModes.TryGetValue(CollectionKey(p),out var mode))return RouteSelection28.Normalize(mode);
+        // Official opt-in free source defaults to Smart, visibly in Path Selection.
+        return p.SourceId.Length>0&&data.Subscriptions.Any(s=>s.Id==p.SourceId&&ManagedSource28(s)?.Key=="rovunet")?"smart":"manual";
+    }
     void CancelRouting28(bool suppress=false)
     {
         routingEpoch28++;routingSuppressed28=suppress;routingFailures28=0;routingStop28?.Cancel();if(suppress)routingTimer28.Stop();
@@ -35,7 +41,7 @@ public sealed partial class MainWindow
     static bool RouteFailure28(string error)=>error is "AGENT_EXITED" or "CORE_EXITED" or "AGENT_FAILED" or "PROBE_PROXY_FAILED" or "PROBE_TIMEOUT" or "PROBE_DNS_FAILED" or "HTTPS_TEST_FAILED" or "DNS_TUNNEL_FAILED" or "SLIP_HANDSHAKE_FAILED" or "TEST_TIMEOUT";
     bool CandidateAllowed28(Profile p)
     {
-        try{return p.CanConnect&&SupportPolicy.Allowed(p,data.IncludeExperimental)&&
+        try{return p.CanConnect&&(!data.SystemTun||p.Protocol!="TrustTunnel")&&SupportPolicy.Allowed(p,data.IncludeExperimental)&&
             (!SshHostKey.Required(p)||StoredSshKey(p).Length>0)&&(!TransportPlan.UsesSlip(p.Raw)||StoredSlipPin(p).Length>0||CanAcquireSlipCertificate29(p))&&
             (!ChainProfiles.IsChain(p.Raw)||ChainProfiles.Read(p.Raw).Layers.All(CandidateAllowed28));}
         catch(SafeError){return false;}
@@ -71,23 +77,24 @@ public sealed partial class MainWindow
             try{
                 await Run(async()=>{
                     if(!CurrentWhileBusy())return;
-                    string old=data.SelectedId;data.SelectedId=candidate.Id;try{Save();}catch{data.SelectedId=old;throw;}
-                    if(client!=null)await Disconnect();
+                    if(client!=null)await DisconnectForSwitch();
                     if(stop.IsCancellationRequested||epoch!=routingEpoch28||routingSuppressed28)return;
+                    string old=data.SelectedId;data.SelectedId=candidate.Id;try{Save();}catch{data.SelectedId=old;throw;}
                     try{
                         await Connect();
+                        if(fullTunSession && !state.Verified)throw new SafeError("HTTPS_TEST_FAILED");
                         if(state.State!="connected")throw new SafeError(state.Error.Length>0?state.Error:"AGENT_FAILED");
                     }catch(Exception error)when(!stillFailed&&!stop.IsCancellationRequested&&epoch==routingEpoch28&&!closing&&!routingSuppressed28&&
-                        error is not SafeError{Code:"RECOVERY_REQUIRED" or "PROXY_RECOVERY_CONFLICT" or "PROXY_RECOVERY_FAILED"}&&
+                        error is not SafeError{Code:"BROKER_RECOVERY_REQUIRED" or "RECOVERY_REQUIRED" or "PROXY_RECOVERY_CONFLICT" or "PROXY_RECOVERY_FAILED"}&&
                         data.Profiles.Any(p=>p.Id==origin.Id&&p.Raw==origin.Raw)&&CandidateAllowed28(origin)){
                         // A verified candidate can fail at the real reconnect.
                         // Restore the healthy original once; never undo user stop.
-                        if(client!=null)await Disconnect();
+                        if(client!=null)await DisconnectForSwitch();
                         if(stop.IsCancellationRequested||epoch!=routingEpoch28||routingSuppressed28)return;
                         data.SelectedId=origin.Id;Save();await Connect();
                     }
                 });
-                if(state.State=="connected"&&activeProfile?.Id==candidate.Id){routingLastSwitch28=Stopwatch.GetTimestamp();routingFailures28=0;Notify(L.Text("ROUTING_SWITCHED")+" · "+candidate.Name);}
+                if(state.State=="connected"&&(!fullTunSession||state.Verified)&&activeProfile?.Id==candidate.Id){routingLastSwitch28=Stopwatch.GetTimestamp();routingFailures28=0;Notify(L.Text("ROUTING_SWITCHED")+" · "+candidate.Name);}
             }finally{automaticConnecting28=false;}
             bool CurrentWhileBusy()=>!stop.IsCancellationRequested&&!closing&&!routingSuppressed28&&epoch==routingEpoch28&&routeGeneration.IsCurrent(lease)&&RoutingMode28(origin)==mode&&NavigationDepth==0&&data.LatencyUrl==target;
         }catch(OperationCanceledException){}

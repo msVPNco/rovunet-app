@@ -31,15 +31,38 @@ public sealed partial class MainWindow
     readonly DispatcherTimer htmlResize29=new(){Interval=TimeSpan.FromMilliseconds(180)};
     bool WantsHtml29=>!fixtureMode||HtmlFixture29;
     long HtmlId29(FrameworkElement control){long id=htmlIds29.GetValue(control,_=>new(++htmlNextId29)).Id;htmlActions29[id]=control;return id;}
+    // Loaded may already be creating the WebView. A ready window alone does
+    // not imply the first HTML frame exists. Keep interaction timeouts separate.
+    async Task WaitForFixtureHome21()
+    {
+        if(!fixtureMode||!HtmlFixture29)throw new InvalidOperationException();
+        var clock=System.Diagnostics.Stopwatch.StartNew();
+        while(clock.Elapsed<TimeSpan.FromSeconds(120)){
+            if(htmlReady29 && html29?.CoreWebView2 is {} web &&
+               await web.ExecuteScriptAsync("!!document.querySelector('.collection')").WaitAsync(TimeSpan.FromSeconds(4))=="true")return;
+            await Task.Delay(50);
+        }
+        throw new TimeoutException("WebView2 first collection did not render");
+    }
     async Task StartHtml29()
     {
         if(!WantsHtml29||htmlStarting29||html29!=null||navigationShell==null)return;htmlStarting29=true;
         try{
             string dataFolder=fixtureMode?Path.Combine(htmlFixtureFolder29??throw new InvalidOperationException(),"webview-data"):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Rovunet","WebView2");
-            var native=navigationShell;Content=null;htmlHost29=new Grid();htmlHost29.Children.Add(native);
+            var native=navigationShell;native.Visibility=Visibility.Hidden;Content=null;htmlHost29=new Grid();htmlHost29.Children.Add(native);
             html29=new WebView2{DefaultBackgroundColor=System.Drawing.Color.FromArgb(255,23,36,55)};htmlHost29.Children.Add(html29);Content=htmlHost29;
-            var environment=await CoreWebView2Environment.CreateAsync(userDataFolder:dataFolder);
-            await html29.EnsureCoreWebView2Async(environment);var core=html29.CoreWebView2;
+            // A hung WebView runtime must not leave the entire client hidden.
+            // Keep the native view usable if the renderer never starts.
+            using var startup=new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var environment=await CoreWebView2Environment.CreateAsync(userDataFolder:dataFolder).WaitAsync(startup.Token);
+            if(closing)return;
+            await html29.EnsureCoreWebView2Async(environment).WaitAsync(startup.Token);
+            if(closing)return;
+            var core=html29.CoreWebView2;
+            core.ProcessFailed+=(_,failure)=>{
+                if(!closing && failure.ProcessFailedKind is CoreWebView2ProcessFailedKind.BrowserProcessExited
+                   or CoreWebView2ProcessFailedKind.RenderProcessExited)HtmlFailed29();
+            };
             core.Settings.AreHostObjectsAllowed=false;core.Settings.AreDevToolsEnabled=false;core.Settings.AreDefaultContextMenusEnabled=false;
             core.Settings.AreDefaultScriptDialogsEnabled=false;core.Settings.IsStatusBarEnabled=false;core.Settings.IsZoomControlEnabled=false;
             core.Settings.IsGeneralAutofillEnabled=false;core.Settings.IsPasswordAutosaveEnabled=false;
@@ -52,7 +75,16 @@ public sealed partial class MainWindow
             core.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All);
             core.WebResourceRequested+=(_,e)=>{if(!Uri.TryCreate(e.Request.Uri,UriKind.Absolute,out var uri)||uri.Scheme!="https"||uri.Host!="rovunet.local")e.Response=environment.CreateWebResourceResponse(null,403,"Forbidden","");};
             core.WebMessageReceived+=HtmlMessage29;
-            core.NavigationCompleted+=(_,e)=>{if(e.IsSuccess){htmlReady29=true;native.Opacity=0;native.IsHitTestVisible=false;native.Visibility=Visibility.Collapsed;MarqueeLine.RefreshAll(native);QueueHtml29();}else if(e.WebErrorStatus!=CoreWebView2WebErrorStatus.OperationCanceled)HtmlFailed29();};
+            var loaded=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            core.NavigationCompleted+=(_,e)=>{
+                if(closing||htmlFailed22)return;
+                if(e.IsSuccess){
+                    htmlReady29=true;native.Opacity=0;native.IsHitTestVisible=false;native.Visibility=Visibility.Collapsed;
+                    MarqueeLine.RefreshAll(native);htmlLastModel29="";QueueHtml29();loaded.TrySetResult(true);
+                }else if(e.WebErrorStatus!=CoreWebView2WebErrorStatus.OperationCanceled){
+                    loaded.TrySetResult(false);HtmlFailed29();
+                }
+            };
             core.Navigate(HtmlOrigin29+"/index.html");
             Activated+=(_,_)=>{htmlInactiveSent29=false;htmlPageTimer29.Start();QueueHtml29();};Deactivated+=(_,_)=>{htmlPageTimer29.Stop();QueueHtml29();};
             // Maximising or restoring fires a burst of StateChanged events; one
@@ -61,15 +93,19 @@ public sealed partial class MainWindow
             htmlPageTimer29.Tick+=(_,_)=>{if(NavigationDepth>0&&IsActive)QueueHtml29();};if(IsActive)htmlPageTimer29.Start();
             htmlResize29.Tick+=(_,_)=>{htmlResize29.Stop();QueueHtml29();};
             Closed+=(_,_)=>{htmlPageTimer29.Stop();html29?.Dispose();};
-        }catch{HtmlFailed29();}finally{htmlStarting29=false;}
+            await loaded.Task.WaitAsync(startup.Token);
+        }catch{if(!closing)HtmlFailed29();}finally{htmlStarting29=false;}
     }
     // Native cards are the fallback view. While the HTML shell is live they are
     // updated lazily, so expanding or selecting inside a large collection never
     // rebuilds hundreds of hidden WPF tiles.
     bool nativeCardsDeferred29;
     bool nativeCardsKept29;
+    bool htmlFailed22;
     void HtmlFailed29()
     {
+        if(htmlFailed22)return;
+        htmlFailed22=true;
         htmlReady29=false;
         if(navigationShell!=null){navigationShell.Visibility=Visibility.Visible;navigationShell.Opacity=1;navigationShell.IsHitTestVisible=true;}
         // Reveal the native tree before rebuilding it: a collapsed element
@@ -83,14 +119,80 @@ public sealed partial class MainWindow
         if(html29!=null)html29.Visibility=Visibility.Collapsed;
         Notify(L.Text("HTML_RUNTIME_REQUIRED"),Amber);
     }
+    DispatcherOperation? pendingModel22;
+    void QueueSubscriptionResult22()
+    {
+        if(!htmlReady29||closing)return;
+        // A terminal result must reach even a temporarily inactive WebView.
+        // Promote the existing render instead of queuing a duplicate snapshot.
+        htmlInactiveSent29=false;
+        QueueHtml29();
+        if(pendingModel22 is {Status:DispatcherOperationStatus.Pending} pending)
+            pending.Priority=DispatcherPriority.DataBind;
+    }
     void QueueHtml29()
     {
         if(!htmlReady29||htmlPending29||closing||!fixtureMode&&!IsActive&&htmlInactiveSent29)return;htmlPending29=true;
-        Dispatcher.BeginInvoke(()=>{htmlPending29=false;try{
+        pendingModel22=Dispatcher.BeginInvoke(()=>{htmlPending29=false;pendingModel22=null;try{
             htmlActionsPrev29.Clear();foreach(var pair in htmlActions29)htmlActionsPrev29[pair.Key]=pair.Value;htmlActions29.Clear();var model=HtmlModel29();string json=JsonSerializer.Serialize(model);
-            if(json!=htmlLastModel29){htmlLastModel29=json;html29!.CoreWebView2.PostWebMessageAsJson(json);}htmlInactiveSent29=!IsActive;
+            if(json!=htmlLastModel29){html29!.CoreWebView2.PostWebMessageAsJson(json);htmlLastModel29=json;}htmlInactiveSent29=!IsActive;
         }catch(Exception error){if(fixtureMode&&htmlFixtureFolder29!=null)File.AppendAllText(Path.Combine(htmlFixtureFolder29,"model-errors.txt"),error.ToString()+"\n");}},DispatcherPriority.Background);
     }
+    readonly HashSet<RowView> pendingProbeRows = [];
+    readonly HashSet<GroupView> pendingProbeGroups = [];
+    bool probeMessagePending, probeLivePending;
+
+    void QueueHtmlProbe(RowView? row, GroupView? group, bool live)
+    {
+        if (!htmlReady29 || closing) return;
+        if (row != null) pendingProbeRows.Add(row);
+        if (group != null) pendingProbeGroups.Add(group);
+        probeLivePending |= live;
+        if (probeMessagePending) return;
+        probeMessagePending = true;
+        Dispatcher.BeginInvoke(() =>
+        {
+            probeMessagePending = false;
+            try
+            {
+                if (!htmlReady29 || closing) return;
+                var patch = new
+                {
+                    version = 1, kind = "probe",
+                    rows = rows.Where(r => pendingProbeRows.Contains(r) && r.Tile.Visibility == Visibility.Visible
+                        && data.OpenCollectionId == CollectionKey(r.Profile)).Select(r => new { id = r.Profile.Id, probe = HtmlProbeRow(r) }),
+                    groups = groups.Where(g => pendingProbeGroups.Contains(g) && g.Card.Visibility == Visibility.Visible)
+                        .Select(g => new
+                        {
+                            id = g.Key,
+                            running = collectionRuns.GetValueOrDefault(g.Key)?.Running == true,
+                            stopping = collectionRuns.GetValueOrDefault(g.Key)?.Running == true && testStop?.IsCancellationRequested == true,
+                            testEnabled = g.Test.IsEnabled, progress = g.Progress.Value, total = g.Progress.Maximum,
+                            activity = HtmlCardActivity(g), summary = g.Summary.Text
+                        }),
+                    live = probeLivePending ? new
+                    {
+                        ping = heroPing.Text, detail = heroDetail.Text, detailColor = HtmlBrush29(heroDetail.Foreground),
+                        up = trafficUp.Text, down = trafficDown.Text, total = trafficTotal.Text
+                    } : null
+                };
+                html29!.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(patch));
+                htmlLastModel29 = ""; // The last full model no longer describes the live DOM.
+            }
+            catch (Exception error)
+            {
+                if (fixtureMode && htmlFixtureFolder29 != null)
+                    File.AppendAllText(Path.Combine(htmlFixtureFolder29, "model-errors.txt"), error.ToString() + "\n");
+            }
+            finally
+            {
+                pendingProbeRows.Clear();
+                pendingProbeGroups.Clear();
+                probeLivePending = false;
+            }
+        }, DispatcherPriority.Background);
+    }
+
     void HtmlMessage29(object? sender,CoreWebView2WebMessageReceivedEventArgs args)
     {
         if(args.Source!=HtmlOrigin29+"/index.html"||closing)return;
@@ -129,18 +231,19 @@ public sealed partial class MainWindow
                 case "profile":if(data.Profiles.FirstOrDefault(p=>p.Id==id) is {} profile)ActivateProfileCard20(profile);break;
                 case "profile-menu":if(rows.FirstOrDefault(r=>r.Profile.Id==id) is {} row&&Visuals<System.Windows.Controls.Button>(row.Tile).FirstOrDefault(button=>Equals(button.Tag,"CARD_MORE"))?.ContextMenu is {} rowMenu)htmlPopup29=HtmlMenu29(rowMenu);break;
                 case "group-menu":if(groups.FirstOrDefault(g=>g.Key==id) is {} group)htmlPopup29=HtmlMenu29(group.Menu);break;
-                case "toggle":if(groups.FirstOrDefault(g=>g.Key==id) is {} toggle)ToggleCollection(toggle.Members);break;
-                case "select-group":if(groups.FirstOrDefault(g=>g.Key==id) is {} pick)SelectCollection(pick.Members);break;
-                case "ping":if(groups.FirstOrDefault(g=>g.Key==id) is {} ping)QuickPing29(ping.Members);break;
-                case "group-power":if(groups.FirstOrDefault(g=>g.Key==id) is {} power)ConnectCollection(power.Members);break;
-                case "stop":CancelCollectionTest();break;
+                case "toggle":if(groups.FirstOrDefault(g=>g.Key==id) is {} toggle)ToggleCollection(toggle.AllMembers);break;
+                case "select-group":if(groups.FirstOrDefault(g=>g.Key==id) is {} pick)SelectCollection(pick.AllMembers);break;
+                case "ping":if(groups.FirstOrDefault(g=>g.Key==id) is {} ping)QuickPing29(ping.AllMembers);return;
+                case "group-power":if(groups.FirstOrDefault(g=>g.Key==id) is {} power)ConnectCollection(power.AllMembers);break;
+                case "stop":CancelCollectionTest();return;
                 case "edit":if(data.Profiles.FirstOrDefault(p=>p.Id==id) is {} edit)Edit(edit);break;
                 case "delete":if(data.Profiles.FirstOrDefault(p=>p.Id==id) is {} remove)Delete(remove);break;
                 case "add":htmlPopup29=HtmlAddMenu29();break;
+                case "free-sources":if(!busy&&NavigationDepth==0){htmlPopup29=null;PublicSourcesPage();}break;
                 case "close-menu":htmlPopup29=null;break;
                 case "scan-select":
                     if(long.TryParse(id,out long listId)&&HtmlAction29(listId) is ListBox list){var parts=value.Split('|',2);if(parts.Length==2&&list.Items.OfType<ScanEntry>().FirstOrDefault(entry=>entry.Address==parts[1]) is {Selectable:true,Stale:false} entry){if(parts[0]=="true"){if(!list.SelectedItems.Contains(entry))list.SelectedItems.Add(entry);}else list.SelectedItems.Remove(entry);}}break;
-                case "scan-page":if(long.TryParse(id,out long pageId)&&HtmlAction29(pageId) is ListBox paged&&int.TryParse(value,out int offset))htmlScanOffsets29[pageId]=Math.Clamp(offset,0,Math.Max(0,paged.Items.Count-1));break;
+                case "scan-page":if(long.TryParse(id,out long pageId)&&HtmlAction29(pageId) is ListBox paged&&int.TryParse(value,out int offset))htmlScanOffsets29[pageId]=ScanPageStart(offset,paged.Items.Count);break;
                 case "native":
                     if(!long.TryParse(id,out var action)||HtmlAction29(action) is not {} target||!target.IsEnabled)return;
                     var openedMenu=htmlPopup29;htmlPopup29=null;

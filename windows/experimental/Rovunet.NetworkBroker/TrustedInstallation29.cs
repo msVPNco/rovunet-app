@@ -30,20 +30,20 @@ internal static class TrustedInstallation29
         for(var directory=new DirectoryInfo(root);directory!=null;directory=directory.Parent){ProtectedAcl(directory);if(directory.FullName.Equals(program,StringComparison.OrdinalIgnoreCase))break;}
         return root;
     }
-    public static void RequireLab(string root)
+    public static void RequireInstalled(string root)
     {
-        string path=Path.Combine(root,"NETWORK-LAB-ACCEPTANCE.json");ProtectedAcl(new FileInfo(path));
-        if(new FileInfo(path).Length>4096)throw new SafeError("BROKER_ISOLATED_LAB_REQUIRED");using var document=JsonDocument.Parse(File.ReadAllBytes(path));var value=document.RootElement;
+        string path=Path.Combine(root,"NETWORK-INSTALL.json");ProtectedAcl(new FileInfo(path));
+        if(new FileInfo(path).Length>4096)throw new SafeError("BROKER_UNTRUSTED_INSTALLATION");using var document=JsonDocument.Parse(File.ReadAllBytes(path));var value=document.RootElement;
         string machine=Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography","MachineGuid","") as string??"";
-        if(value.GetProperty("purpose").GetString()!="isolated-windows-network-test"||!value.GetProperty("testOnly").GetBoolean()||machine.Length==0||value.GetProperty("machine").GetString()!=machine)throw new SafeError("BROKER_ISOLATED_LAB_REQUIRED");
+        if(value.GetProperty("purpose").GetString()!="rovunet-network-service"||machine.Length==0||value.GetProperty("machine").GetString()!=machine||!value.GetProperty("root").GetString()!.Equals(root,StringComparison.OrdinalIgnoreCase))throw new SafeError("BROKER_UNTRUSTED_INSTALLATION");
     }
     public static Dictionary<string,string> Manifest(string root)
     {
-        string path=Path.Combine(root,"NETWORK-LAB-MANIFEST.json");ProtectedAcl(new FileInfo(path));if(new FileInfo(path).Length>262144)throw new SafeError("BROKER_UNTRUSTED_INSTALLATION");
+        string path=Path.Combine(root,"NETWORK-MANIFEST.json");ProtectedAcl(new FileInfo(path));if(new FileInfo(path).Length>262144)throw new SafeError("BROKER_UNTRUSTED_INSTALLATION");
         var hashes=JsonSerializer.Deserialize<Dictionary<string,string>>(File.ReadAllBytes(path))??throw new SafeError("BROKER_UNTRUSTED_INSTALLATION");
         if(hashes.Count is <4 or >2048)throw new SafeError("BROKER_UNTRUSTED_INSTALLATION");
         foreach(var (name,expected) in hashes){string file=Path.GetFullPath(Path.Combine(root,name));if(!file.StartsWith(root+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)||expected.Length!=64)throw new SafeError("BROKER_UNTRUSTED_INSTALLATION");ProtectedAcl(new FileInfo(file));for(var parent=new DirectoryInfo(Path.GetDirectoryName(file)!);!parent.FullName.Equals(root,StringComparison.OrdinalIgnoreCase);parent=parent.Parent??throw new SafeError("BROKER_UNTRUSTED_INSTALLATION"))ProtectedAcl(parent);using var stream=File.OpenRead(file);if(!Convert.ToHexString(SHA256.HashData(stream)).Equals(expected,StringComparison.OrdinalIgnoreCase))throw new SafeError("BROKER_UNTRUSTED_INSTALLATION");}
-        foreach(string name in new[]{"Rovunet.NetworkBroker.exe","Rovunet.NetworkLab.exe","engines/xray.exe","engines/wintun.dll"}){
+        foreach(string name in new[]{"Rovunet.NetworkBroker.exe","Rovunet.exe","engines/xray.exe","engines/wintun.dll"}){
             string path2=Path.Combine(root,name);ProtectedAcl(new FileInfo(path2));if(!hashes.TryGetValue(name,out var expected)||expected.Length!=64||!Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path2))).Equals(expected,StringComparison.OrdinalIgnoreCase))throw new SafeError("BROKER_UNTRUSTED_INSTALLATION");
         }
         if(hashes["engines/xray.exe"]!=XrayHash||hashes["engines/wintun.dll"]!=WintunHash)throw new SafeError("ENGINE_HASH_MISMATCH");return hashes;
@@ -53,8 +53,8 @@ internal static class TrustedInstallation29
     public static string Sid(Process process){if(!OpenProcessToken(process.Handle,8,out var token))throw new SafeError("BROKER_CLIENT_REJECTED");try{return new WindowsIdentity(token).User!.Value;}finally{CloseHandle(token);}}
     public static string Parent(int processId,string root,Dictionary<string,string> hashes)
     {
-        using var parent=Process.GetProcessById(processId);string path=parent.MainModule?.FileName??"";string expected=Path.Combine(root,"Rovunet.NetworkLab.exe");
-        if(!path.Equals(expected,StringComparison.OrdinalIgnoreCase)||parent.HasExited||Sid(parent)!=WindowsIdentity.GetCurrent().User!.Value||!Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))).Equals(hashes["Rovunet.NetworkLab.exe"],StringComparison.OrdinalIgnoreCase))throw new SafeError("BROKER_CLIENT_REJECTED");return Sid(parent);
+        using var parent=Process.GetProcessById(processId);string path=parent.MainModule?.FileName??"";string expected=Path.Combine(root,"Rovunet.exe");
+        if(!path.Equals(expected,StringComparison.OrdinalIgnoreCase)||parent.HasExited||Sid(parent)!=WindowsIdentity.GetCurrent().User!.Value||!Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))).Equals(hashes["Rovunet.exe"],StringComparison.OrdinalIgnoreCase))throw new SafeError("BROKER_CLIENT_REJECTED");return Sid(parent);
     }
 }
 internal sealed class NetworkJournal29
@@ -64,6 +64,7 @@ internal sealed class NetworkJournal29
     public string Owner{get;set;}="";
     public bool KillSwitch{get;set;}
     public bool EnableUdp{get;set;}
+    public bool DnsProtection{get;set;}=true;
     public string Phase{get;set;}="preparing";
     public Guid[] FilterKeys{get;set;}=[];
     public Guid[] ProtectionKeys{get;set;}=[];
@@ -88,7 +89,7 @@ internal sealed class ProtectedJournal29
     string Pathname=>Path.Combine(directory,"session.json");
     public ProtectedJournal29()
     {
-        TrustedInstallation29.RequireAdmin();directory=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),"Rovunet-Network-Lab");
+        TrustedInstallation29.RequireAdmin();directory=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),"Rovunet-Network");
         if(!Directory.Exists(directory)){
             var acl=new DirectorySecurity();var admin=new SecurityIdentifier("S-1-5-32-544");acl.SetOwner(admin);acl.SetAccessRuleProtection(true,false);
             foreach(string sid in new[]{"S-1-5-18","S-1-5-32-544"})acl.AddAccessRule(new(new SecurityIdentifier(sid),FileSystemRights.FullControl,InheritanceFlags.ContainerInherit|InheritanceFlags.ObjectInherit,PropagationFlags.None,AccessControlType.Allow));
@@ -109,7 +110,7 @@ internal sealed class ProtectedJournal29
     public void Delete(){if(File.Exists(Pathname))File.Delete(Pathname);}
     public void RememberSession(string root,Guid session)
     {
-        string receipt=Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Path.Combine(root,"NETWORK-LAB-ACCEPTANCE.json"))));
+        string receipt=Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Path.Combine(root,"NETWORK-MANIFEST.json"))));
         string path=Path.Combine(directory,"spent-sessions-"+receipt[..32].ToLowerInvariant()+".json");SessionHistory history;
         if(File.Exists(path)){
             TrustedInstallation29.ProtectedAcl(new FileInfo(path));if(new FileInfo(path).Length>1048576)throw new SafeError("BROKER_SESSION_HISTORY_INVALID");

@@ -6,7 +6,7 @@
       "family": "Vazirmatn",
       "license": "SIL OFL 1.1",
       "source": "https://fonts.google.com/specimen/Vazirmatn",
-      "license_file": "licenses/Vazirmatn-OFL.txt",
+      "license_file": "OFL-Vazirmatn.txt",
       "files": [
         {
           "name": "vazirmatn-7.woff2",
@@ -29,7 +29,7 @@
       "family": "Inter",
       "license": "SIL OFL 1.1",
       "source": "https://fonts.google.com/specimen/Inter",
-      "license_file": "licenses/Inter-OFL.txt",
+      "license_file": "OFL-Inter.txt",
       "files": [
         {
           "name": "inter-0.woff2",

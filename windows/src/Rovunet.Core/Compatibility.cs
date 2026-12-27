@@ -23,8 +23,8 @@ public static class SupportPolicy
 {
     // Shipping an adapter is not Windows/network validation. Experimental adapters
     // are included by default. Users may explicitly request core-only admission.
-    public static string Reason(Profile p, bool experimental = true) => !p.CanConnect ? p.BlockReason :
-        !experimental && (TransportPlan.UsesHelper(p.Raw) || TransportPlan.UsesNaive(p.Raw)) ? "EXPERIMENTAL_PATH" : "";
+    public static string Reason(Profile p, bool experimental = true) => p.FreeExpired ? "ROVUNET_FREE_EXPIRED" : !p.CanConnect ? p.BlockReason :
+        !experimental && (p.Protocol=="TrustTunnel" || TransportPlan.UsesHelper(p.Raw) || TransportPlan.UsesNaive(p.Raw)) ? "EXPERIMENTAL_PATH" : "";
     public static bool Allowed(Profile p, bool experimental = true) => Reason(p, experimental).Length == 0;
 }
 public static class ProfileEditing
@@ -36,7 +36,7 @@ public static class ProfileEditing
         var next=Importer.Single(raw);
         if(IsNative(previous.Raw) && Importer.Fields(previous.Raw)[34]=="0" &&
             (!IsNative(next.Raw) || Importer.Fields(next.Raw)[34]!="0")) throw new SafeError("SHARING_DISABLED");
-        next.Id=previous.Id;next.SourceId=previous.SourceId;next.ItemId=previous.ItemId;
+        next.Id=previous.Id;next.SourceId=previous.SourceId;next.ItemId=previous.ItemId;next.FreeDonation=previous.FreeDonation;next.FreeDeadline=previous.FreeDeadline;
         next.CollectionId=previous.CollectionId;next.CollectionName=previous.CollectionName;
         return next;
     }

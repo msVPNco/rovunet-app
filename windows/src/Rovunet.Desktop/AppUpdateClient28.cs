@@ -33,7 +33,7 @@ public sealed class AppUpdateClient28
         string temp=Path.Combine(Path.GetDirectoryName(destination)!,".Rovunet-download-"+Guid.NewGuid().ToString("N")+".tmp");
         using var timeout=CancellationTokenSource.CreateLinkedTokenSource(stop);timeout.CancelAfter(TimeSpan.FromMinutes(30));using var client=Client(port);
         try{
-            Uri uri=item.Download;HttpResponseMessage? response=null;
+            client.DefaultRequestHeaders.Accept.Clear(); client.DefaultRequestHeaders.Accept.ParseAdd("*/*"); Uri uri=item.Download;HttpResponseMessage? response=null;
             try{
                 for(int hops=0;hops<4;hops++){
                     response=await client.GetAsync(uri,HttpCompletionOption.ResponseHeadersRead,timeout.Token);
@@ -43,9 +43,9 @@ public sealed class AppUpdateClient28
                 if(response==null||!response.IsSuccessStatusCode)throw new SafeError("APP_UPDATE_NETWORK_FAILED");
                 if(response.Content.Headers.ContentLength is long declared&&declared!=item.Bytes)throw new SafeError("APP_UPDATE_INTEGRITY_FAILED");
                 var sid=WindowsIdentity.GetCurrent().User!;var security=new FileSecurity();security.SetOwner(sid);security.SetAccessRuleProtection(true,false);security.AddAccessRule(new FileSystemAccessRule(sid,FileSystemRights.FullControl,AccessControlType.Allow));
-                using(var output=new FileInfo(temp).Create(FileMode.CreateNew,FileSystemRights.Write|FileSystemRights.Read|FileSystemRights.Delete,FileShare.None,65536,FileOptions.Asynchronous|FileOptions.WriteThrough,security)){
+                using(var output=new FileInfo(temp).Create(FileMode.CreateNew,FileSystemRights.FullControl,FileShare.None,65536,FileOptions.None,security)){
                     using var input=await response.Content.ReadAsStreamAsync(timeout.Token);using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);var buffer=new byte[65536];long total=0;int count;var last=DateTime.UtcNow;
-                    while((count=await input.ReadAsync(buffer,timeout.Token))>0){total+=count;if(total>item.Bytes)throw new SafeError("APP_UPDATE_INTEGRITY_FAILED");hash.AppendData(buffer,0,count);await output.WriteAsync(buffer.AsMemory(0,count),timeout.Token);if((DateTime.UtcNow-last).TotalMilliseconds>200){progress?.Report((double)total/item.Bytes);last=DateTime.UtcNow;}}
+                    using var idle=CancellationTokenSource.CreateLinkedTokenSource(timeout.Token); idle.CancelAfter(TimeSpan.FromSeconds(45)); while((count=await input.ReadAsync(buffer,idle.Token))>0){idle.CancelAfter(TimeSpan.FromSeconds(45));total+=count;if(total>item.Bytes)throw new SafeError("APP_UPDATE_INTEGRITY_FAILED");hash.AppendData(buffer,0,count);await output.WriteAsync(buffer.AsMemory(0,count),timeout.Token);if((DateTime.UtcNow-last).TotalMilliseconds>200){progress?.Report((double)total/item.Bytes);last=DateTime.UtcNow;}}
                     if(total!=item.Bytes||!Convert.ToHexString(hash.GetHashAndReset()).Equals(item.Sha256,StringComparison.OrdinalIgnoreCase))throw new SafeError("APP_UPDATE_INTEGRITY_FAILED");
                     await output.FlushAsync(timeout.Token);output.Flush(true);
                 }

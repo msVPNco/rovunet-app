@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Media;
 using Rovunet.Core;
+using Rovunet.Platform;
 namespace Rovunet.Desktop;
 
 public sealed partial class MainWindow
@@ -11,10 +12,22 @@ public sealed partial class MainWindow
     TrafficSampler trafficSampler = new(); TrafficSnapshot? lastTraffic;
     bool trafficBaselineNeeded=true;
     TransferRates rates = new(null, null); readonly Queue<double> graphSamples = [];
+    // Monotonic sample times keep gaps and delayed polls visible in the desktop chart.
+    readonly Queue<double[]> transferHistory = [];
+    void CaptureTransferSample()
+    {
+        double now = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
+        while (transferHistory.Count >= 300 || (transferHistory.Count > 0 && now - transferHistory.Peek()[0] > 300))
+            transferHistory.Dequeue();
+        if (rates.DownloadPerSecond is double down && rates.UploadPerSecond is double up)
+            transferHistory.Enqueue([now, down, up]);
+        else transferHistory.Clear();
+        QueueHtml29();
+    }
     bool polling; long lastLatencyTick; DateTimeOffset? latencySampled; long? liveLatency; string liveLatencyError = "";
     string liveLatencyTarget28 = "";
     static string Size(double value) => value >= 1073741824 ? (value / 1073741824).ToString("0.##", CultureInfo.InvariantCulture) + " GiB" : value >= 1048576 ? (value / 1048576).ToString("0.##", CultureInfo.InvariantCulture) + " MiB" : value >= 1024 ? (value / 1024).ToString("0.#", CultureInfo.InvariantCulture) + " KiB" : value.ToString("0", CultureInfo.InvariantCulture) + " B";
-    void ResetTelemetry() { trafficSampler = new();trafficBaselineNeeded=true; lastTraffic = null; rates = new(null, null); liveLatency = null; liveLatencyError = ""; liveLatencyTarget28 = ""; latencySampled = null; lastLatencyTick = 0; graphSamples.Clear(); }
+    void ResetTelemetry() { trafficSampler = new();trafficBaselineNeeded=true; lastTraffic = null; rates = new(null, null); liveLatency = null; liveLatencyError = ""; liveLatencyTarget28 = ""; latencySampled = null; lastLatencyTick = 0; graphSamples.Clear(); transferHistory.Clear(); }
     void BeginTrafficSampling()
     {
         if(!trafficBaselineNeeded)return;
@@ -35,6 +48,14 @@ public sealed partial class MainWindow
         if (graphSamples.Count >= 2) { double max = Math.Max(1, graphSamples.Max()); var values = graphSamples.ToArray(); trafficLine.Points = new PointCollection(values.Select((v, i) => new Point(i * 98d / Math.Max(1, values.Length - 1), 21 - v / max * 19))); }
         else trafficLine.Points.Clear();
     }
+    void RecordTunProbe(AgentReply reply, string target)
+    {
+        latencySampled = DateTimeOffset.UtcNow;
+        liveLatency = reply.Verified ? reply.ElapsedMs : null;
+        liveLatencyTarget28 = reply.ProbeFallbackUsed ? "" : target;
+        liveLatencyError = reply.Error;
+        lastLatencyTick = Stopwatch.GetTimestamp();
+    }
     async Task PollTelemetry()
     {
         if (polling || busy || closing || client == null || state.State != "connected") return;
@@ -49,19 +70,23 @@ public sealed partial class MainWindow
                 if (rates.DownloadPerSecond.HasValue && rates.UploadPerSecond.HasValue) { graphSamples.Enqueue(rates.DownloadPerSecond.Value + rates.UploadPerSecond.Value); while (graphSamples.Count > 40) graphSamples.Dequeue(); }
             }
             else { rates = new(null, null); }
-            RefreshTrafficText();RefreshHero();
+            RefreshTrafficText();RefreshHero();CaptureTransferSample();
             if ((data.LiveLatency||RoutingMode28(activeProfile)!="manual") && (lastLatencyTick == 0 || Stopwatch.GetElapsedTime(lastLatencyTick).TotalSeconds >= 30) && !busy)
             {
                 // Separate, bounded request. This is HTTPS latency, not ICMP ping.
                 // It never gates manual connect or changes the active route.
                 string latencyTarget=data.LatencyUrl;
-                lastLatencyTick = Stopwatch.GetTimestamp(); var latency = await current.Send(new() { Action = "latency", ProbeUrl = latencyTarget });
+                lastLatencyTick = Stopwatch.GetTimestamp(); var latency = fullTunSession && tunProbeLifetime != null
+                    ? await TunTrafficProbe.Check(latencyTarget,data.ProbeFallbacks,tunProbeLifetime.Token)
+                    : await current.Send(new() { Action = "latency", ProbeUrl = latencyTarget });
                 if (current != client || state.State != "connected" || closing||!routeGeneration.IsCurrent(routeLease)||latencyTarget!=data.LatencyUrl) return;
                 if(latency.Verified)routingFailures28=0;else if(RouteFailure28(latency.Error))routingFailures28++;
-                liveLatencyTarget28=latencyTarget;latencySampled = DateTimeOffset.UtcNow; liveLatency = latency.Verified ? latency.ElapsedMs : null; liveLatencyError = latency.Error; RefreshTrafficText(); RefreshCards();
+                if(fullTunSession){state.Verified=latency.Verified;RecordTunProbe(latency,latencyTarget);}
+                else{liveLatencyTarget28=latencyTarget;latencySampled=DateTimeOffset.UtcNow;liveLatency=latency.Verified?latency.ElapsedMs:null;liveLatencyError=latency.Error;}
+                RefreshTrafficText(); RefreshHero(); if(activeProfile is {} profile)RefreshProbeRow(profile);
             }
         }
-        catch { if (current == client) { rates = new(null, null); RefreshTrafficText(); } }
+        catch { if (current == client) { rates = new(null, null); RefreshTrafficText(); CaptureTransferSample(); } }
         finally { polling = false; }
     }
     void RecordTraffic(AgentReply reply)

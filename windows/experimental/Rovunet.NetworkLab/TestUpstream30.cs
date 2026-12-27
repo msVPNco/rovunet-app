@@ -15,7 +15,7 @@ internal static class TestUpstream30
     {
         try{
             if(args.Length is not(5 or 6)||args[4]!="--accept-isolated-lab"||args.Length==6&&args[5]!="--tcp-only"||!IPAddress.TryParse(args[1],out var peer)||!int.TryParse(args[2],out int remote)||!int.TryParse(args[3],out int local)||remote is <1024 or >65535)return 12;
-            TunPlan29.Validate(new(){Session=Guid.NewGuid(),Action="start",SocksPort=local,Peers=[peer.ToString()],ExperimentalAcknowledged=true});
+            TunPlan29.ValidateLab(new(){Session=Guid.NewGuid(),Action="start",SocksPort=local,Peers=[peer.ToString()],ExperimentalAcknowledged=true});
             string root=TrustedInstallation29.Root();TrustedInstallation29.RequireLab(root);TrustedInstallation29.Manifest(root);
             var config=new JsonObject{
                 ["log"]=new JsonObject{["loglevel"]="none"},

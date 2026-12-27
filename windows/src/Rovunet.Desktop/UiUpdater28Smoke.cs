@@ -24,14 +24,14 @@ public sealed partial class MainWindow
         async Task Complete(Button button){button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));var until=DateTime.UtcNow.AddSeconds(8);do{await Task.Delay(20);await Idle();}while(!button.IsEnabled&&DateTime.UtcNow<until);if(!button.IsEnabled)throw new TimeoutException();}
         async Task<bool> Reject(Func<Task> task,string code){try{await task();return false;}catch(SafeError e){return e.Code==code;}}
         byte[] bytes=Enumerable.Range(0,2048).Select(i=>(byte)(i%251)).ToArray();string sha=Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
-        string tag="windows-v0.2.0-beta",name="Rovunet-Windows-0.2.0-Beta-x64-Setup.exe";
+        string tag="windows-v99.0.0-beta",name="Rovunet-Windows-99.0.0-Beta-x64-Setup.exe";
         string metadata=JsonSerializer.Serialize(new[]{new{tag_name=tag,html_url="https://github.com/msVPNco/rovunet-app/releases/tag/"+tag,draft=false,prerelease=true,assets=new[]{new{name,size=bytes.Length,digest="sha256:"+sha,browser_download_url="https://github.com/msVPNco/rovunet-app/releases/download/"+tag+"/"+name}}}});
         AppUpdateClient28 Fake(Func<HttpRequestMessage,CancellationToken,Task<HttpResponseMessage>> send,Action<int>? port=null)=>new(value=>{port?.Invoke(value);return new UpdateFixtureHandler28(send);});
         static HttpResponseMessage Json(string text)=>new(HttpStatusCode.OK){Content=new StringContent(text,Encoding.UTF8,"application/json")};
         var item=AppUpdates28.Select(metadata,"0.1.0")!;
         try{
             var ports=new List<int>();var client=Fake((request,stop)=>Task.FromResult(request.RequestUri!.Host=="api.github.com"?Json(metadata):new HttpResponseMessage(HttpStatusCode.OK){Content=new ByteArrayContent(bytes)}),port=>ports.Add(port));
-            checks["disconnected_check_uses_explicit_direct_route"]=(await client.Check("0.1.0",0,default))?.Version=="0.2.0-beta"&&ports.SequenceEqual(new[]{0});
+            checks["disconnected_check_uses_explicit_direct_route"]=(await client.Check("0.1.0",0,default))?.Version=="99.0.0-beta"&&ports.SequenceEqual(new[]{0});
             string destination=Path.Combine(root,name);await client.Download(item,12456,destination,null,default);
             checks["active_route_used_for_download"]=ports.Last()==12456;
             checks["download_hash_and_size_verified"]=File.ReadAllBytes(destination).SequenceEqual(bytes);
@@ -52,7 +52,7 @@ public sealed partial class MainWindow
                 var page=BuildAppUpdatePage28(client,_=>destination);page.Show();await Idle();
                 Button Find(string key)=>Visuals<Button>(page.PageVisual).Single(b=>Equals(b.Tag,"update:"+key));
                 await Complete(Find("check"));
-                checks[id+"_check_and_candidate_in_same_window"]=NavigationDepth==1&&Visuals<TextBlock>(page.PageVisual).Any(t=>Equals(t.Tag,"update:release")&&t.Text.Contains("0.2.0-beta"))&&ports.Last()==0;
+                checks[id+"_check_and_candidate_in_same_window"]=NavigationDepth==1&&Visuals<TextBlock>(page.PageVisual).Any(t=>Equals(t.Tag,"update:release")&&t.Text.Contains("99.0.0-beta"))&&ports.Last()==0;
                 checks[id+"_version_runs_keep_english_reading_order"]=Visuals<TextBlock>(page.PageVisual).Single(t=>Equals(t.Tag,"update:release")).FlowDirection==FlowDirection.LeftToRight&&Visuals<TextBlock>(page.PageVisual).Single(t=>Equals(t.Tag,"update:current")).Inlines.OfType<System.Windows.Documents.Run>().Any(r=>r.Text==Version.Split('+')[0]&&r.FlowDirection==FlowDirection.LeftToRight);
                 checks[id+"_download_enabled_only_for_verified_metadata"]=Find("download").IsEnabled;
                 SetState(new(){State="connected",HttpPort=12456,SocksPort=12457});await Complete(Find("download"));

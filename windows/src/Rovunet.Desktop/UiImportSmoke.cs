@@ -87,7 +87,7 @@ public sealed partial class MainWindow
                 var dns=BuildAddConfiguration(2);int before=data.Profiles.Count;
                 Modal(dns,()=>{
                     Visuals<ComboBox>(dns.PageVisual).Single(c=>Equals(c.Tag,"PROTOCOL")&&c.IsVisible).SelectedIndex=6;dns.UpdateLayout();Visuals<ComboBox>(dns.PageVisual).Single(c=>Equals(c.Tag,"PROTOCOL")&&c.IsVisible&&c.Items.Count==5).SelectedIndex=family;dns.UpdateLayout();
-                    Field(dns,"PROFILE_NAME").Text="DNS manual "+family;Field(dns,"TUNNEL_DOMAIN").Text="dns.example.invalid";Field(dns,"DNS_RESOLVERS").Text="127.0.0.1:5353";
+                    Field(dns,"PROFILE_NAME").Text="DNS manual "+family;Field(dns,"TUNNEL_DOMAIN").Text="dns.example.invalid";Field(dns,"DNS_RESOLVER_INPUT36").Text="127.0.0.1:5353";
                     foreach(var field in Visuals<TextBox>(dns.PageVisual).Where(t=>t.IsVisible)){if(Equals(field.Tag,"SERVER_PUBLIC_KEY"))field.Text=new string('a',64);if(Equals(field.Tag,"ID_OR_USER"))field.Text="fixture";}
                     foreach(var pass in Visuals<PasswordBox>(dns.PageVisual).Where(p=>p.IsVisible))pass.Password="fixture";
                     Click(FindButton(dns,"IMPORT"));checks["manual_dns_family_"+family+"_imports"]=dns.DialogResult==true&&data.Profiles.Count==before+1&&data.Profiles[^1].CanConnect;

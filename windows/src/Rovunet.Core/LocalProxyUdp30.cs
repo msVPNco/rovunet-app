@@ -9,7 +9,7 @@ public static class LocalProxyUdp30
     {
         if(!enabled)return;
         var canonical=Importer.Single(profile.Raw);
-        if(!canonical.CanConnect||canonical.Protocol!="SOCKS5"||ChainProfiles.IsChain(canonical.Raw))
+        if(!canonical.CanConnect||(canonical.Protocol!="SOCKS5"&&FreeRoutes08.Kind(canonical.Raw)!="free-warp")||ChainProfiles.IsChain(canonical.Raw))
             throw new SafeError("UDP_UPSTREAM_NOT_VERIFIED");
     }
 }

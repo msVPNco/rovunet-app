@@ -18,15 +18,66 @@ public partial class App : Application
             if(MainWindow is MainWindow ending&&ending.SystemSessionEnding30){Shutdown();return;}
             if(e.Args.Length==2 && e.Args[0].StartsWith("--ui-",StringComparison.Ordinal))
             {
-                if(Path.IsPathFullyQualified(e.Args[1])&&!File.Exists(e.Args[1]))File.WriteAllText(e.Args[1],System.Text.Json.JsonSerializer.Serialize(new{passed=false,error=args.Exception.GetType().Name}));Shutdown(1);return;
+                if(Path.IsPathFullyQualified(e.Args[1])&&!File.Exists(e.Args[1]))File.WriteAllText(e.Args[1],System.Text.Json.JsonSerializer.Serialize(new{passed=false,error=args.Exception.GetType().Name,inner=args.Exception.InnerException?.GetType().Name}));Shutdown(1);return;
             }
             if (MainWindow is MainWindow main) await main.RecoverUiError();
             else { Notice("UNEXPECTED_ERROR"); Shutdown(1); }
         };
+        if(e.Args is ["--ui-updater-live",var liveReport]&&Path.IsPathFullyQualified(liveReport)&&!File.Exists(liveReport)){
+            try{
+                using var deadline=new CancellationTokenSource(TimeSpan.FromMinutes(6));
+                var updater=new AppUpdateClient28();
+                var current=await updater.Check(Rovunet.Desktop.MainWindow.Version,0,deadline.Token);
+                var published=await updater.Check("0.1.0",0,deadline.Token)??throw new SafeError("APP_UPDATE_METADATA_INVALID");
+                var target=Path.Combine(Path.GetDirectoryName(liveReport)!,published.Name);
+                if(File.Exists(target))throw new IOException();
+                await updater.Download(published,0,target,null,deadline.Token);
+                File.WriteAllText(liveReport,System.Text.Json.JsonSerializer.Serialize(new{passed=true,latestForCurrent=current?.Version,version=published.Version,bytes=published.Bytes,sha256=published.Sha256}));
+                Shutdown(0);
+            }catch(SafeError error){File.WriteAllText(liveReport,System.Text.Json.JsonSerializer.Serialize(new{passed=false,error=error.Code}));Shutdown(1);}
+            return;
+        }
         if (e.Args is ["--ui-review09",var inputRoot,var outputPath]) {
             if(!Path.IsPathFullyQualified(inputRoot)||!Path.IsPathFullyQualified(outputPath)||File.Exists(outputPath)){Shutdown(12);return;}
             var reviewWindow=new MainWindow(new(){UseSystemProxy=false,IncludeExperimental=true},true);
             MainWindow=reviewWindow;reviewWindow.Show();bool ok=await reviewWindow.RunReview09(inputRoot,outputPath);reviewWindow.Close();Shutdown(ok?0:1);return;
+        }
+        if(e.Args is ["--ui-batch-proof18" or "--ui-batch-live18",var batchReport]){
+            if(!Path.IsPathFullyQualified(batchReport)||File.Exists(batchReport)){Shutdown(12);return;}
+            var batchWindow18=new MainWindow(new(){UseSystemProxy=false,IncludeExperimental=true},true);
+            MainWindow=batchWindow18;batchWindow18.Show();
+            try{bool ok=e.Args[0]=="--ui-batch-live18"?await batchWindow18.RunBatchLive18(batchReport):await batchWindow18.RunBatchProof18(batchReport);batchWindow18.Close();Shutdown(ok?0:1);}
+            catch{batchWindow18.Close();Shutdown(1);}
+            return;
+        }
+        if(e.Args is ["--ui-probe-benchmark" or "--ui-probe-benchmark-live",var benchmarkReport]) {
+            if(!Path.IsPathFullyQualified(benchmarkReport)||File.Exists(benchmarkReport)){Shutdown(12);return;}
+            var benchmarkWindow=new MainWindow(new(){UseSystemProxy=false,IncludeExperimental=true},true);
+            MainWindow=benchmarkWindow;
+            benchmarkWindow.Show();
+            try{await benchmarkWindow.RunProbeBenchmark(benchmarkReport,e.Args[0]=="--ui-probe-benchmark-live");benchmarkWindow.Close();Shutdown(0);}
+            catch(Exception failure){File.WriteAllText(benchmarkReport+".error",failure.ToString());benchmarkWindow.Close();Shutdown(1);}
+            return;
+        }
+        if(e.Args is ["--ui-filtered-probe-review12",var filteredProbeReport]) {
+            if(!Path.IsPathFullyQualified(filteredProbeReport)||File.Exists(filteredProbeReport)){Shutdown(12);return;}
+            Directory.CreateDirectory(Path.GetDirectoryName(filteredProbeReport)!);
+            var probeWindow=new MainWindow(new(){UseSystemProxy=false,IncludeExperimental=true},true);
+            MainWindow=probeWindow;probeWindow.Show();bool passed=await probeWindow.RunFilteredProbeReview12(filteredProbeReport);probeWindow.Close();Shutdown(passed?0:1);return;
+        }
+        if(e.Args is ["--ui-free-checkpoint23",var checkpointReport]){
+            if(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")!="true"||!Path.IsPathFullyQualified(checkpointReport)||File.Exists(checkpointReport)){Shutdown(12);return;}
+            var win=new MainWindow(new(){UseSystemProxy=false,IncludeExperimental=true},true);
+            MainWindow=win;win.Show();bool passed=win.RunFreeCheckpoint23(checkpointReport);win.Close();Shutdown(passed?0:1);return;
+        }
+        if(e.Args is ["--ui-free-catalog17",var catalogReport]){
+            if(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")!="true"||!Path.IsPathFullyQualified(catalogReport)||File.Exists(catalogReport)){Shutdown(12);return;}
+            bool passed=await FreeCatalogProof17.Run(catalogReport);Shutdown(passed?0:1);return;
+        }
+        if(e.Args is ["--ui-free-tun11",var tunReport]){
+            if(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")!="true"||!Path.IsPathFullyQualified(tunReport)||File.Exists(tunReport)){Shutdown(12);return;}
+            var win=new MainWindow(new(){UseSystemProxy=false,IncludeExperimental=true},true);
+            MainWindow=win;win.Show();bool passed=await win.RunFreeTun11(tunReport);win.Close();Shutdown(passed?0:1);return;
         }
         if(e.Args is ["--ui-quickscope35",var quickScopeReport]) {
             if(!Path.IsPathFullyQualified(quickScopeReport)||File.Exists(quickScopeReport)){Shutdown(12);return;}
@@ -228,10 +279,10 @@ public partial class App : Application
             if(!Path.IsPathFullyQualified(e.Args[1])||File.Exists(e.Args[1])){Shutdown(12);return;}
             var fixture=new MainWindow(new(){UseSystemProxy=false,IncludeExperimental=true},true);MainWindow=fixture;fixture.Show();bool passed=await fixture.RunTrustTelemetrySmoke(e.Args[1]);fixture.Close();Shutdown(passed?0:1);return;
         }
-        if(e.Args.Length==2 && e.Args[0]=="--ui-core-network-smoke")
+        if(e.Args.Length==2 && e.Args[0] is "--ui-core-network-smoke" or "--ui-core-isolated-smoke")
         {
             if(!Path.IsPathFullyQualified(e.Args[1])||File.Exists(e.Args[1])){Shutdown(12);return;}
-            var fixture=new MainWindow(new(){UseSystemProxy=false},true);MainWindow=fixture;fixture.Show();bool passed=await fixture.RunCoreNetworkSmoke(e.Args[1]);fixture.Close();Shutdown(passed?0:1);return;
+            var fixture=new MainWindow(new(){UseSystemProxy=false},true);MainWindow=fixture;fixture.Show();bool passed=await fixture.RunCoreNetworkSmoke(e.Args[1],e.Args[0]=="--ui-core-isolated-smoke");fixture.Close();Shutdown(passed?0:1);return;
         }
         if(e.Args.Length==2 && e.Args[0]=="--ui-core-editor-smoke")
         {
@@ -278,6 +329,18 @@ public partial class App : Application
             foreach (var p in sample) { p.CollectionId = "ui-fixture"; p.CollectionName = "UI fixture"; p.SourceId = "ui-fixture-source"; p.ItemId = p.Id; }
             var fixture = new MainWindow(new() { Profiles = sample, SelectedId = sample[0].Id, UseSystemProxy = false, ExpandedCollections = new() { ["sub:ui-fixture-source"] = true } }, true);
             fixture.PreviewMouseDown += (_, args) => args.Handled = true; fixture.PreviewKeyDown += (_, args) => args.Handled = true; MainWindow = fixture; fixture.Show(); bool passed = await fixture.RunUiSmoke(e.Args[1]); fixture.Close(); Shutdown(passed ? 0 : 1); return;
+        }
+        if(e.Args is ["--uninstall-check-desktop"]){
+            // Same-user preflight only. The elevated uninstaller still obtains
+            // exclusive access to the actual payload before deleting anything.
+            int result=0;
+            foreach(var other in Process.GetProcessesByName("Rovunet"))using(other){
+                if(other.Id==Environment.ProcessId)continue;
+                try{if(string.Equals(other.MainModule?.FileName,Environment.ProcessPath,StringComparison.OrdinalIgnoreCase))result=41;}
+                catch(InvalidOperationException){if(!other.HasExited)result=41;}
+                catch(System.ComponentModel.Win32Exception){result=41;}
+            }
+            Shutdown(result);return;
         }
         if(e.Args is ["--uninstall-recovery-scope"]){try{Shutdown(Recovery.UninstallScope());}catch{Shutdown(12);}return;}
         if ((e.Args.Contains("--recover") || e.Args.Contains("--recover-silent")))

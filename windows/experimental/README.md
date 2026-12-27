@@ -1,6 +1,10 @@
 # Isolated Windows networking laboratory
 
-This package is separate from the normal Rovunet installer. It is not enabled or advertised as a consumer VPN or certified kill switch. Every native write additionally requires an administrator-protected, machine-bound isolated-VM marker and a protected Program Files installation. Never run it on the owner's working Windows network or copy personal profiles into the lab.
+This package is separate from the normal Rovunet installer's lab workflow. The broker binary is also shipped in the consumer app for the opt-in TUN feature; the lab controller and scripts remain VM-only. Every native write additionally requires an administrator-protected, machine-bound isolated-VM marker and a protected Program Files installation when driven by the lab. Never run the lab on the owner's working Windows network or copy personal profiles into the lab.
+
+## Consumer app integration
+
+The preview app installs the service from Settings (UAC) or during an elevated install, then starts/stops TUN from the main window. Network settings: TUN mode, kill switch, split tunnelling (executable allow-list, mutually exclusive with the kill switch), bypass LAN (on-link prefixes permitted through WFP), DNS leak protection (adapter DNS pinned; required by the kill switch), and system proxy mode (light/normal). Uninstall stops the service, recovers a live session from the protected journal and refuses to delete itself while protection cannot be released. These options are exercised by the portable suite and the pinned-engine config test; real-hardware TUN/WFP/leak acceptance is still required and is not claimed here.
 
 ## Implemented in preview.6
 
@@ -24,6 +28,8 @@ The initial upstream permit is the pinned Xray image at explicit bounded peer IP
 After a fresh isolated VM snapshot, use synthetic endpoints, positive TCP/UDP controls and a VM-NIC capture. As VM administrator, run install-service-lab.ps1 -LabSource <fresh-verified-payload> -ConfirmIsolatedVm -OwnerSid <synthetic-test-account-SID>. The directory is fixed under Program Files; marker/policy are generated without UTF8 BOM for Windows PowerShell5 compatibility. A protected service policy is not part of the download manifest.
 
 From that configured test account use Rovunet.NetworkLab.exe --service-start <SOCKS-port> <peer-IP[,IP]> --accept-isolated-lab [--udp] [--kill-switch]. Use --service-status, --service-stop or --service-recover from the same installation. An enabled administrator from another account may inspect/recover, but cannot start the owner's tunnel. Filtered administrator tokens do not gain that recovery role merely from group membership.
+
+With the synthetic SOCKS and echo fixtures running, use `Rovunet.NetworkLab.exe --service-test-mtu <SOCKS-port> <peer-IP[,IP]> --accept-isolated-lab [--udp]`. It checks that the echo endpoints are unreachable without TUN, then starts, measures and recovers a separate session for each of 1400, 1360 and 1280 bytes. A candidate needs the requested MTU on both Windows IP interfaces and a matching IPv4 and IPv6 TCP echo (16 KiB), plus UDP echo (1200 bytes) when requested. The largest passing value is saved after recovery and an unchanged physical-network check. The next unprotected lab start reuses it for the same network, peer IPs and UDP mode. The per-user lab preference is stored in `%LOCALAPPDATA%\Rovunet\NetworkLab\tun-mtu.dpapi`. Run calibration on an idle VM with boot protection disarmed before starting the trial. A protected start continues to use the previous broker default.
 
 Upgrade only when inactive with no orphan protection or journal: update-service-lab.ps1 -LabSource <fresh-verified-payload> -ConfirmIsolatedVm. The source must be outside the installed root; the old protected directory is retained. -InjectFailureAfterSwap is an explicit VM-only rollback fixture. remove-service-lab.ps1 refuses active/ambiguous state unless successful explicit recovery is requested. Its optional -RemoveFiles targets only the verified exact lab root, never Program Files itself or profiles.
 

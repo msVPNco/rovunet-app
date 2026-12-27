@@ -40,14 +40,18 @@ public sealed partial class MainWindow
         public required MenuItem Connect;
         public required TextBlock Result;
         public required TextBlock Timing;
+        public required TextBlock DirectTiming;
+        public required TextBlock DirectLabel;
         public required TextBlock Protocol;
         public required MenuItem Edit;
         public required MenuItem Delete;
     }
     sealed class GroupView
     {
+        public string FlagCode = "";
         public required string Key;
         public required List<Profile> Members;
+        public required List<Profile> AllMembers;
         public required Border Card;
         public required StackPanel Paths;
         public required Button Toggle;
@@ -168,22 +172,17 @@ public sealed partial class MainWindow
             row.Tile.Background = GlassSurface(selected||activePath ? "Selected" : "Soft"); row.Tile.BorderBrush = GlassEdge(activePath?Green:Tone(selected?"Accent":"Outline"));
             row.Protocol.Text = p.Protocol + (activePath ? " · " + L.Text("CONNECTED") : ""); row.Protocol.Foreground=activePath?Green:Muted;
             bool connectedPath=state.State=="connected"&&activeProfile?.Id==p.Id;row.Connect.Header=L.Text(connectedPath?"DISCONNECT":"CONNECT");row.Connect.IsEnabled = !busy&&(connectedPath||p.CanConnect); row.Edit.IsEnabled = !busy; row.Delete.IsEnabled = !busy && state.State != "connected";
-            bool visible = query.Length == 0 || p.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase) || p.Protocol.Contains(query, StringComparison.OrdinalIgnoreCase) || p.CollectionName.Contains(query, StringComparison.CurrentCultureIgnoreCase); row.Tile.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-            bool has = measurements.TryGetValue(p.Id, out var measured); row.Result.Visibility = row.Timing.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
-            if (has)
-            {
-                row.Result.Text = ProbeResultText(measured!);
-                bool fresh = data.Measurements.TryGetValue(p.Id, out var saved) && liveMeasurements.Contains(p.Id)&&LatestRound(p,saved)&&UiPolicy.MeasurementFresh(saved.SampledAt, DateTimeOffset.UtcNow);row.Result.Foreground=ProbeInk28(measured!,fresh);row.Timing.Foreground=fresh&&measured!.Verified?Green:Muted;if(saved?.Attempts>1)row.Result.Text+=" · "+saved.Passes+"/"+saved.Attempts;if(!fresh)row.Result.Text+=" · "+L.Text("RESULT_STALE");row.Result.ToolTip=row.Result.Text; row.Timing.Text = measured!.Verified ? measured.ElapsedMs.ToString(CultureInfo.InvariantCulture) + " ms" : "—"; row.Timing.ToolTip = saved?.SampledAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
-            }
-            RenderCollectionRow(row);
-            RenderPing29(row);
+            bool visible = query.Length == 0 || p.CountryCode.Equals(query,StringComparison.OrdinalIgnoreCase) ||
+                CountryName(p.CountryCode).Contains(query,StringComparison.CurrentCultureIgnoreCase) ||
+                p.CountryCode.Length>0 && CountryTag.Display(p.CountryCode)==query || p.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase) || p.Protocol.Contains(query, StringComparison.OrdinalIgnoreCase) || p.CollectionName.Contains(query, StringComparison.CurrentCultureIgnoreCase); row.Tile.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            RenderProfileProbe(row);
         }
         foreach (var group in groups)
         {
-            bool open = data.OpenCollectionId==group.Key; bool reveal=open&&group.Paths.Visibility!=Visibility.Visible;group.Paths.Visibility = open ? Visibility.Visible : Visibility.Collapsed;if(reveal)Reveal(group.Paths); group.Toggle.Content = new System.Windows.Shapes.Path {Data=Geometry.Parse(open?"M4,16 L12,8 L20,16":"M4,8 L12,16 L20,8"),Stroke=Tone("Ink"),StrokeThickness=1.7,Width=16,Height=10,Stretch=Stretch.Uniform}; group.Toggle.ToolTip=L.Text(open?"HIDE_PATHS":"SHOW_PATHS"); group.Connect.IsEnabled = group.Members.Any(p=>p.Id==data.SelectedId) && state.State is "connected" or "connecting" || !busy && group.Members.Any(p => p.CanConnect);
-            bool selectedCollection=group.Members.Any(p=>p.Id==data.SelectedId);bool activeCollection=group.Members.Any(p=>p.Id==activeProfile?.Id);group.Header.BorderBrush=group.Card.BorderBrush=GlassEdge(activeCollection&&state.State=="connected"?Green:selectedCollection?Accent:Tone("Outline")); if(group.Connect.Content is System.Windows.Shapes.Path icon)icon.Stroke=activeCollection&&state.State=="connected"?Green:Tone("Ink"); string action=activeCollection&&state.State=="connecting"?"CANCEL":activeCollection&&state.State=="connected"?"DISCONNECT":"CONNECT";group.Connect.ToolTip=L.Text(action);AutomationProperties.SetName(group.Connect,L.Text(action));
-            var results=group.Members.Select(p=>(p,m:data.Measurements.GetValueOrDefault(p.Id))).Where(x=>x.m!=null&&LatestRound(x.p,x.m)).Select(x=>x.m!).ToArray();int passed=results.Count(m=>m.Verified),unknown=results.Count(m=>!m.Verified&&HttpsProbePolicy.Unconfirmed(m.Error));group.Summary.Text=string.Format(CultureInfo.CurrentCulture,L.Text("COLLECTION_RESULT_COUNTS"),passed,results.Length-passed-unknown,group.Members.Count-results.Length)+(unknown>0?" · "+string.Format(L.Text("GROUP_UNCONFIRMED_COUNT"),unknown):"");group.Summary.Visibility=results.Length>0?Visibility.Visible:Visibility.Collapsed;
-            RefreshCollectionMenu(group.Menu,group.Members);OrderPinnedPaths(group);
+            bool open = data.OpenCollectionId==group.Key; bool reveal=open&&group.Paths.Visibility!=Visibility.Visible;group.Paths.Visibility = open ? Visibility.Visible : Visibility.Collapsed;if(reveal)Reveal(group.Paths); group.Toggle.Content = new System.Windows.Shapes.Path {Data=Geometry.Parse(open?"M4,16 L12,8 L20,16":"M4,8 L12,16 L20,8"),Stroke=Tone("Ink"),StrokeThickness=1.7,Width=16,Height=10,Stretch=Stretch.Uniform}; group.Toggle.ToolTip=L.Text(open?"HIDE_PATHS":"SHOW_PATHS"); group.Connect.IsEnabled = (state.State is "connected" or "connecting" && group.AllMembers.Any(p=>p.Id==ConnectionOwner17?.Id)) || !busy && CountryTestScope(group.AllMembers).Any(p=>p.CanConnect);
+            bool selectedCollection=group.Members.Any(p=>p.Id==data.SelectedId);bool activeCollection=group.AllMembers.Any(p=>p.Id==ConnectionOwner17?.Id);group.Header.BorderBrush=group.Card.BorderBrush=GlassEdge(activeCollection&&state.State=="connected"?Green:selectedCollection?Accent:Tone("Outline")); if(group.Connect.Content is System.Windows.Shapes.Path icon)icon.Stroke=activeCollection&&state.State=="connected"?Green:Tone("Ink"); string action=activeCollection&&state.State=="connecting"?"CANCEL":activeCollection&&state.State=="connected"?"DISCONNECT":"CONNECT";group.Connect.ToolTip=L.Text(action);AutomationProperties.SetName(group.Connect,L.Text(action));
+            var results=group.Members.Select(p=>(p,m:data.Measurements.GetValueOrDefault(p.Id))).Where(x=>x.m!=null&&LatestRound(x.p,x.m)).Select(x=>x.m!).ToArray();int passed=results.Count(m=>m.Verified),unknown=results.Count(m=>!m.Verified&&HttpsProbePolicy.Unconfirmed(m.Error));group.Summary.Text=string.Format(CultureInfo.CurrentCulture,L.Text("COLLECTION_RESULT_COUNTS"),passed,results.Length-passed-unknown,group.Members.Count-results.Length)+(unknown>0?" · "+string.Format(L.Text("GROUP_UNCONFIRMED_COUNT"),unknown):"");if(group.Members.Count==0)group.Summary.Text=L.Text("COUNTRY_NO_MATCH");group.Summary.Visibility=results.Length>0||group.Members.Count==0?Visibility.Visible:Visibility.Collapsed;
+            RefreshCollectionMenu(group.Menu,group.AllMembers);OrderPinnedPaths(group);
             UpdateAccountQuota(group);
             group.Card.Visibility = query.Length == 0 || rows.Any(r => group.Members.Contains(r.Profile) && r.Tile.Visibility == Visibility.Visible) ? Visibility.Visible : Visibility.Collapsed;
             RenderCollectionProgress(group);
@@ -192,8 +191,60 @@ public sealed partial class MainWindow
         PromoteActive23();
         ApplyUsageOrder17();
         QueueHtml29();
-        statusExpiry.Stop(); var pending = statuses.Values.Select(s => 901 - Stopwatch.GetElapsedTime(s.ReceivedTick).TotalSeconds).Where(n => n > 0).ToList(); if (data.Measurements.Values.Any(m => UiPolicy.MeasurementFresh(m.SampledAt, DateTimeOffset.UtcNow))) pending.AddRange(data.Measurements.Values.Select(m => 901 - (DateTimeOffset.UtcNow - m.SampledAt).TotalSeconds).Where(n => n > 0)); if (pending.Count > 0) { statusExpiry.Interval = TimeSpan.FromSeconds(pending.Min()); statusExpiry.Start(); }
+        ScheduleStatusExpiry();
     }
+
+    void ScheduleStatusExpiry()
+    {
+        statusExpiry.Stop();
+        var now = DateTimeOffset.UtcNow;
+        var pending = statuses.Values.Select(s => 901 - Stopwatch.GetElapsedTime(s.ReceivedTick).TotalSeconds)
+            .Concat(data.Measurements.Values.Select(m => 901 - (now - m.SampledAt).TotalSeconds))
+            .Concat(data.PingMeasurements.Where(p => livePings29.Contains(p.Key)).Select(p => 901 - (now - p.Value.SampledAt).TotalSeconds))
+            .Where(seconds => seconds > 0).ToArray();
+        if (pending.Length == 0) return;
+        statusExpiry.Interval = TimeSpan.FromSeconds(pending.Min());
+        statusExpiry.Start();
+    }
+
+    void RenderProfileProbe(RowView row)
+    {
+        var p = row.Profile;
+        // An imported or reloaded store may already have the tunnel result
+        // before any in-session measurements are available. Keep it muted.
+        if(!measurements.TryGetValue(p.Id,out var measured)&&data.Measurements.TryGetValue(p.Id,out var history))
+            measured=new(){Verified=history.Verified,ElapsedMs=history.ElapsedMs,Error=history.Error,ProbeStage=history.Stage,ProbeFallbackUsed=history.ProbeFallbackUsed};
+        bool has=measured!=null;
+        row.Result.Visibility = row.Timing.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
+        if (measured != null)
+        {
+            data.Measurements.TryGetValue(p.Id, out var saved);
+            bool fresh = saved != null && liveMeasurements.Contains(p.Id) && LatestRound(p, saved)
+                && UiPolicy.MeasurementFresh(saved.SampledAt, DateTimeOffset.UtcNow);
+            row.Result.Text = ProbeResultText(measured);
+            if (saved?.Attempts > 1) row.Result.Text += " · " + saved.Passes + "/" + saved.Attempts;
+            if (!fresh) row.Result.Text += " · " + L.Text("RESULT_STALE");
+            row.Result.Foreground = ProbeInk28(measured, fresh);
+            row.Result.ToolTip = row.Result.Text;
+            row.Timing.Foreground = fresh && measured.Verified ? Green : Muted;
+            row.Timing.Text = measured.Verified ? measured.ElapsedMs.ToString(CultureInfo.InvariantCulture) + " ms" : "—";
+            row.Timing.ToolTip = L.Text("TUNNEL_LATENCY_TOOLTIP") + (saved == null ? "" : "\n" + saved.SampledAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture));
+        }
+        RenderCollectionRow(row);
+        RenderPing29(row);
+        if (state.State == "connected" && activeProfile?.Id == p.Id)
+            RenderActiveLatency(row);
+    }
+
+    void RefreshProbeRow(Profile profile, CollectionRun? run = null)
+    {
+        var row = rows.Find(view => view.Profile.Id == profile.Id);
+        if (row != null) RenderProfileProbe(row);
+        var group = run == null ? null : groups.Find(view => view.Key == run.Key);
+        if (group != null) UpdateCollectionProgress(group, run!);
+        QueueHtmlProbe(row, group, live: run == null);
+    }
+
     static System.Windows.Shapes.Path FilledMoreIcon28()
     {
         var geometry=new GeometryGroup();foreach(double y in new[]{4d,10d,16d})geometry.Children.Add(new EllipseGeometry(new Point(10,y),2,2));geometry.Freeze();
@@ -209,7 +260,24 @@ public sealed partial class MainWindow
     {
         if (busy || !SupportPolicy.Allowed(p, data.IncludeExperimental)) return;
         CancelRouting28();
-        _ = Run(async () => { if (client != null) await Disconnect();var oldId=data.SelectedId;data.SelectedId=p.Id;try{Save();}catch{data.SelectedId=oldId;throw;}await Connect(); });
+        _ = Run(async () => {
+            var previous = fullTunSession && state.State=="connected" && state.Verified ? activeProfile : null;
+            if (client!=null || fullTunSession) await DisconnectForSwitch();
+            if (connectCancelled || closing) return;
+            var oldId=data.SelectedId;
+            data.SelectedId=p.Id;
+            try { Save(); } catch { data.SelectedId=oldId; throw; }
+            await Connect();
+            if (previous==null || previous.Id==p.Id || !fullTunSession || state.Verified ||
+                connectCancelled || closing || !data.Profiles.Any(row=>row.Id==previous.Id)) return;
+            await DisconnectForSwitch();
+            if (connectCancelled || closing) return;
+            data.SelectedId=previous.Id;
+            try { Save(); } catch { data.SelectedId=p.Id; throw; }
+            await Connect();
+            if (state.State=="connected" && fullTunSession && state.Verified)
+                Notify(L.Text("TEST_UNCONFIRMED")+" · "+p.CollectionName+" "+p.Name+" → "+L.Text("CONNECTED")+" · "+previous.CollectionName+" "+previous.Name);
+        });
     }
     void Notify(string text,Brush? ink=null) { if (notice != null) { notice.Text = text;notice.Foreground=ink??Green; notice.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;QueueHtml29(); } }
     string ErrorHelp(string code) => L.Text(code switch { "SLIP_CERT_REQUIRED" or "SLIP_CERT_INVALID" => "ACTION_CERT", "SSH_TRUST_REQUIRED" or "SSH_KEY_CHANGED" => "SSH_TRUST_HINT", "PROXY_RECOVERY_CONFLICT" or "RECOVERY_REQUIRED" or "PROXY_RECOVERY_FAILED" => "ACTION_RECOVER", "INVALID_IMPORT" => "IMPORT_HINT", _ => "ACTION_CONNECTION" });
@@ -219,23 +287,24 @@ public sealed partial class MainWindow
     void RequestDisconnect()
     {
         certificateStop29?.Cancel();
+        tunProbeLifetime?.Cancel();
         CancelRouting28(true);
         poolStop?.Cancel();
-        if (busy) { timerDisconnectClient = client; connectCancelled = true; testStop?.Cancel(); testing?.Abort(); client?.Abort(); }
+        if (busy) { timerDisconnectClient = client; connectCancelled = true; testStop?.Cancel(); AbortCollectionProbes(); client?.Abort(); }
         else _ = Run(Disconnect);
     }
     public async Task ExitApplication()
     {
-        if (closing) return; closing = true; certificateStop29?.Cancel();CancelRouting28(true);ShowExisting(); SaveWindowSize(); poolStop?.Cancel(); testStop?.Cancel(); testing?.Abort();
+        if (closing) return; closing = true; certificateStop29?.Cancel();CancelRouting28(true);ShowExisting(); SaveWindowSize(); poolStop?.Cancel(); testStop?.Cancel(); AbortCollectionProbes();
         if(!await CloseNavigation()){closing=false;return;}
-        if (busy) { connectCancelled = true; client?.Abort(); if (operationDone != null) { try { await operationDone.Task.WaitAsync(TimeSpan.FromSeconds(35)); } catch { closing = false; lastError = "RECOVERY_REQUIRED"; SetState(state); return; } } }
+        if (busy) { connectCancelled = true; tunProbeLifetime?.Cancel(); client?.Abort(); if (operationDone != null) { try { await operationDone.Task.WaitAsync(TimeSpan.FromSeconds(35)); } catch { closing = false; lastError = "RECOVERY_REQUIRED"; SetState(state); return; } } }
         SetState(new() { State = "disconnecting" });
         try { await Disconnect(); allowClose = true; Close(); }
         catch { closing = false; lastError = "RECOVERY_REQUIRED"; SetState(new() { State = "error", Error = lastError }); }
     }
     public async Task RecoverUiError()
     {
-        if (reportingError) return; reportingError = true; testStop?.Cancel(); testing?.Abort(); client?.Abort();
+        if (reportingError) return; reportingError = true; testStop?.Cancel(); AbortCollectionProbes(); client?.Abort();
         try { if (operationDone != null && !operationDone.Task.IsCompleted) await operationDone.Task.WaitAsync(TimeSpan.FromSeconds(35)); await Disconnect(); }
         catch { lastError = "RECOVERY_REQUIRED"; }
         finally { lastError = lastError.Length > 0 ? lastError : "UNEXPECTED_ERROR"; SetState(new() { State = "error", Error = lastError }); Info("ERROR", L.Text(lastError)); reportingError = false; }

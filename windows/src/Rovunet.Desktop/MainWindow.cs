@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using System.Reflection;
 using System.Text.Json;
 using System.Windows;
@@ -27,6 +28,9 @@ public sealed partial class MainWindow : Window
     StackPanel cards = null!; TextBlock connectionText = null!, detail = null!, errorText = null!; Button connect = null!;
     Border shield = null!; CheckBox proxy = null!; bool busy, closing, allowClose;
     AgentClient? lostClient;
+    NetworkTunSession? tunSession;
+    bool fullTunSession;
+    CancellationTokenSource? tunProbeLifetime;
     string lastError = ""; long lastConnectMs, lastDisconnectMs;
     public static string Version => Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.1.1-preview.1";
     static Brush Tone(string key) => (Brush)Application.Current.FindResource(key);
@@ -45,9 +49,9 @@ public sealed partial class MainWindow : Window
         
         var area = SystemParameters.WorkArea;
         
-        Width = UiPolicy.WindowSize(data.WindowWidth > 0 ? data.WindowWidth : 480, area.Width, 480);
-        Height = UiPolicy.WindowSize(Math.Max(data.WindowHeight,880), area.Height, 880);
-        MinWidth = Math.Min(480, Width); MinHeight = Math.Min(880, Height);
+        Width = UiPolicy.WindowSize(data.WindowWidth > 0 ? data.WindowWidth : 560, area.Width, 560);
+        Height = UiPolicy.WindowSize(Math.Max(data.WindowHeight,680), area.Height, 680);
+        MinWidth = Math.Min(480, Width); MinHeight = Math.Min(560, Height);
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         foreach(var sub in data.Subscriptions){
             if(sub.Usage!=null)subscriptionUsage20[sub.Id]=sub.Usage;
@@ -78,8 +82,9 @@ public sealed partial class MainWindow : Window
             if (uiSmoke) return;
             try { tray = new TrayIcon(ShowExisting, ToggleTrayConnection, () => _ = ExitApplication()); }
             catch { data.CloseToTray = false; lastError = "TRAY_UNAVAILABLE"; }
-            await Run(async () => await AgentClient.Recover());usageRefresh20.Tick+=async(_,_)=>await RefreshAllUsage20();usageRefresh20.Start();_ =RefreshAllUsage20();
-            officialFreeRefresh.Tick+=async(_,_)=>await RefreshOfficialFree();officialFreeRefresh.Start();_ =RefreshOfficialFree();
+            await Run(async () => await AgentClient.Recover());usageRefresh20.Tick+=async(_,_)=>await RefreshAllUsage20();usageRefresh20.Start();
+            officialFreeRefresh.Tick+=async(_,_)=>await RefreshOfficialFree();officialFreeRefresh.Start();
+            _ =RefreshStartupCards23();
         };
         Closing += (_, e) =>
         {
@@ -87,7 +92,9 @@ public sealed partial class MainWindow : Window
             if (allowClose) return;
             e.Cancel = true;
             if (data.CloseToTray && tray != null && !closing) { SaveWindowSize(); Hide(); tray.HiddenNotice(); }
-            else _ = ExitApplication();
+            // ExitApplication may Show or Close the window. WPF disallows
+            // both while a Closing event is being dispatched.
+            else if(!closing) _ = Dispatcher.InvokeAsync(ExitApplication);
         };
         Closed += (_, _) => { usageRefresh20.Stop();officialFreeRefresh.Stop();usageLifetime20.Cancel();statusExpiry.Stop(); durationTimer.Stop();CancelRouting28(true); CancelSleepTimer(); tray?.Dispose(); SystemEvents.PowerModeChanged -= OnPower;SystemEvents.UserPreferenceChanged-=OnPreferenceChanged; };
         if (!uiSmoke) {SystemEvents.PowerModeChanged += OnPower; SystemEvents.UserPreferenceChanged+=OnPreferenceChanged;}
@@ -152,6 +159,7 @@ public sealed partial class MainWindow : Window
         p = resolverPlan.Effective;
         if (resolverPlan.Notice.Length > 0) lastError = resolverPlan.Notice;
         SetState(new(){State="connecting"});
+        if(data.SystemTun&&!await NetworkTunClient.Available(CancellationToken.None))throw new SafeError("TUN_SERVICE_UNAVAILABLE");
         await PrepareAutomaticCertificates29(p);
         p = await ApplyDnsPool(p);
         string slipPin = StoredSlipPin(p);
@@ -166,21 +174,26 @@ public sealed partial class MainWindow : Window
         SetState(new() { State = "connecting" });
         try
         {
-            await current.Start(); var result = await current.Send(new() { Action = "connect", Profile = p, SystemProxy = proxy.IsChecked == true, LocalHttpPort=fixtureMode?0:data.LocalHttpPort, LocalSocksPort=fixtureMode?0:data.LocalSocksPort, SlipCertificate = slipPin, SlipInterval = SlipInterval(p), SshTlsCa=StoredSshTlsCa(p), HostKey = StoredSshKey(p),ChainIdentities=ChainIdentityOptions25(p) });
+            await current.Start(); var result = await current.Send(new() { Action = "connect", Profile = p, SystemProxy = proxy.IsChecked == true && !data.SystemTun, SystemProxyMode=data.SystemProxyMode, BypassLan=data.BypassLan, EnableUdp=data.SystemTun && data.TunUdp, RequireTunPeers=data.SystemTun, LocalHttpPort=fixtureMode?0:data.LocalHttpPort, LocalSocksPort=fixtureMode?0:data.LocalSocksPort, SlipCertificate = slipPin, SlipInterval = SlipInterval(p), SshTlsCa=StoredSshTlsCa(p), HostKey = StoredSshKey(p),ChainIdentities=ChainIdentityOptions25(p) });
             for(int trustAttempt=0;result.State=="trust"&&trustAttempt<4;trustAttempt++)
             {
                 var trustProfile=TrustLayer25(p,result);
                 if (!automaticConnecting28 && !connectCancelled && !closing && Confirm(L.Text(result.Error) + "\n\n" + trustProfile.Name + "\n" + L.Text("SSH_TRUST_HINT"), result.Fingerprint))
                 {
                     data.SshKeys[trustProfile.Id] = result.HostKey; data.SshKeyScopes[trustProfile.Id]=SshHostKey.Scope(trustProfile); Save();
-                    result = await current.Send(new() { Action = "connect", Profile = p, SystemProxy = proxy.IsChecked == true, LocalHttpPort=fixtureMode?0:data.LocalHttpPort, LocalSocksPort=fixtureMode?0:data.LocalSocksPort, SlipCertificate = slipPin, SlipInterval = SlipInterval(p), SshTlsCa=StoredSshTlsCa(p), HostKey = ChainProfiles.IsChain(p.Raw)?StoredSshKey(p):result.HostKey,ChainIdentities=ChainIdentityOptions25(p) });
+                    result = await current.Send(new() { Action = "connect", Profile = p, SystemProxy = proxy.IsChecked == true && !data.SystemTun, SystemProxyMode=data.SystemProxyMode, BypassLan=data.BypassLan, EnableUdp=data.SystemTun && data.TunUdp, RequireTunPeers=data.SystemTun, LocalHttpPort=fixtureMode?0:data.LocalHttpPort, LocalSocksPort=fixtureMode?0:data.LocalSocksPort, SlipCertificate = slipPin, SlipInterval = SlipInterval(p), SshTlsCa=StoredSshTlsCa(p), HostKey = ChainProfiles.IsChain(p.Raw)?StoredSshKey(p):result.HostKey,ChainIdentities=ChainIdentityOptions25(p) });
                 }
                 else result = new() { State = "disconnected", Error = "CANCELLED" };
             }
-            lastConnectMs = result.ElapsedMs; if (result.State == "connected") { activeProfile = p; connectedSince = DateTimeOffset.UtcNow;RecordConnectedUse17(p); }
+            lastConnectMs = result.ElapsedMs; if (result.State == "connected") { await StartTun(p, result); activeProfile = p; connectedSince = DateTimeOffset.UtcNow;RecordConnectedUse17(p); }
             SetState(result); if (result.State != "connected") { await current.DisposeAsync(); if (client == current) client = null; }
         }
-        catch { await current.DisposeAsync(); if (client == current) client = null; throw; }
+        catch {
+            string cleanup=await StopTun();
+            await current.DisposeAsync(); if (client == current) client = null;
+            if(cleanup.Length>0)throw new SafeError(cleanup);
+            throw;
+        }
     }
     int? SlipInterval(Profile p) => data.FastSlipProfiles.Contains(p.Id) ? 400 : null;
     void SlipTimingDialog(Profile p)
@@ -211,6 +224,13 @@ public sealed partial class MainWindow : Window
         bool had=data.SlipCertificates.TryGetValue(scope,out var old);data.SlipCertificates[scope] = pem;
         try{Save();}catch{if(had)data.SlipCertificates[scope]=old!;else data.SlipCertificates.Remove(scope);throw;}return true;
     }
+    async Task ResolveTunRecovery()
+    {
+        if(client!=null || tunSession!=null)throw new SafeError("BROKER_RECOVERY_REQUIRED");
+        await NetworkTunClient.RecoverPrevious(CancellationToken.None);
+        SetState(new());
+    }
+
     async Task ResolveRecovery()
     {
         if (client != null) await Disconnect();
@@ -226,24 +246,77 @@ public sealed partial class MainWindow : Window
     {
         var lost = lostClient; lostClient = null;
         if (lost == null || lost != client) return;
+        string tunFailure = await StopTun();
         bool timerRequested = ReferenceEquals(timerDisconnectClient, lost);
         if (timerRequested) timerDisconnectClient = null;
         await lost.DisposeAsync(); client = null; RecordTraffic(new()); await recoverConnection();
-        SetState(new() { State = timerRequested ? "disconnected" : "error", Error = timerRequested ? "" : "AGENT_EXITED" });
+        SetState(new() { State = timerRequested && tunFailure.Length==0 ? "disconnected" : "error", Error = tunFailure.Length>0 ? tunFailure : timerRequested ? "" : "AGENT_EXITED" });
+    }
+    async Task<bool> InstallNetworkService()
+    {
+        string exe=Path.Combine(AppContext.BaseDirectory,"Rovunet.NetworkBroker.exe");
+        if(!File.Exists(exe)) throw new SafeError("TUN_SERVICE_UNAVAILABLE");
+        if(!Confirm(L.Text("TUN_INSTALL_CONFIRM"))) return false;
+        try
+        {
+            using var process=Process.Start(new ProcessStartInfo(exe){UseShellExecute=true,Verb="runas",ArgumentList={"--install-service"}})??throw new SafeError("TUN_SERVICE_UNAVAILABLE");
+            await process.WaitForExitAsync();
+            if(process.ExitCode!=0) throw new SafeError("TUN_SERVICE_UNAVAILABLE");
+        }
+        catch(System.ComponentModel.Win32Exception e) when(e.NativeErrorCode==1223){return false;}
+        if(!await NetworkTunClient.Available(CancellationToken.None)) throw new SafeError("TUN_SERVICE_UNAVAILABLE");
+        return true;
+    }
+    async Task StartTun(Profile p, AgentReply result)
+    {
+        if(!data.SystemTun) return;
+        if(result.State!="connected"||result.SocksPort==0) throw new SafeError("TUN_START_FAILED");
+        bool free=FreeRoutes08.Handles(p.Raw);
+        if(free&&result.FreeEnginePid<=0)throw new SafeError("TUN_PEER_REQUIRED");
+        var peers=free?Array.Empty<System.Net.IPAddress>():await TunPlan29.ResolvePeerAddresses(p,CancellationToken.None);
+        tunSession=await NetworkTunClient.Start(result.SocksPort,peers,data.TunKillSwitch,data.TunUdp,CancellationToken.None,data.SplitTunnelApps,data.BypassLan,data.DnsLeakProtection,result.ExtraEnginePid,result.FreeEnginePid);
+        result.TunActive=tunSession.IsActive;
+        fullTunSession=result.TunActive && data.SplitTunnelApps.Count==0;
+        if(fullTunSession){
+            tunProbeLifetime=new();
+            if(connectCancelled||closing)throw new OperationCanceledException();
+            var probe=await TunTrafficProbe.Check(data.LatencyUrl,data.ProbeFallbacks,tunProbeLifetime.Token);
+            if(connectCancelled||closing)throw new OperationCanceledException();
+            result.Verified=probe.Verified;
+            RecordTunProbe(probe,data.LatencyUrl);
+        }
+    }
+    async Task<string> StopTun()
+    {
+        using var session=tunSession;
+        fullTunSession=false;
+        tunProbeLifetime?.Cancel();tunProbeLifetime?.Dispose();tunProbeLifetime=null;
+        tunSession=null;
+        if(session==null)return "";
+        try{await session.Stop(CancellationToken.None);return "";}
+        catch(SafeError e){return e.Code;}
+        catch(Exception e) when(e is IOException or OperationCanceledException or InvalidOperationException)
+        {return "BROKER_RECOVERY_REQUIRED";}
     }
     async Task Disconnect()
     {
         if(fixtureMode && !networkFixtureMode){SetState(new());return;}
         SetState(new() { State = "disconnecting" });
-        string failure = "";
+        string failure = await StopTun();
         if (client != null)
         {
-            try { var reply = await client.Send(new() { Action = "disconnect" }); lastDisconnectMs = reply.ElapsedMs; failure = reply.Error; RecordTraffic(reply); }
-            catch (SafeError e) { failure = ReferenceEquals(timerDisconnectClient, client) && e.Code == "AGENT_FAILED" ? "" : e.Code; }
+            try { var reply = await client.Send(new() { Action = "disconnect" }); lastDisconnectMs = reply.ElapsedMs; if(failure.Length==0)failure = reply.Error; RecordTraffic(reply); }
+            catch (SafeError e) { if(failure.Length==0)failure = ReferenceEquals(timerDisconnectClient, client) && e.Code == "AGENT_FAILED" ? "" : e.Code; }
             finally { if (ReferenceEquals(timerDisconnectClient, client)) timerDisconnectClient = null; await client.DisposeAsync(); client = null; }
         }
-        await recoverConnection();
+        try { await recoverConnection(); }
+        catch (SafeError error) { if(failure.Length==0)failure=error.Code; }
         SetState(new() { State = failure.Length == 0 ? "disconnected" : "error", Error = failure });
+    }
+    async Task DisconnectForSwitch()
+    {
+        await Disconnect();
+        if(state.State!="disconnected")throw new SafeError(state.Error.Length>0?state.Error:"BROKER_RECOVERY_REQUIRED");
     }
     string AccountText(StatusView? view)
     {
@@ -268,7 +341,7 @@ public sealed partial class MainWindow : Window
         var d = Dialog("SUBSCRIPTIONS", 620, 500); var content = new StackPanel { Margin = new(24) };
         content.Children.Add(Text(L.Text("SUBSCRIPTION_HINT"), 14, Muted));
         var choose = new ComboBox { Margin = new(4, 12, 4, 8), MinHeight = 34, DisplayMemberPath = "Name", ItemsSource = data.Subscriptions };
-        var subscriptionName=new TextBox{Text=selectedSource!=null?data.Subscriptions.FirstOrDefault(s=>s.Id==selectedSource)?.Name??"":"",Tag="SUBSCRIPTION_NAME"};content.Children.Add(OutlinedField("COLLECTION_NAME",subscriptionName));var input=new TextBox{FlowDirection=FlowDirection.LeftToRight,MinHeight=48,Tag="SUBSCRIPTION_URL_INPUT"};var inputFrame=OutlinedField("SUBSCRIPTION_URL",input);var urlEditor=new StackPanel();urlEditor.Children.Add(inputFrame);urlEditor.Children.Add(SubscriptionClipboardActions33(input,inputFrame));content.Children.Add(urlEditor);
+        var subscriptionName=new TextBox{Text=selectedSource!=null?data.Subscriptions.FirstOrDefault(s=>s.Id==selectedSource)?.Name??"":"",Tag="SUBSCRIPTION_NAME"};content.Children.Add(OutlinedField("COLLECTION_NAME",subscriptionName));var input=new TextBox{FlowDirection=FlowDirection.LeftToRight,MinHeight=48,Tag="SUBSCRIPTION_URL_INPUT"};var inputFrame=OutlinedField("SUBSCRIPTION_URL",input);var urlEditor=new StackPanel();urlEditor.Children.Add(inputFrame);urlEditor.Children.Add(SubscriptionClipboardActions33(d,input,inputFrame));content.Children.Add(urlEditor);
         string managedUrl="";bool settingSource=false;var managedLabel=Text("",15);managedLabel.Tag="PUBLIC_SOURCE_IDENTITY";managedLabel.Visibility=Visibility.Collapsed;content.Children.Add(managedLabel);
 
         var publicBox = new ComboBox { Margin = new(4, 8, 4, 4), MinHeight = 34, DisplayMemberPath = "DisplayName", ItemsSource = PublicFeed.Presets, SelectedIndex = -1 };
@@ -288,7 +361,7 @@ public sealed partial class MainWindow : Window
         var error = Text("", 13, Muted); content.Children.Add(error); var actions = new WrapPanel(); content.Children.Add(actions);
         var cancellation = new CancellationTokenSource();
         d.Closed += (_, _) => {cancellation.Cancel();cancellation.Dispose();};
-        string fetchedUrl = ""; List<Profile>? preview = null; CompatibleImport? previewBatch28=null; bool fetching = false;
+        string fetchedUrl = ""; List<Profile>? preview = null; CompatibleImport? previewBatch28=null; FreeCatalogCheckpoint? previewFreeCheckpoint=null; bool fetching = false;
         string FeedError(string code, string sourceId)
         {
             if (code == "STATUS_NOT_FOUND" && statuses.TryGetValue(sourceId, out var snap))
@@ -306,13 +379,16 @@ public sealed partial class MainWindow : Window
         }
         async Task Update()
         {
+            preview=null;previewBatch28=null;previewFreeCheckpoint=null;fetchedUrl="";
             if(PublicFeed.IsKnown(CurrentUrl())&&publicConsent.IsChecked!=true)throw new SafeError("PUBLIC_APPROVAL_REQUIRED");
             var uri = SubscriptionUrls.Validate(PublicFeed.CanonicalUrl(CurrentUrl()));
             string source = Importer.Fingerprint(uri.AbsoluteUri);
-            var sub = data.Subscriptions.FirstOrDefault(s => s.Id == source);
+            var sub = data.Subscriptions.FirstOrDefault(s => s.Url == uri.AbsoluteUri);
+            if(sub!=null)source=sub.Id;
             bool publicFeed=PublicFeed.IsKnown(CurrentUrl());if(!publicFeed){await RefreshStatus(uri,sub,cancellation.Token);RequireV2StatusReady21(uri,source);}BuildCards();
             int proxyPort=state.State=="connected"?state.HttpPort:0;
-            var payload = publicFeed ? await FetchPublic28(uri.AbsoluteUri,cancellation.Token,proxyPort) : await SubscriptionClient.Fetch(uri,proxyPort,cancellation: cancellation.Token); if(!publicFeed)CaptureUsage20(source,payload); var batch = publicFeed?PublicFeed.Preview(payload.Body,data.IncludeExperimental):Importer.ReadCompatible(SubscriptionUsage20.ConfigBody(payload.Body), data.IncludeExperimental); previewSummary.Text=ImportSummary(batch);previewSummary.Foreground=PublicFeed.IsPartial(batch)?Amber:Muted;previewBatch28=batch;preview = batch.Profiles; if (preview.Count == 0) throw new SafeError("NO_SUPPORTED_IMPORT"); fetchedUrl = uri.AbsoluteUri;
+            var payload = publicFeed ? await FetchPublic28(uri.AbsoluteUri,cancellation.Token,proxyPort) : await SubscriptionClient.Fetch(uri,proxyPort,cancellation: cancellation.Token); if(!publicFeed)CaptureUsage20(source,payload); var batch = publicFeed?PublicFeed.PreviewUpdate(uri.AbsoluteUri,payload.Body,data.IncludeExperimental):Importer.ReadCompatible(SubscriptionUsage20.ConfigBody(payload.Body), data.IncludeExperimental); payload.BindMembers(batch);previewSummary.Text=ImportSummary(batch);previewSummary.Foreground=PublicFeed.IsPartial(batch)?Amber:Muted;previewBatch28=batch;previewFreeCheckpoint=payload.OfficialFreeCheckpoint;preview = batch.Profiles;
+            if (preview.Count == 0 && !(PublicFeed.Resolve(uri.AbsoluteUri)?.Key=="rovunet" && batch.Total==0 && data.Subscriptions.Any(s=>ManagedSource28(s)?.Key=="rovunet"))) throw new SafeError("NO_SUPPORTED_IMPORT"); fetchedUrl = uri.AbsoluteUri;
             error.Text = L.Text(publicFeed&&PublicFeed.IsPartial(batch)?"PUBLIC_PARTIAL_READY":"UPDATE_READY");error.Foreground=publicFeed&&PublicFeed.IsPartial(batch)?Amber:Green; BuildCards();
         }
         var update = Button("UPDATE", () => { }); var import = Button("IMPORT", () => { }, true);
@@ -326,7 +402,20 @@ public sealed partial class MainWindow : Window
                 var uri = SubscriptionUrls.Validate(PublicFeed.CanonicalUrl(CurrentUrl())); if (preview == null || fetchedUrl != uri.AbsoluteUri){await Update();error.Text+="\n"+L.Text("IMPORT_REVIEW_CONFIRM");return;}
                 if (!d.IsVisible) return;
                 string? keep=choose.SelectedItem is Subscription selected&&(ManagedSource28(selected)?.Key==PublicFeed.Resolve(uri.AbsoluteUri)?.Key&&PublicFeed.IsKnown(uri.AbsoluteUri)||selected.Url==uri.AbsoluteUri)?selected.Id:null;
-                if(previewBatch28==null)throw new SafeError("NO_SUPPORTED_IMPORT");CommitPublicBatch28(uri,previewBatch28,subscriptionName.Text,keep);
+                if(PublicFeed.IsKnown(uri.AbsoluteUri)&&publicConsent.IsChecked!=true)throw new SafeError("PUBLIC_APPROVAL_REQUIRED");
+                if(previewBatch28==null)throw new SafeError("NO_SUPPORTED_IMPORT");
+                if(!PublicFeed.IsKnown(uri.AbsoluteUri))keep=PrivateAlias24(uri)??keep;
+                var existing=data.Subscriptions.FirstOrDefault(x=>x.Id==(keep??Importer.Fingerprint(uri.AbsoluteUri)));
+                bool official=PublicFeed.Resolve(uri.AbsoluteUri)?.Key=="rovunet";
+                if(official){
+                    FreeCatalogCheckpoint.RequireFresh(data.OfficialFreeCheckpoint,previewFreeCheckpoint);
+                    existing??=data.Subscriptions.FirstOrDefault(x=>ManagedSource28(x)?.Key=="rovunet");
+                }
+                if(existing!=null&&!PublicFeed.IsPartial(previewBatch28)){
+                    await PrepareManagedReplacement(existing,previewBatch28.Profiles,official);
+                    if(!data.Subscriptions.Contains(existing))throw new SafeError("CANCELLED");
+                }
+                CommitPublicBatch28(uri,previewBatch28,subscriptionName.Text,keep,previewFreeCheckpoint);
                 BuildCards(); d.DialogResult = true;
             }
             catch (Exception e) { error.Foreground=Red;error.Text = FeedError(e is SafeError se ? se.Code : "FETCH_FAILED", SourceOf(CurrentUrl())); }
@@ -349,7 +438,7 @@ public sealed partial class MainWindow : Window
     {
         if (busy || client == null || state.State != "connected") return;
         var d = Dialog("VERIFY_HTTPS", 570, 340); var c = new StackPanel { Margin = new(24) }; c.Children.Add(Text(L.Text("PROBE_HINT"), 14, Muted));
-        var input = new TextBox { Text = data.LatencyUrl, FlowDirection = FlowDirection.LeftToRight }; c.Children.Add(input); var result = Text("", 14); c.Children.Add(result);
+        var input = new TextBox { Text = data.LatencyUrl, FlowDirection = FlowDirection.LeftToRight }; c.Children.Add(OutlinedField("LATENCY_URL",input)); var result = Text("", 14); c.Children.Add(result);
         var test = Button("VERIFY_HTTPS", () => { }, true);bool active=false,closePending=false,written=false,cancellationSent=false;CancellationTokenSource? manualStop=null;var connection=client;
         var cancel=Button("STOP_TEST",()=>{});cancel.Visibility=Visibility.Collapsed;cancel.Foreground=Red;d.SetPageAction(cancel,false);
         async Task SendCancellation(){if(!written||cancellationSent)return;cancellationSent=true;try{await connection.CancelProbe();}catch(SafeError e){result.Text=L.Text(e.Code);}}
@@ -359,7 +448,13 @@ public sealed partial class MainWindow : Window
             if(active)return;string url;try{url=SubscriptionUrls.Validate(input.Text).AbsoluteUri;}catch(SafeError e){result.Text=L.Text(e.Code);return;}
             active=true;written=cancellationSent=false;manualStop=new();test.IsEnabled=input.IsEnabled=false;cancel.Content=L.Text("STOP_TEST");cancel.Visibility=Visibility.Visible;cancel.IsEnabled=true;
             var profile=activeProfile??Selected;if(profile!=null){string key=CollectionKey(profile);data.CollectionTestStarted[key]=DateTimeOffset.UtcNow;collectionRuns.Remove(key);liveMeasurements.ExceptWith(data.Profiles.Where(p=>CollectionKey(p)==key).Select(p=>p.Id));}
-            try{await Run(async()=>{AgentReply reply;try{reply=await connection.Send(new(){Action="probe",ProbeUrl=url,ProbeFallbacks=data.ProbeFallbacks,ProbeTimeoutMs=25000},manualStop.Token,()=>{written=true;if(manualStop.IsCancellationRequested)_=SendCancellation();});}catch(OperationCanceledException)when(manualStop.IsCancellationRequested){result.Text=L.Text("CANCELLED");result.Foreground=Muted;return;}bool stopped=reply.Error=="CANCELLED";result.Text=(stopped?L.Text("CANCELLED"):ProbeResultText(reply))+" · "+reply.ElapsedMs+" ms";result.Foreground=stopped?Muted:ProbeInk28(reply);
+            try{await Run(async()=>{AgentReply reply;try{
+                if(fullTunSession && tunProbeLifetime!=null){
+                    using var linked=CancellationTokenSource.CreateLinkedTokenSource(manualStop.Token,tunProbeLifetime.Token);
+                    reply=await TunTrafficProbe.Check(url,data.ProbeFallbacks,linked.Token);
+                    reply.HttpPort=state.HttpPort;reply.SocksPort=state.SocksPort;
+                    RecordTunProbe(reply,url);
+                }else reply=await connection.Send(new(){Action="probe",ProbeUrl=url,ProbeFallbacks=data.ProbeFallbacks,ProbeTimeoutMs=25000},manualStop.Token,()=>{written=true;if(manualStop.IsCancellationRequested)_=SendCancellation();});}catch(OperationCanceledException){result.Text=L.Text("CANCELLED");result.Foreground=Muted;return;}bool stopped=reply.Error=="CANCELLED";result.Text=(stopped?L.Text("CANCELLED"):ProbeResultText(reply))+" · "+reply.ElapsedMs+" ms";result.Foreground=stopped?Muted:ProbeInk28(reply);
                 if(!stopped&&profile!=null){measurements[profile.Id]=reply;data.Measurements[profile.Id]=new(){Verified=reply.Verified,ProbeFallbackUsed=reply.ProbeFallbackUsed,ElapsedMs=reply.ElapsedMs,Error=reply.Error,Stage=reply.ProbeStage,Attempts=1,Passes=reply.Verified?1:0,SampledAt=DateTimeOffset.UtcNow};liveMeasurements.Add(profile.Id);Save();}
                 if(stopped)reply.Error="";SetState(reply);
             });}finally{active=false;manualStop.Dispose();manualStop=null;test.IsEnabled=input.IsEnabled=true;cancel.Visibility=Visibility.Collapsed;if(closePending)d.Close();}
@@ -373,7 +468,7 @@ public sealed partial class MainWindow : Window
         foreach (var entry in Languages.All)
         {
             var b = Button("LANGUAGE", () => { L.Language = entry.Code; data.Language = entry.Code; try { Save(); } catch { lastError = "PRIVATE_STORE_FAILED"; } d.DialogResult = true; Build(); });
-            b.Content = entry.NativeName; b.Tag = "language:" + entry.Code; b.Margin = new(0, 0, 6, 6);
+            b.Content = entry.NativeName; System.Windows.Automation.AutomationProperties.SetName(b,entry.NativeName); b.Tag = "language:" + entry.Code; b.Margin = new(0, 0, 6, 6);
             if (entry.Code == L.Language) b.FontWeight = FontWeights.SemiBold;
             grid.Children.Add(b);
         }
@@ -386,7 +481,7 @@ public sealed partial class MainWindow : Window
     void ExportDiagnostics()
     {
         var d = new SaveFileDialog { FileName = "Rovunet-diagnostics.json", Filter = "JSON|*.json" }; if (d.ShowDialog(this) != true) return;
-        try { File.WriteAllText(d.FileName, JsonSerializer.Serialize(new { report_version = 1, product_version = Version, utc = DateTimeOffset.UtcNow, windows_version = Environment.OSVersion.Version.ToString(), process_arch = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString(), connection_state = state.State, https_verified = state.Verified, last_error_code = state.Error.Length > 0 ? state.Error : lastError, last_connect_ms = lastConnectMs, last_disconnect_ms = lastDisconnectMs, recent_error_codes = safeEvents.ToArray(), path_tests = data.Profiles.Select((p, i) => new { row = i + 1, protocol = SafeProtocol(p.Protocol), result = measurements.TryGetValue(p.Id, out var m) ? new { verified = m.Verified, error_code = m.Error, stage = m.ProbeStage, elapsed_ms = m.ElapsedMs } : null }).ToArray(), tun_supported = false, signature = "unsigned-preview" }, new JsonSerializerOptions { WriteIndented = true })); }
+        try { File.WriteAllText(d.FileName, JsonSerializer.Serialize(new { report_version = 1, product_version = Version, utc = DateTimeOffset.UtcNow, windows_version = Environment.OSVersion.Version.ToString(), process_arch = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString(), connection_state = state.State, https_verified = state.Verified, last_error_code = state.Error.Length > 0 ? state.Error : lastError, last_connect_ms = lastConnectMs, last_disconnect_ms = lastDisconnectMs, recent_error_codes = safeEvents.ToArray(), path_tests = data.Profiles.Select((p, i) => new { row = i + 1, protocol = SafeProtocol(p.Protocol), result = measurements.TryGetValue(p.Id, out var m) ? new { verified = m.Verified, error_code = m.Error, stage = m.ProbeStage, elapsed_ms = m.ElapsedMs } : null }).ToArray(), tun_supported = Environment.Is64BitProcess && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19045) && File.Exists(Path.Combine(AppContext.BaseDirectory, "Rovunet.NetworkBroker.exe")), tun_active = state.TunActive, signature = "unsigned-preview" }, new JsonSerializerOptions { WriteIndented = true })); }
         catch { lastError = "SAVE_FAILED"; SetState(state); }
     }
 }

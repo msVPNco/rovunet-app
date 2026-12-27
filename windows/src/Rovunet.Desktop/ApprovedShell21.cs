@@ -21,8 +21,8 @@ public sealed partial class MainWindow
         {
             var title = Text(L.Text("HOME"), 21); title.Margin = new(0); title.VerticalAlignment = VerticalAlignment.Center;
             var titleWithSidebar = new StackPanel { Orientation = Orientation.Horizontal, FlowDirection = FlowDirection.LeftToRight };
-            if (L.Direction == FlowDirection.LeftToRight) { titleWithSidebar.Children.Add(new Border { Width = 222 }); titleWithSidebar.Children.Add(title); leading = titleWithSidebar; trailing = actions; }
-            else { titleWithSidebar.Children.Add(title); titleWithSidebar.Children.Add(new Border { Width = 222 }); leading = actions; trailing = titleWithSidebar; }
+            if (L.Direction == FlowDirection.LeftToRight) { titleWithSidebar.Children.Add(new Border { Width = 260 }); titleWithSidebar.Children.Add(title); leading = titleWithSidebar; trailing = actions; }
+            else { titleWithSidebar.Children.Add(title); titleWithSidebar.Children.Add(new Border { Width = 260 }); leading = actions; trailing = titleWithSidebar; }
         }
         var header = new CenteredHeader21 { Leading = leading, Trailing = trailing, Flags = new Border { Width = 0, Height = 0 } };
         header.Initialize();
@@ -44,7 +44,7 @@ public sealed partial class MainWindow
         if(!keepCards41){cardsSignature = ""; rows.Clear(); groups.Clear();}
         else nativeCardsKept29 = true;
         var root = new Grid { FlowDirection = L.Direction, Background = HomeBackdrop() };
-        root.ColumnDefinitions.Add(new() { Width = compactLayout ? new(0) : new(222) }); root.ColumnDefinitions.Add(new());
+        root.ColumnDefinitions.Add(new() { Width = compactLayout ? new(0) : new(260) }); root.ColumnDefinitions.Add(new());
         root.RowDefinitions.Add(new() { Height = GridLength.Auto }); root.RowDefinitions.Add(new());
         var home = new Grid { Background = HomeBackdrop() }; Grid.SetColumn(home, 1); Grid.SetRow(home, 1); root.Children.Add(home);
         home.RowDefinitions.Add(new() { Height = GridLength.Auto }); home.RowDefinitions.Add(new() { Height = GridLength.Auto }); home.RowDefinitions.Add(new()); home.RowDefinitions.Add(new() { Height = GridLength.Auto });
@@ -54,7 +54,13 @@ public sealed partial class MainWindow
         {
             var button = IconButton(key, glyph, action); button.Width = 44; button.Height = 44; button.Margin = new(0); button.Background = Brushes.Transparent; actions.Children.Add(button);return button;
         }
-        homeSearchAction30=Action("SEARCH", MenuIcon("SEARCH"), ()=>{}); Action("SETTINGS", MenuIcon("SETTINGS"), SettingsDialog);
+        homeSearchAction30=Action("SEARCH", MenuIcon("SEARCH"), ()=>{});
+        var share=Action("COPY_APP_LINK","M8,10 L16,6 M8,14 L16,18 M5,9 A3,3 0 1 1 5,15 A3,3 0 1 1 5,9 M18,2 A3,3 0 1 1 18,8 A3,3 0 1 1 18,2 M18,16 A3,3 0 1 1 18,22 A3,3 0 1 1 18,16",()=>{
+            try{Clipboard.SetText(WindowsUpdates26);Notify(L.Text("COPIED"),Green);}
+            catch(System.Runtime.InteropServices.COMException){Notify(L.Text("CLIPBOARD_UNAVAILABLE"),Red);}
+        });
+        share.Tag="COPY_APP_LINK";
+        Action("SETTINGS", MenuIcon("SETTINGS"), SettingsDialog);
         var headerMore=Action("SECTION_GENERAL", "M12,3 L12,5 M12,11 L12,13 M12,19 L12,21", GeneralPage);
         headerMore.Content=FilledMoreIcon28();headerMore.Tag="HEADER_MORE";
         headerActions41 = actions;
@@ -93,7 +99,7 @@ public sealed partial class MainWindow
         trafficUp = Technical(Text("", 12, Muted)); trafficDown = Technical(Text("", 12, Muted)); trafficUp.Margin = new(0, 0, 8, 0); trafficDown.Margin = new(0);
         ratesRow.Children.Add(trafficUp); ratesRow.Children.Add(trafficDown); traffic.Children.Add(ratesRow);
         var totalRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, FlowDirection = FlowDirection.LeftToRight };
-        trafficTotal = Technical(Text("", 12, Muted)); trafficTotal.Margin = new(0); totalRow.Children.Add(trafficTotal); Grid.SetColumn(totalRow, 1); traffic.Children.Add(totalRow); status.Children.Add(traffic);
+        trafficTotal = Technical(Text("", 12, Muted)); trafficTotal.Margin = new(0); totalRow.Children.Add(trafficTotal); Grid.SetColumn(totalRow, 1); traffic.Children.Add(totalRow); status.Children.Add(traffic);status.Children.Add(Technical(Text("v"+Version.Split('+')[0],11,Muted)));
         var timer = new WrapPanel(); sleepCountdown = Text("", 12); cancelSleep = Button("CANCEL_SLEEP_TIMER", CancelSleepTimer); timer.Children.Add(sleepCountdown); timer.Children.Add(cancelSleep); status.Children.Add(timer);
         timer.SetBinding(VisibilityProperty, new Binding(nameof(Visibility)) { Source = sleepCountdown });
         notice = Text("", 12, Green); notice.Visibility = Visibility.Collapsed;

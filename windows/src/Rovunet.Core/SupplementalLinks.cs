@@ -7,7 +7,7 @@ namespace Rovunet.Core;
 // 5e66f167c85aecac26008d930a7a24df6f2a31f2. Original sharing text is retained.
 public static class SupplementalLinks
 {
-    public static bool Handles(string text)=>text.Split("://",2)[0].ToLowerInvariant() is "anytls" or "tuic" or "mierus";
+    public static bool Handles(string text)=>text.Split("://",2)[0].ToLowerInvariant() is "anytls" or "tuic" or "mierus" or "trusttunnel";
 
     public static string Inner(Profile p)=>ProfileEditing.IsNative(p.Raw)&&Importer.Fields(p.Raw)[1]=="xray"?Importer.Decode(Importer.Fields(p.Raw)[84]):p.Raw;
     static Dictionary<string,string> Query(Uri uri)
@@ -32,7 +32,8 @@ public static class SupplementalLinks
     {
         ["anytls"]=["sni","peer","alpn","fp","insecure","allowInsecure","allow_insecure","idle-session-check-interval","idle-session-timeout","min-idle-session"],
         ["tuic"]=["sni","peer","alpn","insecure","allowInsecure","allow_insecure","congestion_control","udp_relay_mode","reduce_rtt","heartbeat"],
-        ["mierus"]=["profile","port","protocol","multiplexing","handshake-mode","traffic-pattern"]
+        ["mierus"]=["profile","port","protocol","multiplexing","handshake-mode","traffic-pattern"],
+        ["trusttunnel"]=["sni","peer","quic","insecure","allowInsecure","allow_insecure"]
     };
 
     public static ParsedLink Parse(string text)
@@ -104,6 +105,16 @@ public static class SupplementalLinks
                 }
                 Number("heartbeat","heartbeat-interval",1000,600000,"ms");
                 break;
+            case "trusttunnel":
+                // Split before percent-decoding: encoded ':' in a username is not the separator.
+                string[] trustCredentials=uri.UserInfo.Split(':',2).Select(Uri.UnescapeDataString).ToArray();
+                if(trustCredentials.Length!=2||trustCredentials.Any(string.IsNullOrWhiteSpace))
+                    throw new SafeError("CORE_AUTH_REQUIRED");
+                settings["username"]=trustCredentials[0];settings["password"]=trustCredentials[1];
+                var quic=query.GetValueOrDefault("quic","false");
+                if(quic is not("true" or "false" or "0" or "1"))throw new SafeError("UNSUPPORTED_FORMAT");
+                settings["quic"]=quic is "true" or "1";
+                break;
             case "mierus":
                 string[] credentials=uri.UserInfo.Split(':',2).Select(Uri.UnescapeDataString).ToArray();
                 if(credentials.Length!=2||credentials.Any(string.IsNullOrWhiteSpace))throw new SafeError("CORE_AUTH_REQUIRED");
@@ -124,7 +135,7 @@ public static class SupplementalLinks
         string name=Uri.UnescapeDataString(uri.Fragment.TrimStart('#'));
         if(string.IsNullOrWhiteSpace(name))name=query.GetValueOrDefault("profile",protocol.ToUpperInvariant());
         if(name.Length>200||name.Any(char.IsControl))throw new SafeError("CORE_NAME_INVALID");
-        string label=scheme switch{"anytls"=>"AnyTLS","tuic"=>"TUIC",_=>"Mieru"};
+        string label=scheme switch{"anytls"=>"AnyTLS","tuic"=>"TUIC","trusttunnel"=>"TrustTunnel",_=>"Mieru"};
         return new(name,label,new JsonObject{["protocol"]=protocol,["settings"]=settings});
     }
 
@@ -135,12 +146,14 @@ public static class SupplementalLinks
         if(uri.Scheme=="anytls")fields["auth"]=Uri.UnescapeDataString(uri.UserInfo);
         else
         {
-            string[] pair=(uri.Scheme=="mierus"?uri.UserInfo:Uri.UnescapeDataString(uri.UserInfo)).Split(':',2);
-            fields[uri.Scheme=="mierus"?"username":"uuid"]=uri.Scheme=="mierus"?Uri.UnescapeDataString(pair[0]):pair[0];
-            fields["password"]=uri.Scheme=="mierus"?Uri.UnescapeDataString(pair[1]):pair[1];
+            bool userPassword=uri.Scheme is "mierus" or "trusttunnel";
+            string[] pair=(userPassword?uri.UserInfo:Uri.UnescapeDataString(uri.UserInfo)).Split(':',2);
+            fields[userPassword?"username":"uuid"]=userPassword?Uri.UnescapeDataString(pair[0]):pair[0];
+            fields["password"]=userPassword?Uri.UnescapeDataString(pair[1]):pair[1];
         }
         foreach(string key in options[uri.Scheme].Where(key=>key!="port"&&(key is not("insecure" or "allowInsecure" or "allow_insecure")||query.ContainsKey(key))))fields[key]=query.GetValueOrDefault(key,"");
         if(uri.Scheme!="mierus"&&fields["sni"].Length==0)fields["sni"]=fields["peer"];
+        if(uri.Scheme=="trusttunnel")fields["quic"]=parsed.Outbound["settings"]!["quic"]!.GetValue<bool>()?"true":"false";
         return new(){Kind=uri.Scheme,Fields=fields};
     }
 
@@ -151,7 +164,7 @@ public static class SupplementalLinks
         host=host.Contains(':')?"["+host+"]":host;
         int port=Importer.Port(fields["port"]);
         string auth=kind=="anytls"?Uri.EscapeDataString(fields["auth"]):
-            Uri.EscapeDataString(fields[kind=="mierus"?"username":"uuid"])+":"+Uri.EscapeDataString(fields["password"]);
+            Uri.EscapeDataString(fields[kind is "mierus" or "trusttunnel"?"username":"uuid"])+":"+Uri.EscapeDataString(fields["password"]);
         var query=options[kind].Where(key=>key!="port"&&fields.GetValueOrDefault(key,"").Length>0)
             .ToDictionary(key=>key,key=>fields[key]);
         if(kind=="mierus"){query["port"]=port.ToString();if(!query.ContainsKey("profile"))query["profile"]=name;}
@@ -164,7 +177,7 @@ public static class SupplementalLinks
     {
         if(user.Length==0||password.Length==0)throw new SafeError("INVALID_MESSAGE");
         var parsed=Importer.Connection(profile);
-        if(parsed.Protocol is not("AnyTLS" or "Mieru" or "TUIC"))throw new SafeError("UNSUPPORTED_FORMAT");
+        if(parsed.Protocol is not("AnyTLS" or "Mieru" or "TUIC" or "TrustTunnel"))throw new SafeError("UNSUPPORTED_FORMAT");
         return new JsonObject{
             ["inbounds"]=new JsonArray(new JsonObject{["listen"]="127.0.0.1",["port"]=port,["protocol"]="socks",["settings"]=new JsonObject{["auth"]="password",["accounts"]=new JsonArray(new JsonObject{["user"]=user,["pass"]=password})}}),
             ["outbounds"]=new JsonArray(parsed.Outbound.DeepClone(),new JsonObject{["protocol"]="freedom"})

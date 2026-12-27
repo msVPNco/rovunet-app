@@ -13,7 +13,7 @@ public sealed partial class MainWindow
     {
         if(busy||data.SelectedId==profile.Id)return;CancelRouting28();string old=data.SelectedId;data.SelectedId=profile.Id;
         try{SaveView();}catch{data.SelectedId=old;lastError="PRIVATE_STORE_FAILED";}
-        if(htmlReady29){nativeCardsDeferred29=true;QueueHtml29();}else RefreshCards();
+        if(data.Profiles.FirstOrDefault(p=>p.Id==old) is {} previous&&!CollectionProbePlan.MatchesCountry(previous,CountryFilter17(previous))&&previous.Id!=ConnectionOwner17?.Id){cardsSignature="";BuildCards();}else if(htmlReady29){nativeCardsDeferred29=true;QueueHtml29();}else RefreshCards();
     }
     void ActivateProfileCard20(Profile profile)
     {

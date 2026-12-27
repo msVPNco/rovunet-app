@@ -14,18 +14,23 @@ public sealed partial class Runtime(bool probeOnly = false) : IDisposable
     int statsPort;TrafficSnapshot? lastTraffic;
     CancellationTokenSource? slipLogs;
     string naiveFailure="NAIVE_START_FAILED";
-    Process? core, transport, naive, slip; EphemeralConfig? ephemeral; ProcessJob? job; int httpPort, socksPort; bool verified; TimeSpan probeBudget = TimeSpan.FromSeconds(15);
+    Process? core, transport, naive, slip, openvpn; OpenVpnManagement? management; EphemeralConfig? ephemeral; ProcessJob? job; int httpPort, socksPort; bool verified; TimeSpan probeBudget = TimeSpan.FromSeconds(15);
     public event Action? UnexpectedExit;
     void OnCoreExit(object? sender, EventArgs args) => UnexpectedExit?.Invoke();
     public const string EngineSha256 = "d5b558191cccb1e92a5772b68b8cab67717b26f634b0f15153215f65ae982a7e";
-    public async Task<AgentReply> Connect(Profile profile, bool applyProxy, CancellationToken ct, string hostKey = "", string slipCertificate = "", int? slipInterval = null,string sshTlsCa="",int localHttpPort=0,int localSocksPort=0,int chainSocksPort=0,int chainHttpPort=0,IReadOnlyList<ChainIdentity>? chainIdentities=null,bool enableUdp=false)
+    public async Task<AgentReply> Connect(Profile profile, bool applyProxy, CancellationToken ct, string hostKey = "", string slipCertificate = "", int? slipInterval = null,string sshTlsCa="",int localHttpPort=0,int localSocksPort=0,int chainSocksPort=0,int chainHttpPort=0,IReadOnlyList<ChainIdentity>? chainIdentities=null,bool enableUdp=false,string systemProxyMode="normal",bool bypassLan=true,bool requireTunPeers=false)
     {
-        if (core != null || transport != null || chainStages.Count>0) throw new SafeError("ALREADY_CONNECTED");
+        if (core != null || transport != null || openvpn != null || chainStages.Count>0) throw new SafeError("ALREADY_CONNECTED");
         LocalProxyUdp30.Require(profile,enableUdp);
         if(ChainProfiles.IsChain(profile.Raw))return await ConnectChain25(profile,applyProxy,ct,chainIdentities,localHttpPort,localSocksPort);
         // Reparse untrusted IPC; derived fields such as BlockReason are not an authorization.
         profile = Importer.Single(profile.Raw);
         if (!profile.CanConnect) throw new SafeError(profile.BlockReason);
+        // System-wide TUN/kill switch for the new protocol is intentionally not
+        // enabled until a privileged end-to-end Windows acceptance test exists.
+        if(profile.Protocol=="TrustTunnel"&&requireTunPeers)throw new SafeError("TRUST_TUN_UNVERIFIED");
+        // OpenVPN carries IP packets itself; it never gets local proxy ports.
+        if (profile.OvpnConfig.Length > 0) return await ConnectOpenVpn(profile, ct);
         if(TransportPlan.UsesNaive(profile.Raw)||SshHostKey.Required(profile))probeBudget=TimeSpan.FromSeconds(25);
         string exe = Path.Combine(AppContext.BaseDirectory, "engines", "xray.exe");
         using (var file = File.OpenRead(exe))
@@ -41,18 +46,19 @@ public sealed partial class Runtime(bool probeOnly = false) : IDisposable
             job = new ProcessJob();
             int helperPort = 0, upstreamPort = 0;
             string helperUser="",helperPassword="";
+            if(FreeRoutes08.Handles(profile.Raw)){if(chainSocksPort!=0)throw new SafeError("CHAIN_UNSUPPORTED");helperPort=await StartFree08(profile,ct,requireTunPeers);probeBudget=TimeSpan.FromSeconds(40);if(enableUdp&&!await SocksDatagram11.VerifyDns(helperPort,ct))throw new SafeError("UDP_UPSTREAM_NOT_VERIFIED");}
             if(profile.Protocol=="Tor"){helperPort=await StartTor25(profile,ct,chainSocksPort);probeBudget=TimeSpan.FromSeconds(40);}
-            if(profile.Protocol is "AmneziaWG" or "AnyTLS" or "TUIC" or "Mieru"){
+            if(profile.Protocol is "AmneziaWG" or "AnyTLS" or "TUIC" or "Mieru" or "TrustTunnel"){
                 var reservation=new TcpListener(IPAddress.Loopback,0);reservation.Start();helperPort=((IPEndPoint)reservation.LocalEndpoint).Port;reservation.Stop();
-                var helper=Path.Combine(AppContext.BaseDirectory,"engines",profile.Protocol=="AmneziaWG"?"rovunet-awg.exe":"rovunet-extra.exe");
-                using(var binary=File.OpenRead(helper))if(!Convert.ToHexString(SHA256.HashData(binary)).Equals(profile.Protocol=="AmneziaWG"?AmneziaEngineSha256:EnginePins.Extra,StringComparison.OrdinalIgnoreCase))throw new SafeError("ENGINE_HASH_MISMATCH");
+                var helper=Path.Combine(AppContext.BaseDirectory,"engines",profile.Protocol switch{"AmneziaWG"=>"rovunet-awg.exe","TrustTunnel"=>"rovunet-trust.exe",_=>"rovunet-extra.exe"});
+                using(var binary=File.OpenRead(helper))if(!Convert.ToHexString(SHA256.HashData(binary)).Equals(profile.Protocol switch{"AmneziaWG"=>AmneziaEngineSha256,"TrustTunnel"=>TrustEnginePins22.Sha256,_=>EnginePins.Extra},StringComparison.OrdinalIgnoreCase))throw new SafeError("ENGINE_HASH_MISMATCH");
                 helperUser=Convert.ToHexString(RandomNumberGenerator.GetBytes(16));helperPassword=Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
                 transport=Process.Start(new ProcessStartInfo(helper){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true})??throw new SafeError("CORE_START_FAILED");
                 job.Assign(transport);_=Drain(transport.StandardError);
                 string adapterConfig=profile.Protocol=="AmneziaWG"?AmneziaConfig.Runtime(profile,helperPort,helperUser,helperPassword):SupplementalLinks.Runtime(profile,helperPort,helperUser,helperPassword);
                 await transport.StandardInput.WriteAsync(adapterConfig.AsMemory(),ct);transport.StandardInput.Close();
                 using var started=CancellationTokenSource.CreateLinkedTokenSource(ct);started.CancelAfter(TimeSpan.FromSeconds(30));
-                if(await ReadStatusLine(transport.StandardOutput,started.Token)!=(profile.Protocol=="AmneziaWG"?"ROVUNET_AWG_READY":"ROVUNET_EXTRA_READY"))throw new SafeError("CORE_START_FAILED");
+                if(await ReadStatusLine(transport.StandardOutput,started.Token)!=(profile.Protocol switch{"AmneziaWG"=>"ROVUNET_AWG_READY","TrustTunnel"=>"ROVUNET_TRUST_READY",_=>"ROVUNET_EXTRA_READY"}))throw new SafeError("CORE_START_FAILED");
                 _=Drain(transport.StandardOutput);transport.EnableRaisingEvents=true;transport.Exited+=OnCoreExit;
                 if(transport.HasExited)throw new SafeError("CORE_START_FAILED");
             }
@@ -112,10 +118,13 @@ public sealed partial class Runtime(bool probeOnly = false) : IDisposable
             await core.StandardInput.WriteAsync(config.AsMemory(), ct); core.StandardInput.Close();
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct); deadline.CancelAfter(TimeSpan.FromSeconds(10));
             await WaitListener(httpPort, core, deadline.Token); await WaitListener(socksPort, core, deadline.Token);
-            if (applyProxy && !probeOnly) { Recovery.Arm(); new ProxyLease(new WinInetProxy(), new LeaseStore(),AppContext.BaseDirectory).Acquire(httpPort);  }
+            if(enableUdp&&FreeRoutes08.Handles(profile.Raw)&&!await SocksDatagram11.VerifyDns(socksPort,ct))throw new SafeError("UDP_UPSTREAM_NOT_VERIFIED");
+            if (applyProxy && !probeOnly) { Recovery.Arm(); new ProxyLease(new WinInetProxy(), new LeaseStore(),AppContext.BaseDirectory).Acquire(httpPort, socksPort, systemProxyMode, bypassLan);  }
             // DNS helpers report ready only after their authenticated remote handshake.
             // This is distinct from HTTPS verification and from a local listener starting.
-            return new() { State = "connected", HttpPort = httpPort, SocksPort = socksPort, ElapsedMs = clock.ElapsedMilliseconds,TunnelEstablished=ProfileEditing.IsDns(profile),SshEstablished=SshHostKey.Required(profile) };
+            return new() { State = "connected", HttpPort = httpPort, SocksPort = socksPort, ElapsedMs = clock.ElapsedMilliseconds,TunnelEstablished=ProfileEditing.IsDns(profile),SshEstablished=SshHostKey.Required(profile),
+                ExtraEnginePid=profile.Protocol is "Mieru" or "AnyTLS" or "TUIC" ? transport!.Id : 0,
+                FreeEnginePid=FreeRoutes08.Handles(profile.Raw)?transport!.Id:0 };
         }
         catch(SocketException error)when(error.SocketErrorCode==SocketError.AddressAlreadyInUse){Stop();throw new SafeError("LOCAL_PROXY_PORT_BUSY");}
         catch { Stop(); throw; }
@@ -225,7 +234,8 @@ public sealed partial class Runtime(bool probeOnly = false) : IDisposable
     public AgentReply Status()
     {
         if(chainStages.Count>0){if(chainStages.Any(stage=>stage.Status().State!="connected")){Stop();return new(){State="error",Error="CORE_EXITED"};}return new(){State="connected",HttpPort=httpPort,SocksPort=socksPort,Verified=verified};}
-        if (core != null && core.HasExited) { Stop(); return new() { State = "error", Error = "CORE_EXITED" }; }
+        if (openvpn != null) { if (openvpn.HasExited) { Stop(); return new() { State = "error", Error = "CORE_EXITED" }; } return new() { State = "connected", TunActive = true }; }
+        if (core != null && (core.HasExited || transport!=null&&transport.HasExited)) { Stop(); return new() { State = "error", Error = "CORE_EXITED" }; }
         return new() { State = core == null ? "disconnected" : "connected", HttpPort = httpPort, SocksPort = socksPort, Verified = verified };
     }
     public async Task<AgentReply> Probe(string url, CancellationToken ct, bool live = false,bool fallbacks=false,int timeoutMs=0)
@@ -260,7 +270,10 @@ public sealed partial class Runtime(bool probeOnly = false) : IDisposable
         var clock = Stopwatch.StartNew();
         try
         {
-            using var handler = new SocketsHttpHandler { Proxy = new WebProxy($"http://127.0.0.1:{httpPort}"), UseProxy = true, AllowAutoRedirect = false, ConnectTimeout = probeBudget };
+            // OpenVPN owns the system route, so a direct request already traverses the tunnel.
+            using var handler = openvpn != null
+                ? new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false, ConnectTimeout = probeBudget }
+                : new SocketsHttpHandler { Proxy = new WebProxy($"http://127.0.0.1:{httpPort}"), UseProxy = true, AllowAutoRedirect = false, ConnectTimeout = probeBudget };
             // Default platform TLS validation stays enabled; there is no direct retry.
             using var client = new HttpClient(handler);
             using var request = new HttpRequestMessage(HttpMethod.Get, uri);
@@ -281,6 +294,7 @@ public sealed partial class Runtime(bool probeOnly = false) : IDisposable
     public async Task<AgentReply> Telemetry(CancellationToken ct)
     {
         if(chainStages.Count>0){var chainState=Status();if(chainState.State!="connected")return chainState;var sample=await chainStages[^1].Telemetry(ct);sample.Verified=verified;if(sample.TrafficAvailable)lastTraffic=new(sample.UploadedBytes,sample.DownloadedBytes);return sample;}
+        if(openvpn!=null){var tunnel=Status();if(tunnel.State!="connected")return tunnel;if(management!=null){tunnel.TrafficAvailable=true;tunnel.UploadedBytes=management.Uploaded;tunnel.DownloadedBytes=management.Downloaded;lastTraffic=new(management.Uploaded,management.Downloaded);}else tunnel.TelemetryError="STATS_UNAVAILABLE";return tunnel;}
         var reply=Status();if(reply.State!="connected")return reply;
         try { lastTraffic=await XrayStats.Read(statsClient,statsPort,ct);reply.TrafficAvailable=true;reply.UploadedBytes=lastTraffic.Uploaded;reply.DownloadedBytes=lastTraffic.Downloaded; }
         catch { reply.TelemetryError="STATS_UNAVAILABLE"; }
@@ -291,6 +305,8 @@ public sealed partial class Runtime(bool probeOnly = false) : IDisposable
         if(!probeOnly&&core!=null&&!core.HasExited&&statsPort>0){try{lastTraffic=XrayStats.Read(statsClient,statsPort,CancellationToken.None).GetAwaiter().GetResult();}catch{}}
         if(chainStages.Count>0){try{var last=chainStages[^1].Telemetry(CancellationToken.None).GetAwaiter().GetResult();if(last.TrafficAvailable)lastTraffic=new(last.UploadedBytes,last.DownloadedBytes);}catch{}}
         slipLogs?.Cancel();
+        // Ask OpenVPN to remove its routes and DNS itself before any forced kill.
+        if (management != null) { try { management.Terminate().GetAwaiter().GetResult(); } catch { } }
         var clock = Stopwatch.StartNew(); string error = "";
         // Restore first so applications don't point at a listener we've just removed.
         try { if (!probeOnly) Recovery.Restore(); } catch (SafeError e) { error = e.Code; } catch { error = "PROXY_RECOVERY_FAILED"; }
@@ -298,6 +314,7 @@ public sealed partial class Runtime(bool probeOnly = false) : IDisposable
         if (transport != null) transport.Exited -= OnCoreExit;
         if (naive != null) naive.Exited -= OnCoreExit;
         if (slip != null) slip.Exited -= OnCoreExit;
+        if (openvpn != null) openvpn.Exited -= OnCoreExit;
         try { if (core != null && !core.HasExited) { core.Kill(true); core.WaitForExit(3000); } }
         finally {
             if (transport != null)
@@ -307,9 +324,11 @@ public sealed partial class Runtime(bool probeOnly = false) : IDisposable
             }
             if (naive != null) { try { if (!naive.HasExited) { naive.Kill(true); naive.WaitForExit(2000); } } catch { } naive.Dispose(); naive = null; }
             if (slip != null) { try { if (!slip.HasExited) { slip.Kill(true); slip.WaitForExit(2000); } } catch { } slip.Dispose(); slip = null; }
+            if (openvpn != null) { try { if (!openvpn.WaitForExit(5000)) { openvpn.Kill(true); openvpn.WaitForExit(2000); } } catch { } openvpn.Dispose(); openvpn = null; }
+            management?.Dispose(); management = null;
             slipLogs?.Dispose(); slipLogs=null; ephemeral?.Dispose(); ephemeral = null;
             StopChain25();StopTor25();
-            job?.Dispose(); job = null; core?.Dispose(); core = null; httpPort = socksPort = 0; verified = false; probeBudget = TimeSpan.FromSeconds(15); }
+            job?.Dispose(); job = null; freeStateLease08?.Dispose();freeStateLease08=null; core?.Dispose(); core = null; httpPort = socksPort = 0; verified = false; probeBudget = TimeSpan.FromSeconds(15); }
         if (error.Length > 0) throw new SafeError(error);
         return new() { State = "disconnected", ElapsedMs = clock.ElapsedMilliseconds, TrafficAvailable=lastTraffic!=null, UploadedBytes=lastTraffic?.Uploaded??0, DownloadedBytes=lastTraffic?.Downloaded??0 };
     }

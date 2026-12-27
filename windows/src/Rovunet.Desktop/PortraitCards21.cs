@@ -65,8 +65,16 @@ public sealed partial class MainWindow
     static readonly DataTemplate StopContentTemplate = (DataTemplate)XamlReader.Parse("<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock Text='{Binding}' TextWrapping='NoWrap' TextAlignment='Center' FontSize='13' FontWeight='SemiBold'/></DataTemplate>");
     static string ProfileHost(Profile profile)
     {
+        string host=ProfileServer23(profile);
+        if (profile.FreeDonation.Length==0 || profile.FreeQuotaGiB<=0) return host;
+        var view=FreeView24(profile);
+        return string.Join(" · ", new[]{view.title,view.balance,view.expiry,view.at,host}.Where(s=>s.Length>0));
+    }
+    static string ProfileServer23(Profile profile)
+    {
         try
         {
+            if(profile.OvpnConfig.Length>0)return Ovpn.RemoteHost(profile.OvpnConfig);
             if(profile.Protocol=="AmneziaWG")return Importer.Connection(profile).Outbound["settings"]!["server"]!.ToString();
             if (profile.Raw.StartsWith("rovunet://") || profile.Raw.StartsWith("slipnet://")) return Importer.Fields(profile.Raw)[3];
             return Uri.TryCreate(profile.Raw, UriKind.Absolute, out var uri) ? uri.Host : "";
@@ -77,46 +85,52 @@ public sealed partial class MainWindow
     void BuildCards()
     {
         if (cards == null) return; NormalizeCollections26();
-        var visible = data.Profiles.Where(p => SupportPolicy.Allowed(p, data.IncludeExperimental)).ToList();
-        string signature = JsonSerializer.Serialize(visible.Select(p => new { p.Id, p.Name, p.SourceId, p.CollectionId, p.CollectionName, p.Protocol, p.BlockReason, p.CanConnect, instance = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(p) }));
+        var supported = data.Profiles.Where(p => SupportPolicy.Allowed(p, data.IncludeExperimental)).ToList();
+        bool Visible(Profile p)=>CollectionProbePlan.MatchesCountry(p,CountryFilter17(p)) || p.Id==data.SelectedId || p.Id==ConnectionOwner17?.Id;
+        string signature = JsonSerializer.Serialize(supported.Select(p => new { p.Id, p.Name, p.SourceId, p.CollectionId, p.CollectionName, p.Protocol, p.BlockReason, p.CanConnect, p.CountryCode, p.FreeDonation, p.FreeQuotaGiB, p.FreeDeadline, p.FreeUsedBytes, p.FreeUsageAt, filter=CountryFilter17(p), visible=Visible(p), instance = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(p) }));
         if (signature == cardsSignature) { RefreshCards(); return; }
         double offset = mainScroll.VerticalOffset; cardsSignature = signature;
         cards.Children.Clear(); rows.Clear(); groups.Clear(); cards.Children.Add(heroScrollSpacer19);
-        if (visible.Count == 0)
+        if (supported.Count == 0)
         {
             var empty = new StackPanel { Margin = new(12, 22, 12, 22) };
             empty.Children.Add(Text(L.Text(data.Profiles.Count == 0 ? "EMPTY_TITLE" : "NO_SUPPORTED_IMPORT"), 19));
-            empty.Children.Add(Text(L.Text("ADD_HUB_HINT"), 14, Muted)); cards.Children.Add(Card(empty)); return;
+            empty.Children.Add(Text(L.Text("ADD_HUB_HINT"),14,Muted));
+            cards.Children.Add(Card(empty)); return;
         }
-        foreach (var group in visible.GroupBy(p => p.SourceId.Length > 0 ? "sub:" + p.SourceId : p.CollectionId))
+        foreach (var group in supported.GroupBy(CollectionKey))
         {
-            var members = group.ToList(); var first = members[0];
+            var all = group.ToList();var members=all.Where(Visible).ToList();var first=all[0];
             var stack = new StackPanel(); var header = new DockPanel { Height = 44 };
             var tools = new StackPanel { Orientation = Orientation.Horizontal };
             var paths = new StackPanel { Margin = new(10, 0, 10, 0) };
             void Toggle() => ToggleCollection26(group.Key);
             var toggle = IconButton("SHOW_PATHS", "M4,8 L12,16 L20,8", Toggle);
-            var test = IconButton("QUICK_PING", "M4,5 H20 V20 H4 Z M8,2 V8 M16,2 V8 M8,13 L11,16 L17,10", () => QuickPing29(members));test.Tag="QUICK_PING";
-            var power = IconButton("CONNECT", PowerIcon.ToString(), () =>
-            {
-                var chosen = members.FirstOrDefault(x => x.Id == data.SelectedId) ?? members.FirstOrDefault(x => x.CanConnect);
-                if (chosen == null) return;
-                if (state.State is "connected" or "connecting" && members.Any(p => p.Id == activeProfile?.Id)) RequestDisconnect(); else SwitchPath(chosen);
-            });
-            var more = MoreButton(CollectionMenu(members));
+            var test = IconButton("QUICK_PING", "M4,5 H20 V20 H4 Z M8,2 V8 M16,2 V8 M8,13 L11,16 L17,10", () => QuickPing29(all));test.Tag="QUICK_PING";
+            var power = IconButton("CONNECT", PowerIcon.ToString(), () => ConnectCollection(all));
+            var more = MoreButton(CollectionMenu(all));
             foreach (var button in new[] { toggle, test, power, more }) { button.Width = 44; button.Margin = new(0); button.Background = Brushes.Transparent; tools.Children.Add(button); }
             DockPanel.SetDock(tools, Dock.Right); header.Children.Add(tools);
             var identity = new StackPanel();
-            var name = Text(first.CollectionName.Length > 0 ? first.CollectionName : members.Count == 1 ? first.Name : L.Text("COLLECTION"), 15);
+            var name = Text(first.CollectionName.Length > 0 ? first.CollectionName : all.Count == 1 ? first.Name : L.Text("COLLECTION"), 15);
             name.FontWeight = FontWeights.SemiBold; name.ToolTip = name.Text; identity.Children.Add(MovingLine21(name, 22));
-            var meta = Text(L.Text(first.SourceId.Length > 0 ? "COLLECTION_SUBSCRIPTION" : "COLLECTION_MANUAL") + " · " + string.Format(L.Text("PATH_COUNT"), members.Count), 12, Muted);
-            identity.Children.Add(MovingLine21(meta, 18, L.Direction));
+            var meta = Text(CollectionMeta17(all,members),12,Muted);
+            var flagCode = CollectionFlagCode(all);
+            identity.Children.Add(WithCountryFlag(flagCode, MovingLine21(meta, 18, L.Direction)));
             var collectionLabel = new DockPanel();
             var collectionIcon = new System.Windows.Shapes.Path { Data = Geometry.Parse(MenuIcon(first.SourceId.Length > 0 ? "MANAGE_COLLECTIONS" : "FOLDER")), Stroke = Muted, StrokeThickness = 1.7, Width = 24, Height = 24, Stretch = Stretch.Uniform, Margin = new(0, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center };
             DockPanel.SetDock(collectionIcon, Dock.Left); collectionLabel.Children.Add(collectionIcon); collectionLabel.Children.Add(identity);
             var choose = Button("SHOW_PATHS", Toggle); choose.Content = collectionLabel; choose.Template = (ControlTemplate)Application.Current.FindResource("FlatContentButtonTemplate");
             choose.HorizontalContentAlignment = HorizontalAlignment.Stretch; choose.Background = Brushes.Transparent; choose.Padding = new(0); choose.Margin = new(0); header.Children.Add(choose);
             var headerBody = new StackPanel(); headerBody.Children.Add(header);
+            foreach(var q in FreeViews24(all))
+            {
+                var info = Text(string.Join(" · ",new[]{q.title,q.balance,q.expiry,q.at}.Where(x=>x.Length>0)),12,Muted);
+                info.TextWrapping=TextWrapping.Wrap;
+                headerBody.Children.Add(info);
+                if(q.percent is {} percent)
+                    headerBody.Children.Add(new ProgressBar{Minimum=0,Maximum=100,Value=percent,Height=4});
+            }
             var quota = new AccountQuotaTile(() => MarqueeEnabled21); var account = quota.Note;
             var closedStatus=Text("",12,Muted);var closedLine=MovingLine21(closedStatus,18,L.Direction);headerBody.Children.Add(closedLine);
             var details=new StackPanel();headerBody.Children.Add(details);details.Children.Add(quota.Root);
@@ -130,16 +144,37 @@ public sealed partial class MainWindow
             foreach (var item in members)
             {
                 var row = new Grid { Height = 54 };
-                row.ColumnDefinitions.Add(new()); row.ColumnDefinitions.Add(new() { Width = new(92) }); row.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+                row.ColumnDefinitions.Add(new()); row.ColumnDefinitions.Add(new() { Width = new(112) }); row.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
                 var labels = new Grid { VerticalAlignment = VerticalAlignment.Center };
                 labels.RowDefinitions.Add(new() { Height = new(20) }); labels.RowDefinitions.Add(new() { Height = new(16) }); labels.RowDefinitions.Add(new() { Height = new(18) });
                 var titleLine = new Grid(); titleLine.ColumnDefinitions.Add(new());
                 var title = Text(item.Name, 15); title.FontWeight = FontWeights.SemiBold; title.ToolTip = item.Name;
                 titleLine.Children.Add(MovingLine21(title, 20));
-                var timing = Technical(Text("", 12, Muted)); timing.Margin = new(0); timing.TextWrapping = TextWrapping.NoWrap;
-                var pingViewport=MovingLine21(timing,20,FlowDirection.LeftToRight);pingViewport.Tag="PROFILE_PING_MARQUEE";
-                var ping = new Border { Child = pingViewport, Padding = new(5, 1, 5, 1), Margin = new(5, 0, 4, 0), Background = GlassSurface("Selected"), CornerRadius = new(10), VerticalAlignment = VerticalAlignment.Center };
-                ping.SetBinding(VisibilityProperty, new Binding(nameof(Visibility)) { Source = timing }); Grid.SetColumn(ping, 1); row.Children.Add(ping); labels.Children.Add(titleLine);
+                var probeValues = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new(4, 0, 3, 0) };
+                (TextBlock Value, TextBlock Label) ProbeLine(string key)
+                {
+                    var value = Technical(Text("", 11, Muted));
+                    value.Margin = new(0);
+                    var label = Text(L.Text(key), 10, Muted);
+                    label.Margin = new(0, 0, 3, 0);
+                    var line = new DockPanel { LastChildFill = true };
+                    var viewport = MovingLine21(value, 17, FlowDirection.LeftToRight);
+                    viewport.Width = 48;
+                    viewport.Tag = key == "TUNNEL_LATENCY_LABEL" ? "PROFILE_PING_MARQUEE" : "PROFILE_DIRECT_PING_MARQUEE";
+                    DockPanel.SetDock(viewport, Dock.Right);
+                    line.Children.Add(viewport);
+                    label.TextTrimming = TextTrimming.CharacterEllipsis;
+                    line.Children.Add(label);
+                    var badge = new Border { Child = line, Padding = new(4, 0, 4, 0), Margin = new(0, 1, 0, 1), Background = GlassSurface("Selected"), CornerRadius = new(8) };
+                    badge.SetBinding(VisibilityProperty, new Binding(nameof(Visibility)) { Source = value });
+                    badge.SetBinding(ToolTipProperty, new Binding(nameof(ToolTip)) { Source = value });
+                    AutomationProperties.SetName(value, L.Text(key));
+                    probeValues.Children.Add(badge);
+                    return (value, label);
+                }
+                var (directTiming, directLabel) = ProbeLine("DIRECT_PING_LABEL");
+                var (timing, _) = ProbeLine("TUNNEL_LATENCY_LABEL");
+                Grid.SetColumn(probeValues, 1); row.Children.Add(probeValues); labels.Children.Add(titleLine);
                 var host = Text(ProfileHost(item), 12, Muted); host.ToolTip = host.Text;
                 var hostLine = MovingLine21(host, 16, FlowDirection.LeftToRight); Grid.SetRow(hostLine, 1); labels.Children.Add(hostLine);
                 var protocol = Text(item.Protocol, 12, Muted); protocol.FlowDirection = FlowDirection.LeftToRight; protocol.TextWrapping = TextWrapping.NoWrap; protocol.Margin = new(0);
@@ -147,7 +182,8 @@ public sealed partial class MainWindow
                 var message = new StackPanel { Orientation = Orientation.Horizontal, FlowDirection = L.Direction };
                 message.Children.Add(protocol);
                 var separator = Text(" · ", 12, Muted); separator.Margin = new(0); separator.SetBinding(VisibilityProperty, new Binding(nameof(Visibility)) { Source = result }); message.Children.Add(separator); message.Children.Add(result);
-                var messageLine = new MarqueeLine(message, 18, L.Direction, () => MarqueeEnabled21); Grid.SetRow(messageLine, 2); labels.Children.Add(messageLine);
+                var messageLine = new MarqueeLine(message, 18, L.Direction, () => MarqueeEnabled21); var protocolLine = WithCountryFlag(item.CountryCode, messageLine);
+                Grid.SetRow(protocolLine, 2); labels.Children.Add(protocolLine);
                 var select = new RadioButton { Content = labels, GroupName = "selected", IsChecked = item.Id == data.SelectedId, Margin = new(0), Padding = new(0), HorizontalContentAlignment = HorizontalAlignment.Stretch, Template = SelectRowTemplate };
                 AutomationProperties.SetName(select, L.Text("SELECT") + " " + item.Name); select.Checked += (_, _) => SelectProfile20(item); row.Children.Add(select);
                 var controls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
@@ -160,12 +196,12 @@ public sealed partial class MainWindow
                 var tile = Card(row, new(0, 6, 0, 0)); tile.Padding = new(9, 5, 5, 5); tile.CornerRadius = new(16); tile.Height = 66; tile.BorderThickness=new(.75);
                 RouteProfileCard20(tile, select, item); row.ClipToBounds = true; CardDepth(tile); LiftOnHover(tile);
                 select.GotKeyboardFocus += (_, _) => tile.BorderBrush = Accent; select.LostKeyboardFocus += (_, _) => RefreshCards(); paths.Children.Add(tile);
-                rows.Add(new() { Profile = item, Tile = tile, Select = select, Connect = connectItem, Result = result, Timing = timing, Protocol = protocol, Edit = edit, Delete = remove });
+                rows.Add(new() { Profile = item, Tile = tile, Select = select, Connect = connectItem, Result = result, Timing = timing, DirectTiming = directTiming, DirectLabel = directLabel, Protocol = protocol, Edit = edit, Delete = remove });
             }
             stack.Children.Add(paths);
             var wrapper = new Border { Child = stack, Margin = new(0, 0, 0, 10), Background = Brushes.Transparent, BorderThickness = new(0) };
             cards.Children.Add(wrapper);
-            groups.Add(new() { Key = group.Key, Members = members, Card = wrapper, Header = headerCard, Summary = summary, Paths = paths, Toggle = toggle, Connect = power, Account = account, Quota = quota, Menu = more.ContextMenu, Test = test, Stop = stop, More = more, Progress = progress, Details26=details, ClosedStatus26=closedStatus, ClosedLine26=closedLine });
+            groups.Add(new() { Key = group.Key, FlagCode=flagCode, AllMembers=all, Members = members, Card = wrapper, Header = headerCard, Summary = summary, Paths = paths, Toggle = toggle, Connect = power, Account = account, Quota = quota, Menu = more.ContextMenu, Test = test, Stop = stop, More = more, Progress = progress, Details26=details, ClosedStatus26=closedStatus, ClosedLine26=closedLine });
         }
         usageOrderPending17=true;RefreshCards(); Dispatcher.BeginInvoke(() => mainScroll.ScrollToVerticalOffset(offset), DispatcherPriority.Loaded);
     }

@@ -26,18 +26,20 @@ public sealed partial class MainWindow
                 heroTitle.Text="متصل · دسترسی به اینترنت با HTTPS تأیید شد · Canada Secure";
                 connectionText.Text=heroTitle.Text;detail.Text=profile.Name;
                 var row=rows.Single();row.Timing.Visibility=Visibility.Visible;row.Timing.Text="HTTPS 123456 ms";
+                row.DirectTiming.Visibility=Visibility.Visible;row.DirectTiming.Text="TCP 123456 ms";
                 row.Result.Visibility=Visibility.Visible;row.Result.Text="پیام آزمایشی طولانی؛ متن باید در خانهٔ خود بماند";
                 Activate();await Idle18();string key=language+"_"+theme+"_"+width;
                 var ping=Visuals<MarqueeLine>(row.Tile).Single(m=>Equals(m.Tag,"PROFILE_PING_MARQUEE"));
                 var pingBounds=In(ping,row.Tile);var selectionBounds=In(row.Select,row.Tile);
                 checks[key+"_name_and_ping_have_separate_columns"]=Separate(pingBounds,selectionBounds);
-                checks[key+"_four_independent_profile_viewports"]=Visuals<MarqueeLine>(row.Tile).Count()==4;
+                checks[key+"_five_independent_profile_viewports"]=Visuals<MarqueeLine>(row.Tile).Count()==5;
                 checks[key+"_all_profile_viewports_clip"]=Visuals<MarqueeLine>(row.Tile).All(m=>m.ClipToBounds&&m.ActualWidth>0);
                 checks[key+"_fixed_79px_profile_height"]=Math.Abs(row.Tile.ActualHeight-79)<1;
                 checks[key+"_title_and_footer_have_viewports"]=Visuals<MarqueeLine>((DependencyObject)Content).Any(m=>Equals(m.Tag,"HERO_TITLE_MARQUEE"))&&Visuals<MarqueeLine>((DependencyObject)Content).Any(m=>Equals(m.Tag,"FOOTER_TITLE_MARQUEE"));
                 var hb=In(header21.Flags,(Visual)Content);var cb=new Rect(((FrameworkElement)Content).RenderSize);
                 checks[key+"_flags_center_entire_frame"]=Math.Abs(hb.X+hb.Width/2-cb.Width/2)<1;
-                checks[key+"_no_multiline_or_ellipsis"]=Visuals<TextBlock>(row.Tile).All(t=>t.TextWrapping==TextWrapping.NoWrap&&t.TextTrimming==TextTrimming.None);
+                checks[key+"_only_probe_labels_can_ellipsize"]=Visuals<TextBlock>(row.Tile).All(t=>t.TextWrapping==TextWrapping.NoWrap&&
+                    (t.TextTrimming==TextTrimming.None||t==row.DirectLabel||t.Text==L.Text("TUNNEL_LATENCY_LABEL")));
                 checks[key+"_three_profile_actions_touchable"]=Visuals<Button>(row.Tile).Count(b=>b.ActualWidth>=44&&b.ActualHeight>=44)==3;
                 checks[key+"_title_never_reaches_power"]=Separate(In(heroRingScale19,heroCard19),In(Visuals<MarqueeLine>(heroCard19).Single(m=>Equals(m.Tag,"HERO_TITLE_MARQUEE")),heroCard19));
                 if(language=="fa")SavePage((FrameworkElement)Content,Path.Combine(folder,"mac16-"+key+".png"));

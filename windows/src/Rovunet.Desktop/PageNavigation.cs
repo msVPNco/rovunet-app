@@ -18,13 +18,14 @@ public sealed partial class MainWindow
     void SetHomeContent(UIElement home)
     {
         if(navigationShell==null){navigationShell=new Grid();navigationShell.ColumnDefinitions.Add(new());navigationShell.ColumnDefinitions.Add(new(){Width=new(1,GridUnitType.Star)});navigationShell.RowDefinitions.Add(new(){Height=GridLength.Auto});navigationShell.RowDefinitions.Add(new());navigationShell.SetResourceReference(Panel.BackgroundProperty,"PageBg");Grid.SetRowSpan(sidebarContent,2);navigationShell.Children.Add(sidebarContent);Grid.SetColumn(homeContent,1);Grid.SetColumn(pageContent,1);Grid.SetRow(homeContent,1);Grid.SetRow(pageContent,1);navigationShell.Children.Add(homeContent);navigationShell.Children.Add(pageContent);Content=navigationShell;
+            if(WantsHtml29)navigationShell.Visibility=Visibility.Hidden;
             PreviewKeyDown+=(_,e)=>{if(pageStack.Count>0&&e.Key==Key.Escape){pageStack[^1].Close();e.Handled=true;}};
         }
         // Keep desktop navigation present while the content area hosts a nested editor or scanner.
         var layout=(Grid)home;var body=layout.Children.Cast<UIElement>().First(e=>e!=contextHost&&e!=header21);
         layout.Children.Remove(body);layout.Children.Remove(contextHost);layout.Children.Remove(header21);homeContent.Content=null;sidebarContent.Content=null;
         if(navigationHeader21!=null)navigationShell.Children.Remove(navigationHeader21);navigationHeader21=header21;Grid.SetColumnSpan(header21,2);navigationShell.Children.Add(header21);
-        navigationShell.FlowDirection=L.Direction;navigationShell.ColumnDefinitions[0].Width=new(compactLayout?0:222);
+        navigationShell.FlowDirection=L.Direction;navigationShell.ColumnDefinitions[0].Width=new(compactLayout?0:260);
         homeContent.Content=body;sidebarContent.Content=contextHost;RenderPage();if(IsLoaded)_=StartHtml29();
     }
     async void NavigateTo(Action action)

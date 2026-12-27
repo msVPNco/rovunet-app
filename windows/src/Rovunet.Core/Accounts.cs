@@ -89,6 +89,22 @@ public sealed class StatusSnapshot
 }
 public sealed record StatusView(AccountStatus? Status, DateTimeOffset? ServerNow, bool Trustworthy, Severity Severity){public bool Fresh{get;init;}}
 
+// Last authenticated official Free catalog. Persist in the same private store
+// transaction as collection membership; never advance on preview or failed save.
+public sealed record FreeCatalogCheckpoint(DateTimeOffset GeneratedAt, string Sha256)
+{
+    public static FreeCatalogCheckpoint RequireFresh(FreeCatalogCheckpoint? previous, FreeCatalogCheckpoint? next)
+    {
+        static bool Valid(FreeCatalogCheckpoint value) => value.GeneratedAt != default &&
+            value.Sha256 is { Length: 64 } && value.Sha256.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
+        if (next == null || !Valid(next) || previous != null && (!Valid(previous) ||
+            next.GeneratedAt < previous.GeneratedAt ||
+            next.GeneratedAt == previous.GeneratedAt && next.Sha256 != previous.Sha256))
+            throw new SafeError("ROVUNET_FREE_UNVERIFIED");
+        return next;
+    }
+}
+
 public sealed class Subscription
 {
     public string PublicSource {get;set;}="";

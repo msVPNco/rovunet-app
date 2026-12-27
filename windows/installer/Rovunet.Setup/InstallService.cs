@@ -11,6 +11,41 @@ internal static class InstallService
     internal static bool Testing;
     internal static bool Elevated=>new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
     internal static string ProgramFilesTarget=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"Rovunet");
+    // Choose a suggestion only. The install transaction still refuses every
+    // unrecognised non-empty directory, including an explicit user selection.
+    internal static string SuggestedTarget()
+    {
+        string preferred = ProgramFilesTarget;
+        try
+        {
+            string alternative = preferred + " Client";
+            foreach (string registered in RegisteredPaths())
+            {
+                // Custom paths stay available through the existing upgrade button.
+                if (string.Equals(registered.TrimEnd('\\'), alternative, StringComparison.OrdinalIgnoreCase) &&
+                    InstallTransaction.IsUpgrade(InstallTransaction.ValidateTarget(alternative))) return alternative;
+                return preferred;
+            }
+            using var broker = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\RovunetNetwork");
+            return SuggestUnregistered(preferred, alternative, broker != null);
+        }
+        catch (Exception ex) when (ex is InstallProblem or IOException or UnauthorizedAccessException or ArgumentException or System.Security.SecurityException)
+        {
+            return preferred;
+        }
+    }
+
+    internal static string SuggestUnregistered(string preferred, string alternative, bool broker)
+    {
+        if (broker || !Directory.Exists(preferred)) return preferred;
+        InstallTransaction.ValidateTarget(preferred);
+        if (!Directory.EnumerateFileSystemEntries(preferred).Any()) return preferred;
+        if (new[] { "review-install.marker", "Rovunet.exe", "Rovunet.dll", "Rovunet.NetworkBroker.exe",
+                    "Uninstall.exe", ".install-scope", "NETWORK-INSTALL.json" }
+            .Any(name => File.Exists(Path.Combine(preferred, name)))) return preferred;
+        InstallTransaction.ValidateTarget(alternative);
+        return Path.Exists(alternative) ? preferred : alternative;
+    }
     internal static IEnumerable<string> RegisteredPaths()
     {
         foreach(var view in new[]{RegistryView.Registry64,RegistryView.Registry32})foreach(var hive in new[]{RegistryHive.LocalMachine,RegistryHive.CurrentUser})foreach(var name in new[]{"Rovunet","RovunetPrivateReview9","RovunetPrivateReview8","RovunetPrivateReview7"})
@@ -27,7 +62,7 @@ internal static class InstallService
         destination=InstallTransaction.ValidateTarget(destination);_=InstallTransaction.IsUpgrade(destination);
         if(MachinePath(destination)&&!Elevated)
         {
-            try{using var process=Process.Start(new ProcessStartInfo(Environment.ProcessPath!){UseShellExecute=true,Verb="runas",ArgumentList={"--install-elevated",destination,desktop?"1":"0",Testing?"1":"0"}})??throw new InstallProblem("failed");await process.WaitForExitAsync();if(process.ExitCode!=0)throw new InstallProblem(process.ExitCode switch{41=>"appRunning",43=>"unknownFolder",45=>"invalidPath",46=>"rollbackFailed",_=>"failed"});}
+            try{using var process=Process.Start(new ProcessStartInfo(Environment.ProcessPath!){UseShellExecute=true,Verb="runas",ArgumentList={"--install-elevated",destination,desktop?"1":"0",Testing?"1":"0"}})??throw new InstallProblem("failed");await process.WaitForExitAsync();if(process.ExitCode!=0)throw new InstallProblem(process.ExitCode switch{41=>"appRunning",43=>"unknownFolder",45=>"invalidPath",46=>"rollbackFailed",47=>"desktopExit",48=>"networkServiceStop",>=65537 and <=131071=>"networkServiceStop",_=>"failed"},process.ExitCode is >=65537 and <=131071 ? process.ExitCode-65536 : 0);}
             catch(System.ComponentModel.Win32Exception e) when(e.NativeErrorCode==1223){throw new InstallProblem("uacCancelled");}return;
         }
         await InstallLocal(destination,desktop);
@@ -45,11 +80,48 @@ internal static class InstallService
             await RunBackend("/S /D="+payload);
             if(File.ReadAllText(Path.Combine(payload,"review-install.marker"))!=InstallTransaction.Marker)throw new InstallProblem("failed");
             File.WriteAllText(Path.Combine(payload,".install-scope"),MachinePath(destination)?"1":"0");File.WriteAllText(Path.Combine(payload,".install-id"),Testing?"1":"0");
-            await Task.Run(()=>InstallTransaction.Apply(payload,destination,()=>{
-                using var registration=new InstallRegistration(MachinePath(destination),Testing);
-                try{RunBackend("/S /REGISTER=1 /ALLUSERS="+(MachinePath(destination)?"1":"0")+" /TEST="+(Testing?"1":"0")+" /DESKTOP="+(desktop?"1":"0")+" /D="+destination).GetAwaiter().GetResult();}
-                catch{try{registration.Restore();}catch{throw new InstallProblem("rollbackFailed");}throw;}
-            }));
+            using var networkService=await NetworkServiceUpgrade.StopOwned(destination);
+            var networkMetadata=new Dictionary<string,byte[]>();
+            try
+            {
+                if(networkService!=null)
+                {
+                    foreach(string name in new[]{"NETWORK-MANIFEST.json","NETWORK-INSTALL.json","NETWORK-SERVICE-POLICY.json"})
+                    {
+                        string path=Path.Combine(destination,name);
+                        if(!File.Exists(path))continue;
+                        if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)throw new InstallProblem("invalidPath");
+                        networkMetadata.Add(path,File.ReadAllBytes(path));
+                    }
+                }
+                await Task.Run(()=>InstallTransaction.Apply(payload,destination,()=>{
+                    using var registration=new InstallRegistration(MachinePath(destination),Testing);
+                    try{RunBackend("/S /REGISTER=1 /ALLUSERS="+(MachinePath(destination)?"1":"0")+" /TEST="+(Testing?"1":"0")+" /DESKTOP="+(desktop?"1":"0")+" /D="+destination).GetAwaiter().GetResult();networkService?.RequireRunning();}
+                    catch{
+                        // The newly registered broker might already be holding the
+                        // replacement files. Release it before restoring the backup.
+                        try{
+                            if(networkService!=null)NetworkServiceUpgrade.StopOwned(destination).GetAwaiter().GetResult()?.Dispose();
+                            registration.Restore();
+                        }catch{throw new InstallProblem("rollbackFailed");}
+                        throw;
+                    }
+                }));
+            }
+            catch(Exception error) when(networkService!=null && error is not InstallProblem{Code:"rollbackFailed"})
+            {
+                try
+                {
+                    foreach(var entry in networkMetadata)
+                    {
+                        if(!File.Exists(entry.Key)||(File.GetAttributes(entry.Key)&FileAttributes.ReparsePoint)!=0)throw new InstallProblem("rollbackFailed");
+                        File.WriteAllBytes(entry.Key,entry.Value);
+                    }
+                    networkService.ResumeAfterRollback();
+                }
+                catch{throw new InstallProblem("rollbackFailed");}
+                throw;
+            }
             CleanupLegacyEntries(destination);
         }
         finally

@@ -21,15 +21,28 @@ internal static class ServiceClient30
     public static async Task<int> Run(string[] args)
     {
         try{
-            bool start=args.Length>=4&&args[0]=="--service-start"&&args[3]=="--accept-isolated-lab";
+            bool trial = args.Length > 0 && args[0] == "--service-test-mtu";
+            bool start = args.Length >= 4 && (trial || args[0] == "--service-start") && args[3] == "--accept-isolated-lab";
             if(!start&&args is not(["--service-status"]or["--service-stop"]or["--service-recover"]))return 12;
             string root=TrustedInstallation29.Root();TrustedInstallation29.Manifest(root);TrustedInstallation29.RequireLab(root);
             Guid session=Guid.NewGuid();var request=new TunRequest29{Version=2,Session=session};
             if(start){
                 if(!int.TryParse(args[1],out int port)||args.Skip(4).Any(x=>x is not("--udp" or "--kill-switch"))||args.Skip(4).Distinct().Count()!=args.Length-4)return 12;
-                request=new(){Version=2,Action="start",Session=session,SocksPort=port,Peers=args[2].Split(','),KillSwitch=args.Contains("--kill-switch"),EnableUdp=args.Contains("--udp"),ExperimentalAcknowledged=true};TunPlan29.Validate(request);
+                request = new()
+                {
+                    Version = 2, Action = "start", Session = session, SocksPort = port, Peers = args[2].Split(','),
+                    KillSwitch = args.Contains("--kill-switch"), EnableUdp = args.Contains("--udp"), ExperimentalAcknowledged = true
+                };
+                TunPlan29.ValidateLab(request);
+                if (trial && request.KillSwitch) return 12;
+                if (!trial && MtuTrial.SavedMtu(request) is > 0 and var savedMtu)
+                {
+                    request.Version = 4;
+                    request.Mtu = savedMtu;
+                }
             }
             using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(55));using var pipe=await Open(root,deadline.Token);
+            if (trial) return await MtuTrial.Run(root, pipe, request);
             Task<TunReply29> SendRequest(TunRequest29 value)=>Send(pipe,value,deadline.Token);
             if(args[0] is "--service-stop" or "--service-recover"){
                 var status=await SendRequest(request);if(status.Error.Length>0){Console.WriteLine(JsonSerializer.Serialize(status));return 1;}

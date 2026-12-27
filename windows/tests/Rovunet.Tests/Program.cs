@@ -4,6 +4,16 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Rovunet.Core;
 
+// Synthetic panel exporter fixture. Never emit real subscription values or untrusted URLs.
+if(args is ["--trust22-runtime"])
+{
+    try{
+        var profile=Importer.Single(Console.In.ReadToEnd().Trim());
+        if(profile.Protocol!="TrustTunnel"||!profile.CanConnect||SupplementalLinks.Form(profile.Raw)["server"]!="vpn.example.test")return 2;
+        Console.Write(SupplementalLinks.Runtime(profile,18089,"local-fixture","local-fixture-password"));return 0;
+    }catch(SafeError){return 2;}
+}
+
 // Private subscription audit: URL enters through stdin; output contains no links, identities or option values.
 if(args is ["--subscription-audit"])
 {
@@ -110,6 +120,25 @@ void Test(string name, Action test) => tests.Add((name, test));
 void Check(bool value) { if (!value) throw new Exception("ASSERTION_FAILED"); }
 void Reject(Action test, string code)
 { try { test(); } catch (SafeError e) { Check(e.Code == code); return; } throw new Exception("EXPECTED_REJECTION"); }
+Test("trusttunnel-h2-h3-security-and-country",()=>{
+    const string baseLink="trusttunnel://user%3Aname:pass%40word@example.invalid:443?sni=example.invalid&quic=";
+    const string label="#%F0%9F%87%A9%F0%9F%87%AA%20Germany";
+    var h2=Importer.Single(baseLink+"false"+label);
+    var h3=Importer.Single(baseLink+"true"+label);
+    Check(h2.CanConnect&&h3.CanConnect&&h2.Protocol=="TrustTunnel"&&h3.Protocol=="TrustTunnel");
+    Check(CollectionActions.TcpTarget(h2)!=null&&CollectionActions.TcpTarget(h3)==null);
+    Check(CollectionProbePlan.CountryScope(new[]{h2,h3},"DE").Length==2);
+    Check(CollectionProbePlan.CountryScope(new[]{h2,h3},"US").Length==0);
+    var h3Config=JsonNode.Parse(SupplementalLinks.Runtime(h3,21001,"local-user","local-pass"))!;
+    var settings=h3Config["outbounds"]![0]!["settings"]!;
+    Check(settings["quic"]!.GetValue<bool>()&&!settings["skip-cert-verify"]!.GetValue<bool>());
+    Check(settings["username"]!.GetValue<string>()=="user:name"&&settings["password"]!.GetValue<string>()=="pass@word");
+    Check(SupplementalLinks.Form(h3.Raw)["quic"]=="true");
+    Reject(()=>SupplementalLinks.Parse(baseLink+"true&insecure=true"),"TLS_UNVERIFIED");
+    Reject(()=>SupplementalLinks.Parse(baseLink+"maybe"),"UNSUPPORTED_FORMAT");
+    Reject(()=>SupplementalLinks.Parse(baseLink+"false&unknown=1"),"UNSUPPORTED_FORMAT");
+    Reject(()=>CoreLinks.Runtime(h3,21002,21003),"ENGINE_NOT_READY");
+});
 const string id = "00000000-0000-4000-8000-000000000001";
 string link = $"vless://{id}@example.invalid:443?type=ws&security=tls&host=ws.example.invalid&path=%2Ftest&sni=tls.example.invalid#Example";
 string B64(string s) => Convert.ToBase64String(Encoding.UTF8.GetBytes(s));
@@ -119,6 +148,54 @@ string[] Fields()
     f[85] = B64("group"); f[86] = B64("Group"); f[87] = B64(JsonSerializer.Serialize(new { sshUser = "u|سلام", sshPass = "p\n|", socksUser = "s|+", socksPass = "pw|\nسلام" })); return f;
 }
 string Native(string[] f) => "rovunet://" + B64(string.Join('|', f));
+Test("managed-free-routes",()=>{
+    foreach(string kind in new[]{"free-warp","free-psiphon","free-warp-psiphon"}){
+        string region=kind=="free-warp"?"":"DE";
+        var profile=Importer.Single(FreeRoutes08.Create(kind,region));
+        Check(profile.CanConnect && profile.Protocol==FreeRoutes08.Title(kind));
+        Check(FreeRoutes08.Region(profile.Raw)==region && CollectionActions.TcpTarget(profile)==null);
+        Reject(()=>CoreLinks.Runtime(profile,10001,10002),"ENGINE_NOT_READY");
+        if(kind=="free-warp"){var udp=JsonNode.Parse(CoreLinks.Runtime(profile,10001,10002,12345,localSocksUdp:true))!;Check(udp["inbounds"]![1]!["settings"]!["udp"]!.GetValue<bool>());}
+        else Reject(()=>CoreLinks.Runtime(profile,10001,10002,12345,localSocksUdp:true),"UDP_UPSTREAM_NOT_VERIFIED");
+        var plan=JsonNode.Parse(CoreLinks.Runtime(profile,10001,10002,12345))!;
+        Check(plan["outbounds"]!.AsArray().Count==1 && plan["outbounds"]![0]!["settings"]!["servers"]![0]!["port"]!.GetValue<int>()==12345);
+        var args=FreeRoutes08.Arguments(profile.Raw,12344,12345,"fixture","psiphon.exe");
+        Check(args.Contains(kind=="free-psiphon"?"--psiphon-only":"--masque"));
+        Check(!args.Contains("0.0.0.0") && !args.Contains("--insecure"));
+        Check(FreeRoutes08.TunPsiphonConfig(profile.Raw,false)==null);
+        var tun=FreeRoutes08.TunPsiphonConfig(profile.Raw,true);
+        if(kind=="free-psiphon"){
+            var cfg=JsonNode.Parse(tun!)!;
+            Check(cfg["DisableTactics"]!.GetValue<bool>());
+            var protocols=cfg["LimitTunnelProtocols"]!.AsArray().Select(p=>p!.GetValue<string>()).ToArray();
+            Check(protocols.Length==11&&protocols.All(p=>!p.Contains("QUIC")&&!p.Contains("INPROXY")));
+            Check(FreeRoutes08.Arguments(profile.Raw,12344,12345,"fixture","psiphon.exe","local.json").Contains("--psiphon-config"));
+        }else Check(tun==null&&!FreeRoutes08.Arguments(profile.Raw,12344,12345,"fixture","psiphon.exe","local.json").Contains("--psiphon-config"));
+    }
+    Reject(()=>FreeRoutes08.Create("free-psiphon","DE --insecure"),"INVALID_IMPORT");
+    Reject(()=>FreeRoutes08.Create("free-warp","DE"),"INVALID_IMPORT");
+    Check(FreeRoutes08.Regions.Count==13);
+});
+Test("free-tun-broker-contract",()=>{
+    var r=new TunRequest29{Version=3,Action="start",Session=Guid.NewGuid(),SocksPort=10808,FreeEnginePid=100,ExperimentalAcknowledged=true,EnableUdp=true};
+    Check(TunPlan29.Validate(r).Length==0);
+    r.Peers=["192.0.2.1"];Reject(()=>TunPlan29.Validate(r),"BROKER_REQUEST_REJECTED");
+    r.Peers=[];r.Version=2;Reject(()=>TunPlan29.Validate(r),"BROKER_REQUEST_REJECTED");
+    r.Version=3;r.FreeEnginePid=0;Reject(()=>TunPlan29.Validate(r),"BROKER_REQUEST_REJECTED");
+    r.FreeEnginePid=100;r.ExtraEnginePid=101;r.KillSwitch=true;Reject(()=>TunPlan29.Validate(r),"BROKER_REQUEST_REJECTED");
+});
+Test("local-free-presets",()=>{
+    foreach(var provider in new[]{"Aether · WARP","Psiphon"}){
+        var raw=CoreLinks.LocalFreeProfile(provider,"1819",1080,8080);
+        var profile=Importer.Single(raw);
+        Check(profile.Name==provider && profile.Protocol=="SOCKS5" && profile.CanConnect);
+        var server=CoreLinks.Parse(raw).Outbound["settings"]!["servers"]![0]!;
+        Check(server["address"]!.GetValue<string>()=="127.0.0.1" && server["port"]!.GetValue<int>()==1819 && server["users"]==null);
+        foreach(var bad in new[]{"","-1","0","65536","1080","8080","1819@evil.invalid","80#x"})
+            Reject(()=>CoreLinks.LocalFreeProfile(provider,bad,1080,8080),"LOCAL_FREE_INVALID");
+    }
+    Reject(()=>CoreLinks.LocalFreeProfile("Other","80"),"INVALID_IMPORT");
+});
 Test("vless-ws-distinct-host-sni", () => { var j = CoreLinks.Parse(link).Outbound; Check(j["streamSettings"]!["wsSettings"]!["headers"]!["Host"]!.GetValue<string>() == "ws.example.invalid"); Check(j["streamSettings"]!["tlsSettings"]!["serverName"]!.GetValue<string>() == "tls.example.invalid"); });
 Test("no-direct-fallback-no-udp-claim", () => { var j = JsonNode.Parse(CoreLinks.Runtime(Importer.Single(link), 10001, 10002))!; Check(j["outbounds"]!.AsArray().Count == 1); Check(!j["inbounds"]![1]!["settings"]!["udp"]!.GetValue<bool>()); });
 Test("duplicate-query-rejected", () => Reject(() => CoreLinks.Parse(link.Replace("#Example", "&type=tcp")), "INVALID_IMPORT"));
@@ -127,6 +204,14 @@ Test("fragmentation-not-silently-lost", () => Reject(() => CoreLinks.Parse(link.
 Test("empty-panel-fragment-accepted", () => Check(CoreLinks.Parse(link.Replace("#Example", "&fragment=")).Protocol == "VLESS WS"));
 Test("unknown-transport-rejected", () => Reject(() => CoreLinks.Parse(link.Replace("type=ws", "type=quic")), "ENGINE_NOT_READY"));
 Test("vision-on-ws-rejected", () => Reject(() => CoreLinks.Parse(link.Replace("#Example", "&flow=xtls-rprx-vision")), "UNSUPPORTED_FORMAT"));
+const string ovpnDoc = "client\ndev tun\nproto udp\nremote vpn.example.invalid 1194\nremote-cert-tls server\n<ca>\n-----BEGIN CERTIFICATE-----\nfixture-ca\n-----END CERTIFICATE-----\n</ca>\n<key>\n-----BEGIN PRIVATE KEY-----\nfixture-key\n-----END PRIVATE KEY-----\n</key>\n";
+Test("ovpn-link-imports-verbatim", () => { var profile = Importer.Single("ovpn://" + B64(ovpnDoc) + "#" + Uri.EscapeDataString("Panel OpenVPN")); Check(profile.Protocol == "OpenVPN"); Check(profile.Name == "Panel OpenVPN"); Check(profile.OvpnConfig == ovpnDoc.Trim()); Check(profile.CanConnect); });
+Test("raw-ovpn-file-imports-verbatim", () => { var profile = Importer.Read(ovpnDoc + ";block-outside-dns # Remove ';' on Windows OS\nroute-method exe\n").Single(); Check(profile.Protocol == "OpenVPN"); Check(profile.Name == "vpn.example.invalid"); Check(profile.OvpnConfig.Contains("route-method exe")); });
+Test("ovpn-feed-is-not-one-document", () => Check(Importer.Read("ovpn://" + B64(ovpnDoc) + "#One\novpn://" + B64(ovpnDoc) + "#Two").Count == 2));
+Test("ovpn-non-profile-rejected", () => Reject(() => Importer.Single("ovpn://" + B64("not a vpn profile at all")), "INVALID_IMPORT"));
+Test("ovpn-without-remote-rejected", () => Reject(() => Importer.Single("ovpn://" + B64(ovpnDoc.Replace("remote vpn.example.invalid 1194\n", ""))), "INVALID_IMPORT"));
+Test("ovpn-has-no-xray-outbound", () => Reject(() => Importer.Connection(Importer.Single("ovpn://" + B64(ovpnDoc))), "OVPN_RUNTIME_ONLY"));
+Test("ovpn-target-uses-first-remote", () => { var target = CollectionActions.TcpTarget(Importer.Single("ovpn://" + B64(ovpnDoc))); Check(target != null && target.Value.Host == "vpn.example.invalid" && target.Value.Port == 1194); Check(Ovpn.RemotePort(ovpnDoc.Replace("1194", "443")) == 443); });
 Test("reality-key-required", () => Reject(() => CoreLinks.Parse(link.Replace("type=ws", "type=tcp").Replace("security=tls", "security=reality")), "INVALID_IMPORT"));
 Test("xhttp-extra-not-ignored", () => Reject(() => CoreLinks.Parse(link.Replace("type=ws", "type=xhttp").Replace("#Example", "&extra=%7B%22DownloadSettings%22%3A%7B%7D%7D")), "XHTTP_EXTRA_NOT_READY"));
 Test("xhttp-mode-kept", () => Check(CoreLinks.Parse(link.Replace("type=ws", "type=xhttp").Replace("#Example", "&mode=packet-up")).Outbound["streamSettings"]!["xhttpSettings"]!["mode"]!.GetValue<string>() == "packet-up"));
@@ -232,6 +317,10 @@ byte[] StatsFrame(params (string Name,ulong Value)[] stats)
 }
 const string statsPrefix="inbound>>>local-http>>>traffic>>>",socksStatsPrefix="inbound>>>local-socks>>>traffic>>>";
 Test("proxy-journal-retains-installation-owner",()=>{var backend=new Backend();var store=new Store();var lease=new ProxyLease(backend,store,"fixture-directory");lease.Acquire(10001);Check(store.Journal!.OwnerDirectory=="fixture-directory");lease.Recover();Check(store.Journal==null);});
+Test("proxy-light-mode-omits-socks",()=>{var backend=new Backend();var store=new Store();var lease=new ProxyLease(backend,store);lease.Acquire(10001,10002,"light",true);Check(!backend.Value.Server.Contains("socks=")&&backend.Value.Server.Contains("http=127.0.0.1:10001")&&backend.Value.Bypass=="<local>");lease.Recover();});
+Test("proxy-normal-mode-adds-local-socks",()=>{var backend=new Backend();var store=new Store();var lease=new ProxyLease(backend,store);lease.Acquire(10001,10002,"normal",true);Check(backend.Value.Server.Contains("socks=127.0.0.1:10002"));lease.Recover();});
+Test("proxy-bypass-lan-can-be-disabled",()=>{var backend=new Backend();var store=new Store();var lease=new ProxyLease(backend,store);lease.Acquire(10001,10002,"normal",false);Check(backend.Value.Bypass=="");lease.Recover();});
+Test("proxy-unknown-mode-rejected",()=>{var backend=new Backend();var store=new Store();var lease=new ProxyLease(backend,store);Reject(()=>lease.Acquire(10001,10002,"turbo",true),"PROXY_MODE_INVALID");Check(store.Journal==null);});
 Test("proxy-legacy-journal-remains-readable",()=>{var old=new {Before=new ProxySettings(1,"","",""),Applied=new ProxySettings(3,"fixture","","")};var decoded=JsonSerializer.Deserialize<ProxyJournal>(JsonSerializer.Serialize(old))!;Check(decoded.OwnerDirectory==""&&decoded.Applied.Server=="fixture");});
 Test("metrics-frame-parses-real-proto-wire",()=>{var value=XrayStats.Decode(StatsFrame((statsPrefix+"uplink",2048),(statsPrefix+"downlink",8192),(socksStatsPrefix+"uplink",1024),(socksStatsPrefix+"downlink",4096),("inbound>>>metrics>>>traffic>>>uplink",99999)));Check(value.Uploaded==3072&&value.Downloaded==12288);});
 Test("metrics-missing-counter-does-not-invent-zero",()=>Reject(()=>XrayStats.Decode(StatsFrame((statsPrefix+"uplink",1))),"STATS_UNAVAILABLE"));
@@ -340,6 +429,25 @@ Test("endpoint-metadata-preserved-through-replacement",()=>{var p=Importer.Singl
 Test("endpoint-nested-xray-retains-outer-wire-and-restrictions",()=>{var f=Fields();f[1]="xray";f[84]=B64(link);var p=Importer.Single(Native(f));Check(EndpointEditing.Read(p)!.Host=="example.invalid");var next=Importer.Decode(EndpointEditing.Apply(p,"Renamed","new.example.invalid","8443")[10..]).Split('|');Check(next[34]=="0"&&next[87]==f[87]&&Importer.Decode(next[84]).Contains("@new.example.invalid:8443?type=ws&security=tls&host=ws.example.invalid"));Check(f.Where((v,i)=>i!=2&&i!=84&&next[i]!=v).Count()==0);});
 Test("endpoint-default-ports-match-runtime",()=>{Check(EndpointEditing.Read(Importer.Single("socks5://127.0.0.1"))!.Port==1080);Check(EndpointEditing.Read(Importer.Single(link.Replace(":443?","?")))!.Port==443);});
 Test("group-fast-direct-before-dns",()=>{var slow=Importer.Single("socks5://127.0.0.1:1001");var fast=Importer.Single("socks5://127.0.0.1:1002");var dns=Importer.Single(FakeDns("dnstt"));var plan=new CollectionProbePlan([dns,slow,fast],new Dictionary<string,long>{{slow.Id,100},{fast.Id,10}});Check(plan.Direct.SequenceEqual(new[]{fast,slow})&&plan.Dns.SequenceEqual(new[]{dns}));});
+Test("review12-country-scope-excludes-selected-foreign-and-preserves-all",()=>{
+    var all=Enumerable.Range(0,600).Select(i=>new Profile{Id="fixture-"+i,CountryCode=i<11?"CA":i==599?"":"DE"}).ToArray();
+    var matching=CollectionProbePlan.CountryScope(all,"CA");
+    Check(matching.Length==11&&matching.SequenceEqual(all.Take(11))&&!matching.Contains(all[11])&&CollectionProbePlan.CountryScope(all,"").SequenceEqual(all));
+    Check(CollectionProbePlan.CountryScope(all,"JP").Length==0&&CollectionProbePlan.CountryScope(all,"ca").Length==11);
+    Check(CollectionProbePlan.CountryScope(all,CollectionProbePlan.UnknownCountryFilter).SequenceEqual(new[]{all[599]}));
+});
+Test("review12-displayed-order-frozen-with-foreign-and-missing-ids",()=>{
+    var all=Enumerable.Range(0,4).Select(i=>new Profile{Id="fixture-"+i}).ToArray();
+    var visible=new List<string>{all[2].Id,"foreign",all[0].Id,all[2].Id,all[1].Id};
+    var frozen=CollectionProbePlan.InDisplayedOrder(all,visible);visible.Reverse();
+    Check(frozen.SequenceEqual(new[]{all[2],all[0],all[1],all[3]})&&all[0].Id=="fixture-0");
+});
+Test("review12-batches-cannot-overtake-serial-paths",()=>{
+    var all=Enumerable.Range(0,9).Select(i=>new Profile{Id="fixture-"+i,Protocol=i==0||i==5?"serial":"parallel"}).ToArray();
+    var batches=CollectionProbePlan.DirectBatches(all,p=>p.Protocol=="parallel",3).ToArray();
+    Check(batches.SelectMany(x=>x).SequenceEqual(all)&&batches.Select(x=>x.Length).SequenceEqual(new[]{1,3,1,1,3}));
+    Check(batches.All(b=>b.Length==1||b.All(p=>p.Protocol=="parallel")));
+});
 Test("group-dns-only-after-all-direct-fail",()=>{var plan=new CollectionProbePlan([Importer.Single(FakeDns("dnstt"))]);Check(plan.NeedsDns(false,0)&&!plan.NeedsDns(false,1)&&!plan.NeedsDns(true,0));});
 Test("quick-scope-twenty-direct-ten-dns",()=>{var direct=Enumerable.Range(1,20).Select(i=>Importer.Single("socks5://127.0.0.1:"+(1000+i))).ToArray();var dns=Enumerable.Range(1,10).Select(_=>Importer.Single(FakeDns())).ToArray();var plan=new CollectionProbePlan(dns.Concat(direct));Check(plan.Direct.SequenceEqual(direct)&&plan.Dns.SequenceEqual(dns)&&plan.Direct.All(CollectionProbePlan.IsDirect)&&plan.Dns.All(p=>!CollectionProbePlan.IsDirect(p)));});
 Test("quick-scope-cannot-hide-dns-inside-chain",()=>{var dns=Importer.Single(FakeDns());var a=Importer.Single("socks5://127.0.0.1:1001");var b=Importer.Single("socks5://127.0.0.1:1002");var dnsChain=Importer.Single(ChainProfiles.Create("DNS chain",new[]{dns,a}));var directChain=Importer.Single(ChainProfiles.Create("Direct chain",new[]{a,b}));Check(!CollectionProbePlan.IsDirect(dnsChain)&&CollectionProbePlan.IsDirect(directChain)&&new CollectionProbePlan(new[]{dnsChain,directChain}).Direct.SequenceEqual(new[]{directChain}));});

@@ -1,3 +1,4 @@
+using Rovunet.Core;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -31,7 +32,7 @@ public sealed partial class MainWindow
     {
         var panel=new StackPanel{Margin=new(18)};
         void Row(string key,Action action,bool enabled=true){var b=Button(key,()=>{close();action();});b.Template=(ControlTemplate)Application.Current.FindResource("MenuRowTemplate");b.Tag=Geometry.Parse(MenuIcon(key));b.Background=Brushes.Transparent;b.HorizontalContentAlignment=HorizontalAlignment.Stretch;b.IsEnabled=enabled;panel.Children.Add(Card(b));}
-        Row("LANGUAGE",LanguageDialog);Row("SETTINGS",SettingsDialog);Row("CONNECTION_DETAILS",ConnectionDetails);Row("MANAGE_COLLECTIONS",CollectionManagement);Row("BACKUP_EXPORT",BackupExport);Row("DIAGNOSTICS",ExportDiagnostics);Row("EXIT",()=>_=ExitApplication());return panel;
+        Row("LANGUAGE",LanguageDialog);Row("SETTINGS",SettingsDialog);Row("CONNECTION_DETAILS",ConnectionDetails);Row("MANAGE_COLLECTIONS",CollectionManagement);Row("BACKUP_EXPORT",BackupExport);Row("DIAGNOSTICS",ExportDiagnostics);Row("DNS_SCANNER",ScanMenu);Row("HELP",Help);Row("ABOUT",About);Row("EXIT",()=>_=ExitApplication());return panel;
     }
     void GeneralPage(){var page=Dialog("SECTION_GENERAL");page.UsePageChrome();page.Content=GeneralMenu(page.Close);page.ShowDialog();}
     void CollectionManagement()
@@ -47,9 +48,9 @@ public sealed partial class MainWindow
         var actions=new List<(Button Button,Func<bool> Enabled)>();
         void Item(string key,Action action,Func<bool> enabled){var b=Button(key,()=>{if(!enabled())return;close();action();});AutomationProperties.SetAutomationId(b,"manage:"+key);b.IsEnabled=enabled();actions.Add((b,enabled));panel.Children.Add(Card(b));}
         bool Idle()=>!busy&&state.State is "disconnected" or "error";
-        bool Chosen()=>Members().Count>0;
         bool Measured()=>!busy&&Members().Any(p=>data.Measurements.ContainsKey(p.Id));
-        Item("TEST_COLLECTION",()=>CollectionTestDialog(Members()),()=>Idle()&&Chosen());Item("STABILITY_TEST",()=>CollectionTestDialog(Members(),3),()=>Idle()&&Chosen());Item("TCP_CHECK",()=>TcpCollection(Members()),()=>!busy&&Chosen());Item("SORT_LATENCY",()=>SortGroup(Members(),false),Measured);Item("SORT_RELIABILITY",()=>SortGroup(Members(),true),Measured);Item("CLEAR_TESTS",()=>ClearTests(Members()),Measured);
+        bool Sortable()=>!busy&&CountryTestScope(Members()).Any(p=>data.Measurements.ContainsKey(p.Id)||HasCurrentPing29(p,out _));
+        Item("TEST_COLLECTION",()=>CollectionTestDialog(Members()),()=>Idle()&&CountryTestScope(Members()).Any(p=>SupportPolicy.Allowed(p,data.IncludeExperimental)));Item("STABILITY_TEST",()=>CollectionTestDialog(Members(),3),()=>Idle()&&CountryTestScope(Members()).Any(p=>SupportPolicy.Allowed(p,data.IncludeExperimental)));Item("TCP_CHECK",()=>TcpCollection(Members()),()=>!busy&&CountryTestScope(Members()).Any(p=>SupportPolicy.Allowed(p,data.IncludeExperimental)&&CollectionProbePlan.IsDirect(p)));Item("SORT_LATENCY",()=>SortGroup(Members(),false),Sortable);Item("SORT_RELIABILITY",()=>SortGroup(Members(),true),Sortable);Item("CLEAR_TESTS",()=>ClearTests(Members()),Measured);
         Item("REGROUP",Regroup,()=>Idle()&&data.Profiles.Count>0);Item("UNDO_GROUP",UndoGroups,()=>Idle()&&data.RegroupUndo.Count>0);Item("DUPLICATES",RemoveDuplicates,()=>Idle()&&data.Profiles.Count>0);
         choose.SelectionChanged+=(_,_)=>{foreach(var (button,enabled) in actions)button.IsEnabled=enabled();};return panel;
     }

@@ -74,6 +74,14 @@ Section
   ${Else}
     SetShellVarContext current
   ${EndIf}
+  ; TUN mode needs the privileged network service. Optional: if policy blocks
+  ; the service, the app still installs and can install it later from Settings.
+  System::Call 'shell32::IsUserAnAdmin()i.r0'
+  ${If} $0 != 0
+    IfFileExists "$INSTDIR\Rovunet.NetworkBroker.exe" 0 service_ready
+    ExecWait '$\"$INSTDIR\Rovunet.NetworkBroker.exe$\" --install-service' $0
+    service_ready:
+  ${EndIf}
   ClearErrors
   CreateDirectory "$SMPROGRAMS\$AppTitle"
   CreateShortcut "$SMPROGRAMS\$AppTitle\Rovunet.lnk" "$INSTDIR\Rovunet.exe"
@@ -126,10 +134,20 @@ Function un.onInit
   ${If} $AllUsers == "1"
     System::Call 'shell32::IsUserAnAdmin()i.r0'
     ${If} $0 == 0
+      ; Program Files is not writable by the interactive user. Check our
+      ; desktop without requesting write access until after elevation.
+      IfFileExists "$INSTDIR\Rovunet.exe" 0 user_desktop_closed
       ClearErrors
-      ExecShell "runas" "$EXEPATH" "/S _?=$INSTDIR"
+      ExecWait '$\"$INSTDIR\Rovunet.exe$\" --uninstall-check-desktop' $0
       IfErrors refused
-      SetErrorLevel 0
+      StrCmp $0 0 user_desktop_closed refused
+      user_desktop_closed:
+      Call un.RecoverProxy
+      IfErrors refused
+      ClearErrors
+      ExecShellWait "runas" "$EXEPATH" "/S _?=$INSTDIR" SW_SHOWNORMAL $0
+      IfErrors refused
+      SetErrorLevel $0
       Quit
     ${EndIf}
     SetShellVarContext all
@@ -141,9 +159,19 @@ Function un.onInit
   SetErrorLevel 33
   Quit
 FunctionEnd
-Section "Uninstall"
-  ; Do not run a network application elevated or delete an active installation.
-  !include "${PREFLIGHT_MANIFEST}"
+Function un.CheckDesktopClosed
+  ClearErrors
+  IfFileExists "$INSTDIR\Rovunet.exe" 0 desktop_closed
+  System::Call 'kernel32::CreateFileW(w "$INSTDIR\Rovunet.exe", i 0x40000000, i 0, p 0, i 3, i 128, p 0)p.r0'
+  StrCmp $0 -1 desktop_open
+  System::Call 'kernel32::CloseHandle(p r0)'
+  desktop_closed:
+  Return
+  desktop_open:
+  SetErrors
+FunctionEnd
+Function un.RecoverProxy
+  ClearErrors
   IfFileExists "$LOCALAPPDATA\Rovunet\proxy-recovery.dpapi" 0 recovery_done
     ; This read-only command never starts an Agent or changes the current proxy.
     ; A journal belonging to another installation must remain untouched.
@@ -164,6 +192,32 @@ Section "Uninstall"
     ${EndIf}
   recovery_done:
   ClearErrors
+  Return
+  refused:
+  SetErrors
+FunctionEnd
+Section "Uninstall"
+  ; Release the installation directory before deleting an empty tree.
+  SetOutPath "$TEMP"
+  ; Refuse before touching the proxy or network service if the desktop is open.
+  Call un.CheckDesktopClosed
+  IfErrors refused
+  Call un.RecoverProxy
+  IfErrors refused
+  ; Stop the network service and release any live TUN session before its files
+  ; are removed; the service refuses to delete itself while protection is active.
+  IfFileExists "$INSTDIR\Rovunet.NetworkBroker.exe" 0 service_removed
+    ClearErrors
+    ExecWait '$\"$INSTDIR\Rovunet.NetworkBroker.exe$\" --remove-service' $0
+    IfErrors refused
+    ${If} $0 != 0
+      Goto refused
+    ${EndIf}
+  service_removed:
+  ; The running service can hold the broker and shared runtime files open.
+  ; Check the complete payload only after the broker has released them.
+  !include "${PREFLIGHT_MANIFEST}"
+  ClearErrors
   Delete "$INSTDIR\Rovunet.exe"
   IfErrors refused
   !include "${DELETE_MANIFEST}"
@@ -171,7 +225,19 @@ Section "Uninstall"
   Delete "$INSTDIR\.install-id"
   Delete "$INSTDIR\review-install.marker"
   Delete "$INSTDIR\Uninstall.exe"
-  RMDir "$INSTDIR"
+  ; The final antivirus image handle can outlive the just-exited broker.
+  ; Retry only an empty directory. Never recurse into user-created files.
+  StrCpy $2 10
+  retry_empty:
+    ClearErrors
+    RMDir "$INSTDIR"
+    IfFileExists "$INSTDIR\*.*" 0 after_empty
+    IntOp $2 $2 - 1
+    IntCmp $2 0 after_empty
+    Sleep 250
+    Goto retry_empty
+  after_empty:
+  ClearErrors
   Delete "$SMPROGRAMS\$AppTitle\Rovunet.lnk"
   Delete "$SMPROGRAMS\$AppTitle\Uninstall.lnk"
   RMDir "$SMPROGRAMS\$AppTitle"

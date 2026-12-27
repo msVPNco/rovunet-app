@@ -7,7 +7,16 @@ A candidate's successful native payload/crash tests are not final delivery accep
 
 Owner's later instruction explicitly authorized doing as much actual TUN/kill-switch work as possible. A real bounded Windows backend and isolated-lab controller now build in experimental/, beyond the original model: native routes/DNS, persistent WFP, protected journal, same-SID/PID/installation verification and fixed pinned-Xray TCP/DoH TUN. Its self-test reads Windows routes/listener PID without mutations; pinned Xray accepts the config without starting. Wintun0.14.1 was subsequently downloaded, archive/DLL hashes matched and original Windows signature verified Valid. See experimental/README.md for exact current limits and the separate lab package. It is not deployed/enabled by the consumer installer.
 
-This build still exposes local HTTP/SOCKS5 and optional current-user WinINET proxy. It does not install a service/driver or claim device-wide routing, app interception or a kill switch.
+This build still exposes local HTTP/SOCKS5 and optional current-user WinINET proxy by default. The preview app can additionally install the privileged network service from Settings or during an elevated install and then start the TUN from the main window; see the consumer integration section below. Device-wide routing is only active while that opt-in TUN session is running, and its real-hardware acceptance remains open.
+
+## Consumer app integration (preview)
+
+- The installer runs `Rovunet.NetworkBroker.exe --install-service` during an elevated install/upgrade (failure is ignored so policy-blocked machines can still install) and `--remove-service` on uninstall. Removal stops the service, recovers any live session from the protected journal and refuses to delete itself while protection cannot be released.
+- Settings → Network exposes TUN mode, kill switch, split tunnelling, bypass LAN and DNS leak protection, plus the system proxy mode (light = HTTP/HTTPS, normal = HTTP/HTTPS + SOCKS).
+- Split tunnelling is an allow-list of executable names (max 64, `.exe` required, no paths). It becomes Xray `process` routing rules: listed apps use the tunnel, everything else uses a `freedom` direct outbound. Because the kill switch blocks every non-tunnel path, the two options are mutually exclusive and the broker rejects the combination.
+- Bypass LAN permits the on-link IPv4/IPv6 prefixes of the physical interfaces through the persistent kill-switch filters. A default route is never permitted.
+- DNS leak protection pins the TUN adapter's DNS to the tunnel resolver (DoH through the tunnel). Turning it off leaves name resolution on the physical path by design; the kill switch requires it and is cleared when it is turned off.
+- These controls are covered by the portable suite (request validation, routing JSON, label keys) and the pinned-engine `--config-test` (plain, split and split+UDP configs). Real TUN/WFP/data-path acceptance on hardware is still required before presenting them as verified protection.
 
 The independent specification in `prototypes/NetworkBroker28` exercises a constrained versioned request, bounded loopback port, session ownership, journal-before-mutation, separate opt-in protection, loss/recovery and refusal to overwrite another network owner's settings. It is excluded from the installer. Its passing model is not a Windows routing/leak test.
 

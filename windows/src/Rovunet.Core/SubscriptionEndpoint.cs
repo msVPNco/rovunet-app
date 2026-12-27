@@ -12,6 +12,7 @@ public static class SubscriptionEndpoint
         if (ProfileEditing.IsNative(profile.Raw))
         {
             var fields=Importer.Fields(profile.Raw);
+            if(FreeRoutes08.IsKind(fields[1]))return Importer.Fingerprint(fields[1]+"|"+FreeRoutes08.Region(profile.Raw));
             if(fields[1]=="doh")return Importer.Fingerprint("doh|"+AlternativeProfiles.DohUrl(profile.Raw));
             if(fields[1]=="snowflake")return Importer.Fingerprint(string.Join("|",fields.Where((_,index)=>index!=2)));
             if(fields[1]=="xray")return Binding(Importer.Single(Importer.Decode(fields[84])));
@@ -34,6 +35,11 @@ public static class SubscriptionEndpoint
         }
         var connection=Importer.Connection(profile);
         Visit(connection.Outbound,"");
+        if(connection.Protocol=="TrustTunnel"){
+            var settings=connection.Outbound["settings"]!;
+            endpoints.Add("trust-tls-name="+settings["sni"]!.ToJsonString());
+            endpoints.Add("trust-quic="+settings["quic"]!.ToJsonString());
+        }
         // Formats without an exposed destination cannot inherit state across a raw change.
         return Importer.Fingerprint(connection.Protocol+"|"+(endpoints.Count>0?
             string.Join("|",endpoints):profile.Raw.Split('#')[0]));

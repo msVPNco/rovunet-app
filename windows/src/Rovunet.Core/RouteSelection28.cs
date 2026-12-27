@@ -7,6 +7,6 @@ public static class RouteSelection28
         => Normalize(mode) != "manual" && candidateMs > 0 &&
            (failed || mode == "smart" && currentMs is > 0 && candidateMs <= currentMs.Value / 2);
     public static TimeSpan TestBudget(Profile profile)
-        => TimeSpan.FromSeconds(profile.Protocol == "Tor" ? 90 : TransportPlan.UsesSlip(profile.Raw) ? 65 :
+        => TimeSpan.FromSeconds(FreeRoutes08.Handles(profile.Raw) ? 190 : profile.Protocol == "Tor" ? 90 : TransportPlan.UsesSlip(profile.Raw) ? 65 :
             ProfileEditing.IsDns(profile) ? 40 : TransportPlan.UsesNaive(profile.Raw) || SshHostKey.Required(profile) ? 25 : 18);
 }

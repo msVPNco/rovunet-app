@@ -7,8 +7,26 @@ namespace Rovunet.Desktop;
 public sealed class SubscriptionClient
 {
     internal static Func<int,HttpMessageHandler>? HttpFixture;
+    internal sealed record FreeMember(string Id,string Donation,DateTimeOffset? Expires,int QuotaGiB=50,long? UsedBytes=null,DateTimeOffset? UsageAt=null);
     public sealed record Payload(string Body,DateTimeOffset? Date,string UserInfo)
     {
+        internal FreeMember[]? FreeMembers {get;init;}
+        internal void BindMembers(CompatibleImport batch)
+        {
+            if(FreeMembers==null)return;
+            if(OfficialFreeCheckpoint==null || batch.Profiles.Count!=FreeMembers.Length || batch.Skipped.Count!=0)
+                throw new SafeError("ROVUNET_FREE_UNVERIFIED");
+            for(int i=0;i<FreeMembers.Length;i++){
+                var member=FreeMembers[i];var path=batch.Profiles[i];
+                path.FreeDonation=member.Donation;
+                path.FreeDeadline=member.Expires;
+                path.FreeQuotaGiB=member.QuotaGiB;
+                path.FreeUsedBytes=member.UsedBytes;
+                path.FreeUsageAt=member.UsageAt;
+                path.ItemId="free:"+member.Id;
+            }
+        }
+        public FreeCatalogCheckpoint? OfficialFreeCheckpoint { get; init; }
         public override string ToString()=>"SubscriptionPayload(redacted)";
     }
     public static async Task<Payload> Fetch(Uri uri, int proxyPort = 0, int maxBytes = Importer.MaxBytes, CancellationToken cancellation = default, bool githubRaw32 = false)

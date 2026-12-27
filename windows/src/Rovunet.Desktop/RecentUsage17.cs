@@ -27,7 +27,7 @@ public sealed partial class MainWindow
         // A single click never changes history/order; promote after connection.
         var byCard=groups.ToDictionary(g=>g.Card);
         var orderedGroups=cards.Children.Cast<UIElement>().Where(e=>e is Border b&&byCard.ContainsKey(b)).Cast<Border>()
-            .OrderByDescending(card=>state.State=="connected"&&byCard[card].Members.Any(p=>p.Id==activeProfile?.Id)).ThenBy(card=>byCard[card].Members.Min(Rank)).ToArray();
+            .OrderByDescending(card=>state.State=="connected"&&byCard[card].Members.Any(p=>p.Id==activeProfile?.Id)).ThenBy(card=>byCard[card].AllMembers.Min(Rank)).ToArray();
         for(int i=0;i<orderedGroups.Length;i++)if(cards.Children.IndexOf(orderedGroups[i])!=i+1){cards.Children.Remove(orderedGroups[i]);cards.Children.Insert(i+1,orderedGroups[i]);}
     }
 }

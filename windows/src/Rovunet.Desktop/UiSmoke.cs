@@ -97,7 +97,7 @@ public sealed partial class MainWindow
             {
                 L.Language = language; Build(); UpdateLayout();
                 double side = sidebarContent.PointToScreen(new Point(sidebarContent.ActualWidth/2,0)).X; double body = homeContent.PointToScreen(new Point(homeContent.ActualWidth/2,0)).X;
-                Check("context_panel_direction_" + language, Math.Abs(sidebarContent.ActualWidth-222)<1 && (language == "fa" ? side > body : side < body));
+                Check("context_panel_direction_" + language, Math.Abs(sidebarContent.ActualWidth-260)<1 && (language == "fa" ? side > body : side < body));
                 Check("named_radio_" + language, rows.All(r => !string.IsNullOrEmpty(System.Windows.Automation.AutomationProperties.GetName(r.Select))));
             }
         }

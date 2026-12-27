@@ -1,3 +1,7 @@
+## Local country flag review
+
+The offline Release build and the HTML country flag fixture passed in four languages and three themes. Native fallback and full VM verification remain open.
+
 # 0.1.5 candidate checks
 
 Before packaging this candidate, 393 portable-domain, 60 protocol25-domain, 8
@@ -162,3 +166,13 @@ The new --ui-feed32 and --ui-scanstart32 fixtures exercise managed-source import
 
 # CLIPBOARD33
 --ui-clipboard33 covers four languages/three themes, single-click clipboard controls, pending-field flush, hidden managed actions, errors, fetch-busy guards and a safely restored native text clipboard. Exact payload receipts distinguish native clipboard execution from injected clipboard callback tests.
+
+## Windows 0.2.5-preview.5
+Regression coverage checks both tunnel resolver addresses, DNS protection off, split outbound binding and the lifetime of the four reauthorization permits. The broker self-test runs without changing host routes or firewall rules.
+
+## TUN peer selection
+Regression cases cover Mieru UDP, TUIC, Hysteria2, a REALITY IPv6 literal with an unrelated SNI, and invalid supplemental-engine requests.
+
+## TUN profile switching
+
+434 domain checks and 142 WPF routing checks passed. The routing fixture covers keeping a verified replacement, returning once to the verified original, and stopping on cleanup failure. With the Rovunet adapter absent, the new probe rejected all three HTTPS destinations, rejected plain HTTP and honored cancellation. Separately, alternating the two Mieru UDP profiles through the user-mode engine reached real HTTPS on both. Poland needed a fallback destination. These runs did not install a system route.

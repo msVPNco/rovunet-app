@@ -8,10 +8,17 @@ public interface ILeaseStore { ProxyJournal? Read(); void Write(ProxyJournal val
 // Journal is durable before mutation. Callers serialize this per Windows user.
 public sealed class ProxyLease(IProxyBackend backend, ILeaseStore store, string ownerDirectory = "")
 {
-    public void Acquire(int port)
+    public void Acquire(int port) => Acquire(port, 0, "normal", true);
+    // light: HTTP/HTTPS only (applications that honor the WinINET proxy).
+    // normal: HTTP/HTTPS plus the local SOCKS listener.
+    public void Acquire(int httpPort, int socksPort, string mode, bool bypassLan)
     {
         if (store.Read() != null) throw new SafeError("RECOVERY_REQUIRED");
-        var before = backend.Read(); var applied = new ProxySettings(3, $"http=127.0.0.1:{port};https=127.0.0.1:{port}", "<local>", before.AutoConfigUrl);
+        if (mode is not("light" or "normal")) throw new SafeError("PROXY_MODE_INVALID");
+        var before = backend.Read();
+        string server = $"http=127.0.0.1:{httpPort};https=127.0.0.1:{httpPort}";
+        if (mode == "normal" && socksPort is > 0 and <= 65535) server += $";socks=127.0.0.1:{socksPort}";
+        var applied = new ProxySettings(3, server, bypassLan ? "<local>" : "", before.AutoConfigUrl);
         store.Write(new(before, applied, ownerDirectory));
         try { backend.Write(applied); if (backend.Read() != applied) throw new SafeError("PROXY_APPLY_FAILED"); }
         catch { Recover(); throw; }

@@ -13,6 +13,42 @@ public sealed partial class MainWindow
     {
         if(V2Feed21(uri.AbsoluteUri)&&statuses.TryGetValue(source,out var snapshot)&&snapshot.Error.Length>0)throw new SafeError(snapshot.Error);
     }
+    static bool CurrentLegacy24(StatusView view)=>view is {Fresh:true,ServerNow:{} now,Status:{BodyVersion:1} value}&&
+        (now-value.GeneratedAt).TotalSeconds is >=-5 and <=900;
+
+    // A changed private URL is an alias only after its own successful status read.
+    // Never transfer credentials or trust across an origin, or on name alone.
+    string? PrivateAlias24(Uri uri)
+    {
+        string key=Importer.Fingerprint(uri.AbsoluteUri);
+        var exact=data.Subscriptions.FirstOrDefault(x=>x.Url==uri.AbsoluteUri);
+        if(exact!=null)return exact.Id;
+        if(!V2Feed21(uri.AbsoluteUri)){
+            if(!statuses.TryGetValue(key,out var legacy)||legacy.Error.Length!=0||legacy.Status is not {} incoming||
+               !CurrentLegacy24(legacy.Evaluate())||statusOrigins21.GetValueOrDefault(key)!=PrivateStatusProtocol.Origin(uri))return null;
+            Subscription? match=null;
+            foreach(var sub in data.Subscriptions.Where(s=>s.StatusSchemaVersion==1&&s.StatusBody.Length>0&&ManagedSource28(s)==null)){
+                if(!Uri.TryCreate(sub.Url,UriKind.Absolute,out var previous)||PrivateStatusProtocol.Origin(previous)!=PrivateStatusProtocol.Origin(uri))continue;
+                var account=AccountStatus.Read(sub.StatusBody);
+                if(!incoming.ServerId.Equals(account.ServerId,StringComparison.OrdinalIgnoreCase)||
+                   !incoming.AccountId.Equals(account.AccountId,StringComparison.OrdinalIgnoreCase))continue;
+                if(match!=null||!incoming.Accepts(account)||
+                    incoming.PeriodId.Equals(account.PeriodId,StringComparison.OrdinalIgnoreCase)&&incoming.UsedBytes<account.UsedBytes)
+                    throw new SafeError("ACCOUNT_BINDING_CHANGED");
+                match=sub;
+            }
+            return match?.Id;
+        }
+        if(!statuses.TryGetValue(key,out var result)||result.Error.Length>0||result.Status?.BodyVersion!=2)
+            throw new SafeError("INVALID_STATUS");
+        var next=PrepareStatusCommit21(key,null)??throw new SafeError("INVALID_STATUS");
+        if(next.Origin!=PrivateStatusProtocol.Origin(uri))throw new SafeError("ACCOUNT_BINDING_CHANGED");
+        var candidates=data.Subscriptions.Where(s=>s.StatusSchemaVersion==2&&s.StatusOrigin==next.Origin&&
+            s.Status2Authority?.ServerId==next.Authority.ServerId&&s.Status2Authority.AccountId==next.Authority.AccountId&&
+            ManagedSource28(s)==null).ToList();
+        if(candidates.Count>1||data.Subscriptions.Any(s=>s.Id==key&&!candidates.Contains(s)))throw new SafeError("ACCOUNT_BINDING_CHANGED");
+        return candidates.SingleOrDefault()?.Id;
+    }
     void LoadPrivateStatus21(Subscription sub)
     {
         ownAccountSources20.Add(sub.Id);

@@ -75,6 +75,15 @@ public sealed partial class MainWindow
             var removed=Importer.ReadCompatible(feed,true).Profiles;var onlyB=removed.Where(p=>p.ItemId=="b").ToList();
             var plan=SubscriptionMigrationPreview.Plan(new(id,new('b',32),new('c',32)),new(id,new('b',32),new('c',32)),data.Profiles,onlyB,new HashSet<string>{chosen.Id},data.PinnedProfileIds,data.SelectedId,new HashSet<string>{"a"});
             checks["membership_change_remains_explicit_preview_without_trust_transfer"]=plan.RequiresExplicitDecision&&plan.Items.Any(x=>x.Change=="removed")&&plan.Items.All(x=>!x.TrustTransferAllowed);
+            var alternate=new Uri("https://status.example.invalid/v2/sub/"+new string('f',32)+".json");
+            await RefreshStatus(alternate,null);
+            var sameSource=PrivateAlias24(alternate);
+            CommitSubscription20(alternate,Importer.ReadCompatible(reordered,true).Profiles,"Status21",sameSource);
+            checks["import_changed_url_does_not_duplicate_account"]=sameSource==id&&data.Subscriptions.Single().Url==alternate.AbsoluteUri&&
+                data.Profiles.Single(p=>p.ItemId=="a").Name=="Local override"&&statuses[id].Status!.Revision==5;
+            await RefreshStatus(rotated,null);
+            CommitSubscription20(rotated,Importer.ReadCompatible(reordered,true).Profiles,"Status21",PrivateAlias24(rotated));
+            sub=data.Subscriptions.Single();
             var aliasUri=new Uri("https://status.example.invalid/v2/sub/"+new string('b',32)+".json");var alias=new Subscription{Id="status21-alias",Url=aliasUri.AbsoluteUri};data.Subscriptions.Add(alias);
             body=Body(4,4000000000);respond=(q,t)=>Task.FromResult(Response(body));await RefreshStatus(aliasUri,alias);
             checks["token_and_format_alias_cannot_reset_shared_highwater"]=alias.StatusBody.Length==0&&statuses[alias.Id].Error=="INVALID_STATUS";
@@ -100,6 +109,26 @@ public sealed partial class MainWindow
             respond=(q,t)=>Task.FromResult(Response("not found",HttpStatusCode.NotFound));await RefreshStatus(emptyUri,empty);CaptureUsage20(empty.Id,new("",DateTimeOffset.UtcNow,"upload=0;download=0;total=0;expire=0"));
             checks["first_404_does_not_create_active_or_unlimited"]=statuses[empty.Id].Status==null&&!statuses[empty.Id].Evaluate().Trustworthy;
             var emptyWindow=new MainWindow(JsonSerializer.Deserialize<UserData>(JsonSerializer.Serialize(data))!,true);try{checks["first_404_restart_remains_private_unknown"]=emptyWindow.statuses[empty.Id].Status==null&&emptyWindow.statuses[empty.Id].Error=="ACCOUNT_UNKNOWN"&&emptyWindow.ownAccountSources20.Contains(empty.Id);}finally{emptyWindow.Close();}
+            var legacyUri=new Uri("https://old.example.invalid/sub/"+new string('7',32)+".json");
+            var replacement=new Uri("https://old.example.invalid/sub/"+new string('8',32)+".windows.json");
+            string Legacy(int rev,int used,string state,int age=0)=>JsonSerializer.Serialize(new{version=1,server_id=new string('1',32),account_id=new string('2',32),period_id=new string('3',32),
+                revision=rev,used_bytes=used,limit_bytes=100,account_status=state,metering_status="complete",expires_at=(string?)null,
+                sampled_at=DateTimeOffset.UtcNow.ToString("O"),generated_at=DateTimeOffset.UtcNow.AddMinutes(-age).ToString("O")});
+            body=Legacy(1,10,"active");respond=(q,t)=>Task.FromResult(Response(body));await RefreshStatus(legacyUri,null);
+            var legacyFeed=feed.Replace("19101","19201").Replace("19102","19202");
+            CommitSubscription20(legacyUri,Importer.ReadCompatible(legacyFeed,true).Profiles,"legacy");
+            var legacyKey=Importer.Fingerprint(legacyUri.AbsoluteUri);
+            body=Legacy(2,20,"active");await RefreshStatus(replacement,null);
+            CommitSubscription20(replacement,Importer.ReadCompatible(legacyFeed,true).Profiles,"legacy",PrivateAlias24(replacement));
+            var original=data.Subscriptions.Single(s=>s.Id==legacyKey);
+            checks["legacy_changed_url_same_account"]=original.Url==replacement.AbsoluteUri&&statuses[legacyKey].Status?.UsedBytes==20;
+            body=Legacy(3,100,"limit_reached",31);await RefreshStatus(replacement,original);
+            checks["legacy_old_terminal_status_cannot_retire"]=!IsRetiredAccount21(original);
+            body=Legacy(4,100,"limit_reached");await RefreshStatus(replacement,original);
+            var outside=data.Profiles.Count(p=>p.SourceId!=legacyKey);
+            await UpdateCollection20(legacyKey);
+            checks["legacy_confirmed_retirement_keeps_source"]=data.Subscriptions.Contains(original)&&outside>0&&
+                data.Profiles.Count==outside&&data.Profiles.All(p=>p.SourceId!=legacyKey);
             using(var positive=JsonDocument.Parse(typeof(MainWindow).Assembly.GetManifestResourceStream("Rovunet.Status2.PositiveExamples")!)){
                 int index=0;foreach(var example in positive.RootElement.GetProperty("examples").EnumerateArray()){var dto=AccountStatusV2.Read(example.GetRawText());checks["panel_normative_example_"+index++]=dto.ConfirmedBytes==example.GetProperty("confirmed_bytes").GetInt64()&&dto.PendingBytes==example.GetProperty("pending_bytes").GetInt64();}
             }

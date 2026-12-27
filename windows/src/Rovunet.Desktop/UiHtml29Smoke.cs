@@ -17,20 +17,29 @@ public sealed partial class MainWindow
             async Task<bool> Wait(string expression,int timeout=15000){var until=DateTime.UtcNow.AddMilliseconds(timeout);while(DateTime.UtcNow<until){if(html29?.CoreWebView2!=null&&htmlReady29&&await html29.CoreWebView2.ExecuteScriptAsync("Boolean("+expression+")")=="true")return true;await Task.Delay(40);}return false;}
             checks["actual_webview2_loaded_local_shell"]=await Wait("document.querySelectorAll('.profile').length===4",30000);
             if(!checks.Values.Last())throw new InvalidOperationException("HTML shell did not produce its initial model");
+            await html29!.CoreWebView2.ExecuteScriptAsync("Promise.all([document.fonts.load('600 18px Vazirmatn','\\u0633'),document.fonts.load('600 18px Inter','A')]).then(lists=>{document.body.dataset.rvFonts=lists.every(list=>list.length>0&&list.every(f=>f.status==='loaded'))?'loaded':'missing'}).catch(()=>{document.body.dataset.rvFonts='error'})");
+            checks["bundled_persian_and_latin_fonts_load"]=await Wait("document.body.dataset.rvFonts==='loaded'");
             foreach(string language in new[]{"fa","en","ru","zh-CN"})foreach(string theme in new[]{"dark","light","amoled"})foreach(int width in new[]{480,1120}){
                 L.Language=data.Language=language;data.Theme=theme;Width=width;ApplyTheme();Build();QueueHtml29();string key=language+theme+width;
                 checks[key+"_real_dom_theme_language"]=await Wait("document.body.dataset.theme==="+JsonSerializer.Serialize(theme)+"&&document.documentElement.lang==="+JsonSerializer.Serialize(language)+"&&document.querySelectorAll('.profile').length===4");
-                checks[key+"_flags_centered"]=await Wait("(()=>{const r=document.querySelector('.flags').getBoundingClientRect();return Math.abs(r.x+r.width/2-document.documentElement.clientWidth/2)<1})()");
+                checks[key+"_approved_header"]=await Wait("(()=>{const h=document.querySelector('.topbar'),b=h.querySelector('.brand'),actions=h.querySelectorAll('button');return h.dataset.design==='review02'&&b.textContent==='Rovunet'&&actions.length===4&&actions[1].getAttribute('aria-label')==="+JsonSerializer.Serialize(L.Text("COPY_APP_LINK"))+"&&actions[3].getBoundingClientRect().right<=h.getBoundingClientRect().right+1&&actions[0].getBoundingClientRect().left>=h.getBoundingClientRect().left-1&&!document.querySelector('.sidebar')})()");
                 checks[key+"_no_horizontal_overflow"]=await Wait("document.documentElement.scrollWidth<=document.documentElement.clientWidth");
                 checks[key+"_compact_profile_geometry"]=await Wait("Math.abs(document.querySelector('.profile').getBoundingClientRect().height-66)<1");
-                checks[key+"_controls_retain_order"]=await Wait("document.querySelector('.collection-top .actions button:nth-child(2)').dataset.test==='quick-ping'&&document.querySelector('.profile .actions button:last-child').getAttribute('aria-label')==="+JsonSerializer.Serialize(L.Text("DELETE")));
-                checks[key+"_sidebar_matches_size"]=await Wait(width==480?"document.querySelector('.workspace').classList.contains('compact')":"!document.querySelector('.workspace').classList.contains('compact')");
+                checks[key+"_approved_card_control_order"]=await Wait("document.querySelector('.collection-top .actions button:first-child').dataset.test==='quick-ping'&&document.querySelector('.collection-top .actions button:nth-child(2)').hasAttribute('aria-expanded')&&document.querySelectorAll('.profile .actions button').length===8&&document.querySelector('.profile .actions button:last-child').getAttribute('aria-label')==="+JsonSerializer.Serialize(L.Text("MORE")));
+                checks[key+"_list_stays_portrait"]=await Wait("(()=>{const r=document.querySelector('.home-split>.content').getBoundingClientRect();return r.width<=441&&r.width>=350&&!document.querySelector('.home-scroll .hero')&&!!document.querySelector('.connection-dock .power')})()");
                 File.WriteAllText(Path.Combine(folder,"progress.json"),JsonSerializer.Serialize(new{key,checks,active=IsActive}));
-                if(language=="fa"){
-                    using var image=File.Create(Path.Combine(folder,theme+"-"+width+".png"));await html29!.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,image);
+                checks[key+"_monitor_matches_viewport"]=await Wait("(()=>{const panel=document.querySelector('.monitor');return !!panel && (panel.clientWidth>0)===matchMedia('(min-width:800px)').matches && panel.scrollWidth<=panel.clientWidth+1})()");
+                checks[key+"_action_icons_centered_in_square_buttons"]=await Wait("(()=>[...document.querySelectorAll('.home-split .actions button')].every(b=>{const r=b.getBoundingClientRect(),s=b.querySelector('svg').getBoundingClientRect();return Math.abs(r.width-r.height)<1&&Math.abs(r.x+r.width/2-s.x-s.width/2)<1&&Math.abs(r.y+r.height/2-s.y-s.height/2)<1}))()");
+                checks[key+"_only_visible_power_matches_viewport"]=await Wait("(()=>{const wide=matchMedia('(min-width:800px)').matches;const p=[...document.querySelectorAll('[data-power]')].filter(n=>n.getClientRects().length>0&&n.getBoundingClientRect().width>0);return p.length===1&&p[0].dataset.power===(wide?'wide':'compact')&&(!wide||p[0].getBoundingClientRect().height>=60)})()");
+                checks[key+"_free_sources_shortcut_visible"]=await Wait("document.querySelector('.free-entry')?.getClientRects().length>0");
+                if(language=="fa"||language=="en"){
+                    using var image=File.Create(Path.Combine(folder,language+"-"+theme+"-"+width+".png"));await html29!.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,image);
                 }
             }
             L.Language=data.Language="fa";data.Theme="dark";Width=480;ApplyTheme();Build();Activate();html29!.Focus();QueueHtml29();await Wait("document.documentElement.lang==='fa'&&document.querySelector('.profile')!==null");
+            await html29.CoreWebView2.ExecuteScriptAsync("document.querySelector('.free-entry').click()");
+            checks["home_free_shortcut_opens_existing_sources_page"]=await Wait("document.querySelector('.native-page')?.textContent.includes("+JsonSerializer.Serialize(L.Text("SOURCE_ROVUNET"))+")&&document.querySelector('.native-page')?.textContent.includes('Aether')&&document.querySelector('.native-page')?.textContent.includes('Tor · Snowflake')");
+            await CloseNavigation();QueueHtml29();await Wait("document.querySelector('.free-entry')!==null");
             string selected=data.SelectedId,order=string.Join(',',data.Profiles.Select(p=>p.Id));
             // A real pointer click focuses the card before the click fires.
             await html29.CoreWebView2.ExecuteScriptAsync("(()=>{const n=document.querySelectorAll('.profile')[1];n.focus();n.click();})()");await Task.Delay(120);
@@ -56,8 +65,12 @@ public sealed partial class MainWindow
             var resolver=BuildResolverFinder(null);resolver.Show();QueueHtml29();checks["resolver_setup_has_html_fields_and_buttons"]=await Wait("document.querySelectorAll('.native-page input').length>0&&document.querySelectorAll('.native-page button').length>3");resolver.Close();
             var results=Dialog("SCAN_RESULTS");var entries=Enumerable.Range(0,160).Select(i=>new ScanEntry{Address="192.0.2."+(i+1)+":53",Selectable=true,Result=new(){Transport="tcp",Pass=true,Dns=true,ElapsedMS=12}}).ToArray();var resultList=new ListBox{ItemsSource=entries,SelectionMode=SelectionMode.Multiple};results.Content=resultList;results.Show();QueueHtml29();
             checks["html_resolver_results_bound_visible_page"]=await Wait("document.querySelectorAll('.scan-result').length===150");await html29.CoreWebView2.ExecuteScriptAsync("document.querySelector('.scan-result input').click()");await Task.Delay(120);checks["html_resolver_checkbox_selects_existing_entry"]=resultList.SelectedItems.Contains(entries[0]);
-            await html29.CoreWebView2.ExecuteScriptAsync("document.querySelector('.scan-list > .n-row button:last-child').click()");checks["html_resolver_paging_preserves_remaining_results"]=await Wait("document.querySelectorAll('.scan-result').length===10");
-            await html29.CoreWebView2.ExecuteScriptAsync("document.querySelector('.scan-list > .n-row button:first-child').click()");checks["html_resolver_selection_survives_paging"]=await Wait("document.querySelector('.scan-result input')?.checked===true");results.Close();
+            if(!await Wait("document.querySelector('.scan-list > .scan-paging button:last-child')?.disabled===false"))throw new InvalidOperationException("Next resolver page control missing");
+            await html29.CoreWebView2.ExecuteScriptAsync("document.querySelector('.scan-list > .scan-paging button:last-child').click()");
+            checks["html_resolver_paging_preserves_remaining_results"]=await Wait("document.querySelectorAll('.scan-result').length===10&&document.querySelector('.scan-list')?.dataset.scanPage.endsWith(':150')&&document.querySelector('.scan-result input')?.dataset.scanKey.endsWith(':192.0.2.151:53')&&[...document.querySelectorAll('.scan-result input')].at(-1)?.dataset.scanKey.endsWith(':192.0.2.160:53')&&document.querySelector('.scan-paging button:last-child')?.disabled===true");
+            if(!await Wait("document.querySelector('.scan-list > .scan-paging button:first-child')?.disabled===false"))throw new InvalidOperationException("Previous resolver page control missing");
+            await html29.CoreWebView2.ExecuteScriptAsync("document.querySelector('.scan-list > .scan-paging button:first-child').click()");
+            checks["html_resolver_selection_survives_paging"]=await Wait("document.querySelectorAll('.scan-result').length===150&&document.querySelector('.scan-list')?.dataset.scanPage.endsWith(':0')&&document.querySelector('.scan-result input')?.checked===true")&&resultList.SelectedItems.Contains(entries[0]);results.Close();
             QueueHtml29();await Wait("document.querySelector('.hero')!==null");
             string snapshot=data.SelectedId;await html29.CoreWebView2.ExecuteScriptAsync("window.chrome.webview.postMessage({command:'execute',id:'0',value:'not-an-allowed-action'})");await Task.Delay(80);checks["unknown_bridge_command_is_inert"]=snapshot==data.SelectedId;
             string local=html29.CoreWebView2.Source;html29.CoreWebView2.Navigate("https://blocked.example.invalid/");await Task.Delay(100);checks["external_navigation_is_blocked"]=html29.CoreWebView2.Source==local;
@@ -81,8 +94,8 @@ public sealed partial class MainWindow
             other.Close();Activate();html29.Focus();QueueHtml29();
             foreach(string stateName in new[]{"connecting","connected","disconnecting","disconnected"}){activeProfile=data.Profiles[0];SetState(new(){State=stateName});QueueHtml29();checks[stateName+"_html_title_updates_without_language_change"]=await Wait("document.querySelector('.hero-title')?.textContent==="+JsonSerializer.Serialize(L.Text(stateName.ToUpperInvariant())));checks[stateName+"_power_color_matches_state"]=await Wait("document.querySelector('.power').classList.contains('connected')==="+(stateName=="connected"?"true":"false"));}
             await html29.CoreWebView2.ExecuteScriptAsync("(()=>{const spacer=document.createElement('div');spacer.style.height='1800px';document.querySelector('.home-scroll').append(spacer);document.querySelector('.home-scroll').scrollTop=300;})()");
-            checks["scrolled_header_reaches_fixed_compact_height"]=await Wait("Math.abs(document.querySelector('.hero').getBoundingClientRect().height-88)<1");
-            checks["scrolled_header_title_and_button_stay_inside"]=await Wait("(()=>{const card=document.querySelector('.hero').getBoundingClientRect();return ['.power-frame','.hero-title'].every(s=>{const r=document.querySelector(s).getBoundingClientRect();return r.top>=card.top&&r.bottom<=card.bottom})})()");
+            checks["scroll_keeps_connection_dock_pinned"]=await Wait("(()=>{const f=document.querySelector('.connection-dock'),s=document.querySelector('.home-scroll'),r=f.getBoundingClientRect();return s.scrollTop>=300&&r.bottom<=document.documentElement.clientHeight&&r.top>=s.getBoundingClientRect().bottom-1&&f.querySelector('.power')!==null})()");
+            checks["dock_title_and_button_stay_inside"]=await Wait("(()=>{const card=document.querySelector('.hero').getBoundingClientRect();return ['.power-frame','.hero-title'].every(s=>{const r=document.querySelector(s).getBoundingClientRect();return r.top>=card.top&&r.bottom<=card.bottom})})()");
             checks["html_uses_local_packaged_assets"]=html29.CoreWebView2.Source==HtmlOrigin29+"/index.html";
         }catch(Exception error){checks["exception"]=false;File.WriteAllText(report+".error",error.ToString());}
         finally{durationTimer.Stop();htmlPageTimer29.Stop();certificateFetchFixture29=null;}
@@ -156,11 +169,11 @@ public sealed partial class MainWindow
                 checks[count+"_latin_overflow_scrolls_outward"]=await Wait("(()=>{const n=[...document.querySelectorAll('.profile-name')].find(n=>n.dataset.overflow==='true');if(!n)return false;const t=parseFloat(getComputedStyle(n).getPropertyValue('--travel'));const a=n.firstElementChild.getAnimations()[0];return t<0&&Math.abs(t)>2&&a&&a.playState==='running'})()");
                 checks[count+"_persian_overflow_scrolls_outward"]=await Wait("(()=>{const n=[...document.querySelectorAll('.collection-name')].find(n=>n.dataset.overflow==='true');if(!n)return false;if(getComputedStyle(n).direction!=='rtl')return false;const t=parseFloat(getComputedStyle(n).getPropertyValue('--travel'));return t>2})()");
                 string selectedGroup=CollectionKey(Selected!);string groupSelector="[data-group="+Quote(selectedGroup)+"] .collection-head";
-                await core.ExecuteScriptAsync("document.querySelector("+Quote(groupSelector+" .actions button:first-child")+").click()");
+                await core.ExecuteScriptAsync("document.querySelector("+Quote(groupSelector+" .actions button[aria-expanded]")+").click()");
                 checks[count+"_closed_selected_group_visible"]=await Wait("document.querySelectorAll('.profile').length===0&&document.querySelector("+Quote(groupSelector)+")?.classList.contains('selected')");
                 // Opening a different group must not move the selection indicator.
                 string other=groups.First(g=>g.Key!=selectedGroup).Key;
-                await core.ExecuteScriptAsync("document.querySelector("+Quote("[data-group="+Quote(other)+"] .collection-head .actions button:first-child")+").click()");
+                await core.ExecuteScriptAsync("document.querySelector("+Quote("[data-group="+Quote(other)+"] .collection-head .actions button[aria-expanded]")+").click()");
                 checks[count+"_other_group_keeps_selection"]=await Wait("document.querySelector("+Quote(groupSelector)+")?.classList.contains('selected')&&document.querySelectorAll('.profile').length>0");
                 foreach(string language in new[]{"fa","en"})foreach(string theme in new[]{"dark","light","amoled"}){
                     L.Language=data.Language=language;data.Theme=theme;ApplyTheme();Build();QueueHtml29();
@@ -218,6 +231,26 @@ public sealed partial class MainWindow
             checks["theme_switch_under_900ms"]=themeWatch.ElapsedMilliseconds<900&&themePainted;
             if(themeBefore!="light"){data.Theme=themeBefore;ApplyTheme();QueueHtml29();}
             await CloseNavigation();QueueHtml29();await Wait("document.querySelector('.hero')!==null");
+            // Review17: use actual HTML menu clicks and leave a second card present.
+            L.Language=data.Language="en";data.CollectionCountryFilters.Clear();data.CountryFilter="DE";
+            var m1=Importer.Single("socks5://127.0.0.1:19801#Mahsa Germany");
+            var m2=Importer.Single("socks5://127.0.0.1:19802#Mahsa Canada");
+            var w=Importer.Single(FreeRoutes08.Create("free-warp-psiphon",""));
+            foreach(var p in new[]{m1,m2}){p.CollectionId="mahsa17";p.CollectionName="Mahsa";}
+            m1.CountryCode="DE";m2.CountryCode="CA";w.CollectionId="free17";w.CollectionName="WARP + Psiphon";
+            data.Profiles=[m1,m2,w];data.SelectedId=w.Id;data.OpenCollectionId="mahsa17";collectionRuns.Clear();Build();QueueHtml29();
+            string mh="document.querySelector('[data-group=mahsa17]')",fw="document.querySelector('[data-group=free17]')";
+            checks["country17_two_cards_initially"]=await Wait(mh+"?.querySelectorAll('.profile').length===2&&"+fw+"!=null");
+            await html29!.CoreWebView2.ExecuteScriptAsync(mh+".querySelector('.actions button:last-child').click()");
+            // Windows can return the native country name (Deutschland), regardless of UI language.
+            var germany=groups.Single(g=>g.Key=="mahsa17").Menu.Items.OfType<MenuItem>().Single(i=>Equals(i.Tag,"DE"));
+            string targetButton="[...document.querySelectorAll('.menu button')].find(b=>b.getAttribute('aria-label')==="+Quote(germany.Header.ToString()!)+"&&!b.disabled)";
+            checks["country17_menu_has_germany"]=await Wait("!!("+targetButton+")");
+            await html29.CoreWebView2.ExecuteScriptAsync("("+targetButton+")?.click()");
+            checks["country17_real_html_filter_keeps_other_card"]=await Wait(mh+"?.querySelectorAll('.profile').length===1&&"+fw+"!=null")&&CountryFilter17("mahsa17")=="DE"&&CountryFilter17("free17")=="";
+            activeProfile=m1;connectionAttempt28=w;SetState(new(){State="connecting"});QueueHtml29();
+            checks["country17_actual_html_connecting_owns_only_target"]=await Wait(fw+"?.querySelector('.collection-activity')?.textContent.includes('Connecting')&&!("+mh+"?.querySelector('.collection-activity')?.textContent||'').includes('Connecting')");
+            await Shot("review17-filter-connecting");SetState(new());activeProfile=null;connectionAttempt28=null;SetCountryFilter("mahsa17","");
             _ = Dispatcher.BeginInvoke(()=>PublicSourcesPage());
             checks["public_sources_open"]=await Wait("document.querySelector('.native-page')!==null");
             // A key-carrying build must offer the real Free button; a public build

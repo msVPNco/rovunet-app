@@ -43,6 +43,7 @@ public sealed partial class MainWindow
     {
         if (busy) return;
         if(!rawOnly&&existing!=null&&ChainProfiles.IsChain(existing.Raw)){BuildChainEditor25(existing).ShowDialog();return;}
+        if(!rawOnly&&existing!=null&&FreeRoutes08.Handles(existing.Raw)){BuildFreeRoute08(FreeRoutes08.Kind(existing.Raw),existing).ShowDialog();return;}
         if(!rawOnly&&existing!=null&&AlternativeProfiles.Handles(existing.Raw)){BuildAlternativeEditor25(AlternativeProfiles.Kind(existing.Raw),existing).ShowDialog();return;}
         if(!rawOnly&&existing!=null&&ExtraProfileEditing.Read(existing)!=null){BuildExtraProtocolEditor(existing).ShowDialog();return;}
         if (!rawOnly && existing != null && ProfileEditing.IsDns(existing)) { DnsProfileEditor(existing); return; }
@@ -76,7 +77,7 @@ public sealed partial class MainWindow
             catch (Exception e) { error.Text = L.Text(e is SafeError se ? se.Code : "INVALID_IMPORT"); }
         }, true); if(existing!=null)d.SetPageAction(apply);else actions.Children.Add(apply); bottom.Children.Add(actions); bottom.Children.Add(Text(L.Text("IMPORT_KEYS"), 12, Muted));
         input.PreviewKeyDown += (_, e) => { if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control) { apply.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); e.Handled = true; } };
-        DockPanel.SetDock(bottom, Dock.Bottom); layout.Children.Add(bottom); layout.Children.Add(input); d.Content = layout; d.Loaded += (_, _) => input.Focus();return d;
+        DockPanel.SetDock(bottom, Dock.Bottom); layout.Children.Add(bottom); layout.Children.Add(OutlinedField("LINK_TEXT",input)); d.Content = layout; d.Loaded += (_, _) => input.Focus();return d;
     }
 }
 

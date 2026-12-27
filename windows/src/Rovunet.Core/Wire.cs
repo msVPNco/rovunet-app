@@ -9,7 +9,10 @@ public sealed class AgentCommand
     public string Action { get; set; } = "";
     public Profile? Profile { get; set; }
     public bool SystemProxy { get; set; }
+    public string SystemProxyMode { get; set; } = "normal";
+    public bool BypassLan { get; set; } = true;
     public bool EnableUdp { get; set; }
+    public bool RequireTunPeers { get; set; }
     public int LocalHttpPort {get;set;}
     public int LocalSocksPort {get;set;}
     public string HostKey { get; set; } = "";
@@ -24,6 +27,10 @@ public sealed class AgentCommand
 }
 public sealed class AgentReply
 {
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
+    public int ExtraEnginePid {get;set;}
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
+    public int FreeEnginePid {get;set;}
     public string State { get; set; } = "disconnected";
     public string Error { get; set; } = "";
     public int HttpPort { get; set; }
@@ -31,6 +38,8 @@ public sealed class AgentReply
     public int ChainLayerIndex {get;set;}=-1;
     public bool Verified { get; set; }
     public bool TunnelEstablished { get; set; }
+    /// <summary>The connection owns a system tunnel adapter (OpenVPN), not just local proxy ports.</summary>
+    public bool TunActive { get; set; }
     public bool SshEstablished { get; set; }
     public string HostKey { get; set; } = "";
     public string Fingerprint { get; set; } = "";

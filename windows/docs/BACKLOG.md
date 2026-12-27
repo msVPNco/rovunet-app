@@ -1,3 +1,7 @@
+## Local country flag review
+
+Verify in-place upgrade, standard-user uninstall, Free catalog replacement, cold start and latency regression checks in the isolated lab. See the accompanying REPORT-FA.md.
+
 # Current MAINT36 / 0.1.4-preview.9
 
 - Complete isolated TUIC GitHub control with an independently timed Panel
@@ -137,3 +141,8 @@ Local Mahsa acquisition and scanner-navigation fixes have targeted fixtures. Liv
 
 # CLIPBOARD33 scope
 Custom subscription clipboard actions are implemented; no live Anonymous/Slipstream or owner-install acceptance is added. Historical scanner19 fixture migration and compact scanner footer usability remain queued. Native-engine provenance now distinguishes unchanged reused helper bytes from its earlier baseline rebuild.
+
+## Windows TUN acceptance
+Verify DNS A/AAAA, application HTTPS, physical-interface leak blocking, and disconnect recovery with the packaged engine in an isolated Windows guest. On this host the guest's Code Integrity policy rejected the bundled Xray executable.
+
+For preview.7, repeat America → Poland → America with both Mieru UDP profiles in a Windows guest that can run the packaged engine. Check an independent browser request on each leg, the displayed group on restoration, and internet access after disconnect.

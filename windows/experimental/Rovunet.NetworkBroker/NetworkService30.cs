@@ -31,7 +31,7 @@ internal sealed class ServicePolicy30
 // live session. Explicit stop/recover is distinct from shutdown or process loss.
 internal static class NetworkService30
 {
-    public const string Name="RovunetNetworkLab";
+    public const string Name="RovunetNetwork";
     public const string Pipe="rovunet-network-service-v2";
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]delegate void ServiceMain(uint count,IntPtr arguments);
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]delegate uint Handler(uint control,uint eventType,IntPtr data,IntPtr context);
@@ -53,6 +53,7 @@ internal static class NetworkService30
     static readonly Handler handler=Control;
     static readonly CancellationTokenSource lifetime=new();
     static IntPtr statusHandle;
+    static int stopRequested;
     static bool explicitStop;
     static uint checkpoint;
     public static int Run()
@@ -67,7 +68,7 @@ internal static class NetworkService30
     }
     static uint Control(uint control,uint eventType,IntPtr data,IntPtr context)
     {
-        if(control is 1 or 5 or 15){explicitStop=control==1;Report(3);lifetime.Cancel();}
+        if(control is (1 or 5 or 15) && Interlocked.Exchange(ref stopRequested,1)==0){explicitStop=control==1;Report(3);_ = lifetime.CancelAsync();}
         return 0;
     }
     static void ServiceEntry(uint count,IntPtr arguments)
@@ -95,14 +96,14 @@ internal static class NetworkService30
         bool owns=impersonated==owner;
         if((!owns&&!elevatedAdministrator)||TrustedInstallation29.Sid(process)!=impersonated||process.HasExited||process.SessionId!=session)throw new SafeError("BROKER_CLIENT_REJECTED");
         string image=process.MainModule?.FileName??"";string file=Path.GetFileName(image);
-        if(file is not("Rovunet.NetworkLab.exe" or "Rovunet.exe")||!image.Equals(Path.Combine(root,file),StringComparison.OrdinalIgnoreCase)||!hashes.ContainsKey(file))throw new SafeError("BROKER_CLIENT_REJECTED");
+        if(file is not "Rovunet.exe"||!image.Equals(Path.Combine(root,file),StringComparison.OrdinalIgnoreCase)||!hashes.ContainsKey(file))throw new SafeError("BROKER_CLIENT_REJECTED");
         TrustedInstallation29.ProtectedAcl(new FileInfo(image));
         if(!Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(image))).Equals(hashes[file],StringComparison.OrdinalIgnoreCase))throw new SafeError("BROKER_CLIENT_REJECTED");
         return (process.Id,owns,impersonated!,process.SessionId,process.StartTime.ToUniversalTime().Ticks);
     }
     static async Task Serve()
     {
-        string root=TrustedInstallation29.Root();TrustedInstallation29.RequireLab(root);var hashes=TrustedInstallation29.Manifest(root);var policy=ServicePolicy30.Read(root);
+        string root=TrustedInstallation29.Root();TrustedInstallation29.RequireInstalled(root);var hashes=TrustedInstallation29.Manifest(root);var policy=ServicePolicy30.Read(root);
         using var runtime=new NetworkRuntime29(root,policy.OwnerSid);
         int unexpectedFailure=0;
         runtime.UnexpectedExit+=()=>{Interlocked.Exchange(ref unexpectedFailure,1);lifetime.Cancel();};
@@ -119,8 +120,11 @@ internal static class NetworkService30
                     await pipe.WaitForConnectionAsync(lifetime.Token);
                     (int Pid,bool Owner,string Sid,int Session,long Started)? bound=null;
                     while(pipe.IsConnected&&!lifetime.IsCancellationRequested){
-                        using var deadline=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);deadline.CancelAfter(TimeSpan.FromSeconds(45));
-                        var request=await Wire.Read<TunRequest29>(pipe,deadline.Token,4096);
+                        using var frameDeadline=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+                        if(bound==null)frameDeadline.CancelAfter(TimeSpan.FromSeconds(45));
+                        var request=await Wire.Read<TunRequest29>(pipe,frameDeadline.Token,TunPlan29.MaxFrame);
+                        using var deadline=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+                        deadline.CancelAfter(TimeSpan.FromSeconds(45));
                         // Impersonate the writer of the message just read, on every request.
                         // RunAsClient restores the thread token even if validation throws.
                         var client=Client(pipe,root,policy.OwnerSid,hashes);
@@ -137,7 +141,7 @@ internal static class NetworkService30
                 }catch(OperationCanceledException)when(lifetime.IsCancellationRequested){break;}
                 catch{ /* Reject/disconnect this client, retaining the protected session. */ }
             }
-            if(explicitStop){var state=runtime.Status();if(state.Session!=Guid.Empty)runtime.Recover(state.Session);}
+            if(explicitStop){var state=runtime.Status();if(state.Session!=Guid.Empty)state=runtime.Recover(state.Session);if(state.Error.Length>0)throw new SafeError(state.Error);}
             else{
                 runtime.LostController(); // Shutdown/loss retains opted-in baseline protection.
                 if(Volatile.Read(ref unexpectedFailure)!=0)throw new SafeError("BROKER_NETWORK_PATH_LOST");

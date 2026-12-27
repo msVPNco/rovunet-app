@@ -45,7 +45,7 @@ public sealed partial class MainWindow
                 var advanced=new StackPanel();int firstAdvanced=panel.Children.Count;
                 foreach(var option in AmneziaConfig.Labels)Field(option.Key,option.Value,option.Key=="headerprotectionkey");
                 while(panel.Children.Count>firstAdvanced){var child=panel.Children[firstAdvanced];panel.Children.RemoveAt(firstAdvanced);advanced.Children.Add(child);}
-                panel.Children.Add(new Expander{Header=L.Text("ADVANCED_SETTINGS"),Content=advanced,Margin=new(0,12,0,12)});
+                panel.Children.Add(new Expander{Header=L.Text("SCAN_OPTIONS"),Content=advanced,Margin=new(0,12,0,12)});
             }
         }else{
             Field("server","SERVER_HOST");Field("port","SERVER_PORT");Field("auth",form.Kind=="vless"?"CORE_UUID":"CORE_AUTH",true);

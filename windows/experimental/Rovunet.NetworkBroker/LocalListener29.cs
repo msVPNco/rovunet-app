@@ -14,18 +14,33 @@ internal static class LocalListener29
         uint bytes=0;uint status=GetExtendedTcpTable(IntPtr.Zero,ref bytes,false,2,3,0);if(status!=122||bytes is <4 or >4*1024*1024)throw Rejected("listener-table-size");
         var memory=Marshal.AllocHGlobal((int)bytes);try{if(GetExtendedTcpTable(memory,ref bytes,false,2,3,0)!=0)throw new SafeError("BROKER_LISTENER_REJECTED");int count=Marshal.ReadInt32(memory);if(count<0||4L+count*24L>bytes)throw new SafeError("BROKER_LISTENER_REJECTED");var owners=new List<int>();for(int i=0;i<count;i++){var row=memory+4+i*24;uint address=(uint)Marshal.ReadInt32(row,4),rawPort=(uint)Marshal.ReadInt32(row,8);if(address==0x0100007f&&BinaryPrimitives.ReverseEndianness((ushort)rawPort)==port)owners.Add(Marshal.ReadInt32(row,20));}return owners.Distinct().ToArray();}finally{Marshal.FreeHGlobal(memory);}
     }
-    static int Parent(Process process){var p=Marshal.AllocHGlobal(48);try{if(NtQueryInformationProcess(process.Handle,0,p,48,out int size)!=0||size!=48)throw Rejected("parent-query");return checked((int)Marshal.ReadIntPtr(p,40));}finally{Marshal.FreeHGlobal(p);}}
+    internal static int Parent(Process process){var p=Marshal.AllocHGlobal(48);try{if(NtQueryInformationProcess(process.Handle,0,p,48,out int size)!=0||size!=48)throw Rejected("parent-query");return checked((int)Marshal.ReadIntPtr(p,40));}finally{Marshal.FreeHGlobal(p);}}
     public static int Require(int port,string root,string owner)
     {
         var ids=Owners(port);if(ids.Length!=1)throw Rejected("listener-count");using var native=Process.GetProcessById(ids[0]);if(!string.Equals(native.MainModule?.FileName,Path.Combine(root,"engines","xray.exe"),StringComparison.OrdinalIgnoreCase)||TrustedInstallation29.Sid(native)!=owner)throw Rejected("engine-identity");
         using var parent=Process.GetProcessById(Parent(native));if(TrustedInstallation29.Sid(parent)!=owner)throw Rejected("parent-sid");string image=parent.MainModule?.FileName??"";
-        if(image.Equals(Path.Combine(root,"Rovunet.NetworkLab.exe"),StringComparison.OrdinalIgnoreCase))return ids[0];
         if(!image.Equals(Path.Combine(root,"Rovunet.Agent.exe"),StringComparison.OrdinalIgnoreCase))throw Rejected("parent-image");
         using var gui=Process.GetProcessById(Parent(parent));string controller=gui.MainModule?.FileName??"";
-        // This assembly is VM-only and RequireLab has already validated the
-        // machine-bound marker. A protected lab controller can exercise the
-        // real Agent without enabling networking in the consumer UI.
-        if(!(controller.Equals(Path.Combine(root,"Rovunet.exe"),StringComparison.OrdinalIgnoreCase)||controller.Equals(Path.Combine(root,"Rovunet.NetworkLab.exe"),StringComparison.OrdinalIgnoreCase))||TrustedInstallation29.Sid(gui)!=owner)throw new SafeError("BROKER_LISTENER_REJECTED");
+        // The selected SOCKS listener must belong to the user's Agent started by
+        // the signed Rovunet GUI. The service is already authenticated by pipe.
+        if(!controller.Equals(Path.Combine(root,"Rovunet.exe"),StringComparison.OrdinalIgnoreCase)||TrustedInstallation29.Sid(gui)!=owner)throw new SafeError("BROKER_LISTENER_REJECTED");
         return ids[0];
+    }
+    public static string RequireExtraEngine(int pid,int listenerPid,string root,string owner)
+    {
+        string expected=Path.Combine(root,"engines","rovunet-extra.exe");
+        try{
+            using var helper=Process.GetProcessById(pid);
+            using var listener=Process.GetProcessById(listenerPid);
+            if(!string.Equals(helper.MainModule?.FileName,expected,StringComparison.OrdinalIgnoreCase)
+                || Parent(helper)!=Parent(listener) || TrustedInstallation29.Sid(helper)!=owner)
+                throw Rejected("extra-engine-identity");
+            TrustedInstallation29.ProtectedAcl(new FileInfo(expected));
+            using var binary=File.OpenRead(expected);
+            if(!Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(binary)).Equals(EnginePins.Extra,StringComparison.OrdinalIgnoreCase))
+                throw new SafeError("ENGINE_HASH_MISMATCH");
+            return expected;
+        }catch(ArgumentException){throw Rejected("extra-engine-gone");}
+        catch(InvalidOperationException){throw Rejected("extra-engine-gone");}
     }
 }
