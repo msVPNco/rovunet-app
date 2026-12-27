@@ -1,4 +1,12 @@
 {
+  "GROUP_RETRY": "重新检查",
+  "GROUP_FINAL_COUNT": "最终结果",
+  "QUALITY_OK": "目标成功",
+  "QUALITY_JITTER": "抖动",
+  "QUALITY_SPIKES": "尖峰",
+  "FREE_SOCKS_FAILED": "免费线路在启用 TUN 前未通过 HTTPS 检查。请换一条线路。",
+  "FREE_TUN_FAILED": "免费线路未通过 TUN 内的 HTTPS 检查。请换一条线路。",
+  "TUN_MTU_MISMATCH": "Windows 未应用所选 MTU。",
   "FREE_ROUTE_TIMEOUT": "免费线路未能及时验证 HTTPS。请尝试自动选择或仅 WARP，并检查 UDP 设置。",
   "LOCAL_FREE_QUICK_HINT": "选择国家（Psiphon）并直接连接。仅支持 TCP，无需账户。",
   "LOCAL_FREE_DISCONNECT": "请先断开当前连接。",

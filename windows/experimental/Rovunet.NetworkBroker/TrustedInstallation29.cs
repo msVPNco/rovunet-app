@@ -64,6 +64,7 @@ internal sealed class NetworkJournal29
     public string Owner{get;set;}="";
     public bool KillSwitch{get;set;}
     public bool EnableUdp{get;set;}
+    public int Mtu{get;set;}
     public bool DnsProtection{get;set;}=true;
     public string Phase{get;set;}="preparing";
     public Guid[] FilterKeys{get;set;}=[];

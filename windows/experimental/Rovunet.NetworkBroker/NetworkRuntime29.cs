@@ -34,7 +34,7 @@ internal sealed class NetworkRuntime29(string root,string owner):IDisposable
         bool physicalReady = physicalRoutes.Length > 0 && physicalRoutes.All(route =>
             onlineInterfaces.Contains(route.Luid) && NativeRoutes29.Present(route));
         bool ready=physicalReady && journal.Phase=="connected"&&core is {HasExited:false}&&upstream is {HasExited:false}&&!upstreamLost&&tunnelRoutes.Length==4&&tunnelRoutes.All(NativeRoutes29.Present)&&(!journal.KillSwitch||protection&&allPermits);
-        return new(){Session=journal.Session,State=ready?(journal.EnableUdp?"experimental-tcp-udp-dns":"experimental-tcp-dns"):"recovery-required",TunReady=ready,ProtectionInstalled=protection,TrafficVerified=false,UdpForwarding=ready&&journal.EnableUdp};
+        return new(){Session=journal.Session,State=ready?(journal.EnableUdp?"experimental-tcp-udp-dns":"experimental-tcp-dns"):"recovery-required",TunReady=ready,ProtectionInstalled=protection,TrafficVerified=false,UdpForwarding=ready&&journal.EnableUdp,Mtu=TunPlan29.EffectiveMtu(journal.Mtu)};
     }
     public async Task<TunReply29> Start(TunRequest29 request,CancellationToken stop)
     {
@@ -66,7 +66,7 @@ internal sealed class NetworkRuntime29(string root,string owner):IDisposable
             LocalListener29.RequireExtraEngine(request.ExtraEnginePid,upstreamId,root,owner)];
         stopping=false;upstreamLost=false;
         store.RememberSession(root,request.Session); // Burn once, durably, before any privileged change.
-        journal=new(){Session=request.Session,Owner=owner,KillSwitch=request.KillSwitch,EnableUdp=request.EnableUdp,DnsProtection=request.DnsProtection,FilterKeys=request.KillSwitch?PersistentWfp29.Labels(applications.Length,peers,true,lanRanges).Select(label=>PersistentWfp29.Key(request.Session,label)).ToArray():[],ProtectionKeys=request.KillSwitch?PersistentWfp29.Labels(applications.Length,peers,false,lanRanges).Select(label=>PersistentWfp29.Key(request.Session,label)).ToArray():[]};
+        journal=new(){Session=request.Session,Owner=owner,KillSwitch=request.KillSwitch,EnableUdp=request.EnableUdp,Mtu=request.Mtu,DnsProtection=request.DnsProtection,FilterKeys=request.KillSwitch?PersistentWfp29.Labels(applications.Length,peers,true,lanRanges).Select(label=>PersistentWfp29.Key(request.Session,label)).ToArray():[],ProtectionKeys=request.KillSwitch?PersistentWfp29.Labels(applications.Length,peers,false,lanRanges).Select(label=>PersistentWfp29.Key(request.Session,label)).ToArray():[]};
         store.Write(journal); // Write intent before WFP, routes, DNS or driver.
         try{
             upstream=Process.GetProcessById(upstreamId);upstream.Exited+=UpstreamExited;upstream.EnableRaisingEvents=true;
@@ -75,7 +75,7 @@ internal sealed class NetworkRuntime29(string root,string owner):IDisposable
             foreach(var route in routes)Apply(route);
             job=new ProcessJob();core=Process.Start(new ProcessStartInfo(Path.Combine(root,"engines","xray.exe")){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=Path.Combine(root,"engines"),RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,ArgumentList={"run","-c","stdin:"}})??throw new SafeError("CORE_START_FAILED");job.Assign(core);_=Drain(core.StandardOutput);_=Drain(core.StandardError);
             core.EnableRaisingEvents=true;core.Exited+=CoreExited;journal.EnginePid=core.Id;journal.EngineStartedUtcTicks=core.StartTime.ToUniversalTime().Ticks;store.Write(journal);
-            await core.StandardInput.WriteAsync(TunPlan29.Config(request.SocksPort,request.EnableUdp,request.SplitApps,request.DnsProtection).AsMemory(),stop);core.StandardInput.Close();
+            await core.StandardInput.WriteAsync(TunPlan29.Config(request.SocksPort,request.EnableUdp,request.SplitApps,request.DnsProtection,mtu:request.Mtu).AsMemory(),stop);core.StandardInput.Close();
             NetworkInterface? adapter=null;var until=DateTime.UtcNow.AddSeconds(20);
             while(DateTime.UtcNow<until){stop.ThrowIfCancellationRequested();if(core.HasExited)throw new SafeError("BROKER_TUN_START_FAILED");adapter=NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(i=>i.Name==TunPlan29.Adapter&&i.OperationalStatus==OperationalStatus.Up&&AddressReady(i,request.DnsProtection));if(adapter!=null)break;await Task.Delay(100,stop);}
             if(adapter==null||!Guid.TryParse(adapter.Id,out var guid)||guid!=TunPlan29.AdapterGuid||NativeRoutes29.ConvertInterfaceGuidToLuid(ref guid,out var luid)!=0)throw new SafeError("BROKER_TUN_START_FAILED");

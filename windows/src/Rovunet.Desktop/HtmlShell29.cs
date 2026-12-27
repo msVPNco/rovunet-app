@@ -50,7 +50,10 @@ public sealed partial class MainWindow
     {
         // Start on the UI dispatcher while WPF builds the first view. If the
         // runtime is unavailable the regular startup path handles the fallback.
-        try { return await CoreWebView2Environment.CreateAsync(userDataFolder:RendererFolder25); }
+        try {
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Loaded);
+            return await CoreWebView2Environment.CreateAsync(userDataFolder:RendererFolder25);
+        }
         catch { return null; }
     }
     async Task StartHtml29()

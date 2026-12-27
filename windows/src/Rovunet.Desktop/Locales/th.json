@@ -1,4 +1,12 @@
 {
+  "GROUP_RETRY": "ตรวจซ้ำ",
+  "GROUP_FINAL_COUNT": "ผลสุดท้าย",
+  "QUALITY_OK": "สำเร็จ",
+  "QUALITY_JITTER": "ความผันผวน",
+  "QUALITY_SPIKES": "พุ่งสูง",
+  "FREE_SOCKS_FAILED": "ตรวจ HTTPS เส้นทางฟรีก่อนเปิด TUN ไม่สำเร็จ ลองเส้นทางอื่น",
+  "FREE_TUN_FAILED": "ตรวจ HTTPS ผ่าน TUN ไม่สำเร็จ ลองเส้นทางฟรีอื่น",
+  "TUN_MTU_MISMATCH": "Windows ไม่ได้ใช้ MTU ที่เลือก",
   "FREE_ROUTE_TIMEOUT": "เส้นทางฟรีตรวจสอบ HTTPS ไม่ทันเวลา ลอง Auto หรือ WARP อย่างเดียวและตรวจสอบการตั้งค่า UDP",
   "LOCAL_FREE_QUICK_HINT": "เลือกประเทศ (Psiphon) แล้วเชื่อมต่อโดยตรง รองรับเฉพาะ TCP ไม่ต้องใช้บัญชี",
   "LOCAL_FREE_DISCONNECT": "ตัดการเชื่อมต่อปัจจุบันก่อน",

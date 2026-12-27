@@ -29,6 +29,7 @@ public sealed partial class MainWindow : Window
     Border shield = null!; CheckBox proxy = null!; bool busy, closing, allowClose;
     AgentClient? lostClient;
     NetworkTunSession? tunSession;
+    SmartTun26? smartTun26;
     bool fullTunSession;
     CancellationTokenSource? tunProbeLifetime;
     string lastError = ""; long lastConnectMs, lastDisconnectMs;
@@ -282,14 +283,20 @@ public sealed partial class MainWindow : Window
             if(!System.Net.IPAddress.TryParse(result.PinnedTunPeer,out var peer))throw new SafeError("TUN_PEER_REQUIRED");
             peers=[TunBootstrap25.Select([peer])];
         }else peers=await TunPlan29.ResolvePeerAddresses(p,CancellationToken.None);
-        tunSession=await NetworkTunClient.Start(result.SocksPort,peers,data.TunKillSwitch,data.TunUdp,CancellationToken.None,data.SplitTunnelApps,data.BypassLan,data.DnsLeakProtection,result.ExtraEnginePid,result.FreeEnginePid);
+        tunProbeLifetime=new();
+        if(connectCancelled||closing)throw new OperationCanceledException();
+        var controller=smartTun26=new SmartTun26();
+        var lifetime=tunProbeLifetime.Token;
+        tunSession=await Task.Run(async ()=>{
+            NetworkTunSession opened;
+            try{opened=await controller.Start(p,result,peers,data,lifetime);}
+            catch{controller.Record("failed");throw;}
+            controller.Record("connected");return opened;
+        },lifetime);
         result.TunActive=tunSession.IsActive;
         fullTunSession=result.TunActive && data.SplitTunnelApps.Count==0;
-        if(fullTunSession){
-            tunProbeLifetime=new();
-            if(connectCancelled||closing)throw new OperationCanceledException();
-            var probe=await TunTrafficProbe.Check(data.LatencyUrl,data.ProbeFallbacks,tunProbeLifetime.Token);
-            if(connectCancelled||closing)throw new OperationCanceledException();
+        if(connectCancelled||closing)throw new OperationCanceledException();
+        if(fullTunSession&&controller.After is {} probe){
             result.Verified=probe.Verified;
             RecordTunProbe(probe,data.LatencyUrl);
         }
@@ -297,11 +304,12 @@ public sealed partial class MainWindow : Window
     async Task<string> StopTun()
     {
         using var session=tunSession;
+        var controller=smartTun26;smartTun26=null;
         fullTunSession=false;
         tunProbeLifetime?.Cancel();tunProbeLifetime?.Dispose();tunProbeLifetime=null;
         tunSession=null;
         if(session==null)return "";
-        try{await session.Stop(CancellationToken.None);return "";}
+        try{await session.Stop(CancellationToken.None);if(controller!=null)await Task.Run(()=>{controller.RememberAfterStop(session);controller.Record("inactive");});return "";}
         catch(SafeError e){return e.Code;}
         catch(Exception e) when(e is IOException or OperationCanceledException or InvalidOperationException)
         {return "BROKER_RECOVERY_REQUIRED";}

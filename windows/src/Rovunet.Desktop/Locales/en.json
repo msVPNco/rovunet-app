@@ -1,4 +1,12 @@
 {
+  "GROUP_RETRY": "Rechecking",
+  "GROUP_FINAL_COUNT": "Final",
+  "QUALITY_OK": "Target OK",
+  "QUALITY_JITTER": "Jitter",
+  "QUALITY_SPIKES": "Spikes",
+  "FREE_SOCKS_FAILED": "Free route failed HTTPS before TUN. Try another path.",
+  "FREE_TUN_FAILED": "Free route failed HTTPS through TUN. Try another path.",
+  "TUN_MTU_MISMATCH": "Windows did not apply the requested MTU.",
   "FREE_ROUTE_TIMEOUT": "Free route did not verify HTTPS in time. Try Auto or WARP alone; check network and UDP settings.",
   "LOCAL_FREE_QUICK_HINT": "Choose a country (Psiphon) and connect directly. TCP only; no account required.",
   "LOCAL_FREE_DISCONNECT": "Disconnect the current connection first.",

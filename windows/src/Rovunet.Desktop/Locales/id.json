@@ -1,4 +1,12 @@
 {
+  "GROUP_RETRY": "Memeriksa ulang",
+  "GROUP_FINAL_COUNT": "Akhir",
+  "QUALITY_OK": "Berhasil",
+  "QUALITY_JITTER": "Jitter",
+  "QUALITY_SPIKES": "Lonjakan",
+  "FREE_SOCKS_FAILED": "HTTPS jalur gratis gagal sebelum TUN. Coba jalur lain.",
+  "FREE_TUN_FAILED": "HTTPS melalui TUN gagal. Coba jalur gratis lain.",
+  "TUN_MTU_MISMATCH": "Windows tidak menerapkan MTU yang dipilih.",
   "FREE_ROUTE_TIMEOUT": "Rute gratis tidak memverifikasi HTTPS tepat waktu. Coba Auto atau WARP saja; periksa pengaturan UDP.",
   "LOCAL_FREE_QUICK_HINT": "Pilih negara (Psiphon) dan langsung hubungkan. Hanya TCP, tanpa akun.",
   "LOCAL_FREE_DISCONNECT": "Putuskan sambungan saat ini terlebih dahulu.",

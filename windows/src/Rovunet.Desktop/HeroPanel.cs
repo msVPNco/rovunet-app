@@ -54,7 +54,7 @@ public sealed partial class MainWindow
         heroPing.Text = ping.HasValue ? ping.Value.ToString(CultureInfo.InvariantCulture) + " ms" : "";
         heroPing.Visibility = ping.HasValue ? Visibility.Visible : Visibility.Collapsed;
         heroPing.Foreground=latencySampled.HasValue&&(DateTimeOffset.UtcNow-latencySampled.Value).TotalSeconds<60?Green:Muted;
-        heroDetail.Text = state.State switch { "connected" => L.Text(ConnectionDetailKey()), "connecting" => L.Text("CONNECTING_HINT"), "error" => L.Text(state.Error.Length > 0 ? state.Error : "ERROR_HINT"), _ => L.Text("CONNECTION_IDLE") };
+        heroDetail.Text = state.State switch { "connected" => L.Text(ConnectionDetailKey())+QualitySummary26(), "connecting" => L.Text("CONNECTING_HINT"), "error" => L.Text(state.Error.Length > 0 ? state.Error : "ERROR_HINT"), _ => L.Text("CONNECTION_IDLE") };
         heroDetail.Foreground=state.State=="error"?MessageInk28(state.Error.Length>0?state.Error:"ERROR_HINT"):connected&&ConnectionInternetVerified()?Green:Muted;
         if(connectionText!=null){connectionText.Text=L.Text(state.State.ToUpperInvariant());connectionText.Foreground=ConnectionInk28(state.State);}
         // Telemetry refresh must not resurrect rows hidden by the sticky layout.

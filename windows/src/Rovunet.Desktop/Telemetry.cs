@@ -27,7 +27,18 @@ public sealed partial class MainWindow
     bool polling; long lastLatencyTick; DateTimeOffset? latencySampled; long? liveLatency; string liveLatencyError = "";
     string liveLatencyTarget28 = "";
     static string Size(double value) => value >= 1073741824 ? (value / 1073741824).ToString("0.##", CultureInfo.InvariantCulture) + " GiB" : value >= 1048576 ? (value / 1048576).ToString("0.##", CultureInfo.InvariantCulture) + " MiB" : value >= 1024 ? (value / 1024).ToString("0.#", CultureInfo.InvariantCulture) + " KiB" : value.ToString("0", CultureInfo.InvariantCulture) + " B";
-    void ResetTelemetry() { trafficSampler = new();trafficBaselineNeeded=true; lastTraffic = null; rates = new(null, null); liveLatency = null; liveLatencyError = ""; liveLatencyTarget28 = ""; latencySampled = null; lastLatencyTick = 0; graphSamples.Clear(); transferHistory.Clear(); }
+    readonly ConnectionQuality26 liveQuality26=new();
+    string QualitySummary26()
+    {
+        if(state.State!="connected")return "";
+        string text=fullTunSession&&tunSession?.Last.Mtu is >0?" · MTU "+tunSession.Last.Mtu:"";
+        if(liveQuality26.Count<2)return text;
+        var jitter=liveQuality26.Jitter;
+        return text+" · "+L.Text("QUALITY_OK")+" "+liveQuality26.Successful+"/"+liveQuality26.Count
+            +(jitter.HasValue?" · "+L.Text("QUALITY_JITTER")+" "+jitter.Value+" ms":"")
+            +(liveQuality26.Successful>=3?" · "+L.Text("QUALITY_SPIKES")+" "+liveQuality26.Spikes:"");
+    }
+    void ResetTelemetry() { liveQuality26.Reset(); trafficSampler = new();trafficBaselineNeeded=true; lastTraffic = null; rates = new(null, null); liveLatency = null; liveLatencyError = ""; liveLatencyTarget28 = ""; latencySampled = null; lastLatencyTick = 0; graphSamples.Clear(); transferHistory.Clear(); }
     void BeginTrafficSampling()
     {
         if(!trafficBaselineNeeded)return;
@@ -52,6 +63,8 @@ public sealed partial class MainWindow
     {
         latencySampled = DateTimeOffset.UtcNow;
         liveLatency = reply.Verified ? reply.ElapsedMs : null;
+        // Don't mix a backup site's RTT with the configured target's time series.
+        liveQuality26.Add(target,reply.Verified&&!reply.ProbeFallbackUsed?reply.ElapsedMs:null);
         liveLatencyTarget28 = reply.ProbeFallbackUsed ? "" : target;
         liveLatencyError = reply.Error;
         lastLatencyTick = Stopwatch.GetTimestamp();
@@ -82,7 +95,7 @@ public sealed partial class MainWindow
                 if (current != client || state.State != "connected" || closing||!routeGeneration.IsCurrent(routeLease)||latencyTarget!=data.LatencyUrl) return;
                 if(latency.Verified)routingFailures28=0;else if(RouteFailure28(latency.Error))routingFailures28++;
                 if(fullTunSession){state.Verified=latency.Verified;RecordTunProbe(latency,latencyTarget);}
-                else{liveLatencyTarget28=latencyTarget;latencySampled=DateTimeOffset.UtcNow;liveLatency=latency.Verified?latency.ElapsedMs:null;liveLatencyError=latency.Error;}
+                else{liveQuality26.Add(latencyTarget,latency.Verified?latency.ElapsedMs:null);liveLatencyTarget28=latencyTarget;latencySampled=DateTimeOffset.UtcNow;liveLatency=latency.Verified?latency.ElapsedMs:null;liveLatencyError=latency.Error;}
                 RefreshTrafficText(); RefreshHero(); if(activeProfile is {} profile)RefreshProbeRow(profile);
             }
         }

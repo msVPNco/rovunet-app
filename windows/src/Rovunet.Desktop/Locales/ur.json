@@ -1,4 +1,12 @@
 {
+  "GROUP_RETRY": "دوبارہ جانچ",
+  "GROUP_FINAL_COUNT": "حتمی نتیجہ",
+  "QUALITY_OK": "کامیاب",
+  "QUALITY_JITTER": "اتار چڑھاؤ",
+  "QUALITY_SPIKES": "اچھال",
+  "FREE_SOCKS_FAILED": "ٹنل سے پہلے مفت راستے کی HTTPS جانچ ناکام ہوئی۔ دوسرا راستہ آزمائیں۔",
+  "FREE_TUN_FAILED": "ٹنل کے ذریعے HTTPS جانچ ناکام ہوئی۔ دوسرا مفت راستہ آزمائیں۔",
+  "TUN_MTU_MISMATCH": "ونڈوز نے منتخب MTU لاگو نہیں کیا۔",
   "FREE_ROUTE_TIMEOUT": "مفت راستہ وقت پر HTTPS کی تصدیق نہیں کر سکا۔ Auto یا صرف WARP آزمائیں اور UDP ترتیبات دیکھیں۔",
   "LOCAL_FREE_QUICK_HINT": "ملک (Psiphon) منتخب کریں اور براہ راست جڑیں۔ صرف TCP، اکاؤنٹ درکار نہیں۔",
   "LOCAL_FREE_DISCONNECT": "پہلے موجودہ کنکشن منقطع کریں۔",

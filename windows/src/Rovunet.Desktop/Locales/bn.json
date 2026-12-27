@@ -1,4 +1,12 @@
 {
+  "GROUP_RETRY": "আবার পরীক্ষা",
+  "GROUP_FINAL_COUNT": "চূড়ান্ত",
+  "QUALITY_OK": "সফল",
+  "QUALITY_JITTER": "ওঠানামা",
+  "QUALITY_SPIKES": "হঠাৎ বৃদ্ধি",
+  "FREE_SOCKS_FAILED": "TUN চালুর আগে বিনামূল্যের রুটে HTTPS পরীক্ষা ব্যর্থ। অন্য রুট বেছে নিন।",
+  "FREE_TUN_FAILED": "TUN দিয়ে HTTPS পরীক্ষা ব্যর্থ। অন্য বিনামূল্যের রুট বেছে নিন।",
+  "TUN_MTU_MISMATCH": "Windows নির্বাচিত MTU প্রয়োগ করেনি।",
   "FREE_ROUTE_TIMEOUT": "বিনামূল্যের রুট সময়মতো HTTPS যাচাই করতে পারেনি। স্বয়ংক্রিয় বা শুধু WARP চেষ্টা করুন; UDP সেটিংস পরীক্ষা করুন।",
   "LOCAL_FREE_QUICK_HINT": "দেশ (Psiphon) বেছে সরাসরি সংযোগ করুন। শুধু TCP, অ্যাকাউন্টের প্রয়োজন নেই।",
   "LOCAL_FREE_DISCONNECT": "আগে বর্তমান সংযোগ বিচ্ছিন্ন করুন।",

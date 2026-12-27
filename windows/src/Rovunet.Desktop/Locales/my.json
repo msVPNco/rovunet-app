@@ -1,4 +1,12 @@
 {
+  "GROUP_RETRY": "ပြန်စစ်နေသည်",
+  "GROUP_FINAL_COUNT": "နောက်ဆုံး",
+  "QUALITY_OK": "အောင်မြင်",
+  "QUALITY_JITTER": "အတက်အကျ",
+  "QUALITY_SPIKES": "ရုတ်တရက်မြင့်မှု",
+  "FREE_SOCKS_FAILED": "TUN မဖွင့်မီ အခမဲ့လမ်းကြောင်း HTTPS စစ်ဆေးမှု မအောင်မြင်ပါ။ အခြားလမ်းကြောင်း စမ်းပါ။",
+  "FREE_TUN_FAILED": "TUN မှတစ်ဆင့် HTTPS စစ်ဆေးမှု မအောင်မြင်ပါ။ အခြားအခမဲ့လမ်းကြောင်း စမ်းပါ။",
+  "TUN_MTU_MISMATCH": "Windows က ရွေးထားသော MTU ကို မသုံးပါ။",
   "FREE_ROUTE_TIMEOUT": "အခမဲ့လမ်းကြောင်းသည် အချိန်မီ HTTPS ကို အတည်မပြုနိုင်ပါ။ Auto သို့မဟုတ် WARP သာ စမ်းပြီး UDP ဆက်တင်ကို စစ်ဆေးပါ။",
   "LOCAL_FREE_QUICK_HINT": "နိုင်ငံ (Psiphon) ရွေးပြီး တိုက်ရိုက်ချိတ်ဆက်ပါ။ TCP သာ၊ အကောင့်မလိုပါ။",
   "LOCAL_FREE_DISCONNECT": "လက်ရှိချိတ်ဆက်မှုကို အရင်ဖြတ်ပါ။",

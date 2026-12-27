@@ -75,13 +75,15 @@ public static class TunPlan29
     public static IPAddress[] ValidateLab(TunRequest29 request)=>ValidateInternal(request,true);
     static IPAddress[] ValidateInternal(TunRequest29 request,bool lab)
     {
-        if(lab ? request.Version==3||request.FreeEnginePid!=0||request.ExtraEnginePid!=0||request.SplitApps?.Length!=0||!request.DnsProtection||!request.BypassLan : request.Version==4)
+        // v4 is reserved for NetworkLab. v5 is the installed broker with explicit MTU and pinned peers.
+        if(lab ? request.Version is 3 or 5||request.FreeEnginePid!=0||request.ExtraEnginePid!=0||request.SplitApps?.Length!=0||!request.DnsProtection||!request.BypassLan : request.Version==4)
             throw new SafeError("BROKER_REQUEST_REJECTED");
+        if(request.Version==5&&(request.FreeEnginePid!=0||request.SplitApps?.Length!=0||request.KillSwitch||!request.DnsProtection))throw new SafeError("BROKER_REQUEST_REJECTED");
         if(request.ExtraEnginePid<0 || request.ExtraEnginePid!=0 && (request.Action!="start"||!request.KillSwitch))throw new SafeError("BROKER_REQUEST_REJECTED");
         if(request.FreeEnginePid<0||request.FreeEnginePid!=0&&(request.Version!=3||request.Action!="start"||request.ExtraEnginePid!=0||request.Peers?.Length!=0)||request.Version==3&&request.FreeEnginePid==0)throw new SafeError("BROKER_REQUEST_REJECTED");
-        if(request.Version==4 ? request.Mtu==0||request.Action!="start" : request.Mtu!=0)throw new SafeError("BROKER_REQUEST_REJECTED");
+        if(request.Version is 4 or 5 ? request.Mtu==0||request.Action!="start" : request.Mtu!=0)throw new SafeError("BROKER_REQUEST_REJECTED");
         _=EffectiveMtu(request.Mtu);
-        if(request.Version is not(1 or 2 or 3 or 4)||request.Version==1&&request.EnableUdp||request.Session==Guid.Empty||request.Peers==null||request.Action is not("start" or "stop" or "status" or "recover"))throw new SafeError("BROKER_REQUEST_REJECTED");
+        if(request.Version is not(1 or 2 or 3 or 4 or 5)||request.Version==1&&request.EnableUdp||request.Session==Guid.Empty||request.Peers==null||request.Action is not("start" or "stop" or "status" or "recover"))throw new SafeError("BROKER_REQUEST_REJECTED");
         if(request.Action!="start"){if(request.Peers.Length!=0||request.SocksPort!=0||request.KillSwitch||request.EnableUdp||request.SplitApps.Length!=0||!request.BypassLan||!request.DnsProtection)throw new SafeError("BROKER_REQUEST_REJECTED");return [];}
         if(request.ExperimentalAcknowledged!=true||request.SocksPort is <1024 or >65535||(request.FreeEnginePid==0?request.Peers.Length is <1 or >16:request.Peers.Length!=0))throw new SafeError("BROKER_REQUEST_REJECTED");
         // Kill switch blocks every non-tunnel path; split tunnelling deliberately

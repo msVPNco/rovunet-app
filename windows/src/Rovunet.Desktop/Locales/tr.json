@@ -1,4 +1,12 @@
 {
+  "GROUP_RETRY": "Yeniden denetleme",
+  "GROUP_FINAL_COUNT": "Sonuç",
+  "QUALITY_OK": "Başarılı",
+  "QUALITY_JITTER": "Gecikme değişimi",
+  "QUALITY_SPIKES": "Sıçramalar",
+  "FREE_SOCKS_FAILED": "Ücretsiz rota TUN öncesi HTTPS denetiminden geçemedi. Başka rota deneyin.",
+  "FREE_TUN_FAILED": "TUN üzerinden HTTPS denetimi başarısız. Başka ücretsiz rota deneyin.",
+  "TUN_MTU_MISMATCH": "Windows seçilen MTU değerini uygulamadı.",
   "FREE_ROUTE_TIMEOUT": "Ücretsiz rota HTTPS doğrulamasını zamanında tamamlayamadı. Otomatik veya yalnızca WARP deneyin; UDP ayarlarını kontrol edin.",
   "LOCAL_FREE_QUICK_HINT": "Ülkeyi (Psiphon) seçip doğrudan bağlanın. Yalnızca TCP, hesap gerekmez.",
   "LOCAL_FREE_DISCONNECT": "Önce mevcut bağlantıyı kesin.",

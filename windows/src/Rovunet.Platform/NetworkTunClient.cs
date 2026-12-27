@@ -12,6 +12,7 @@ public sealed class NetworkTunSession : IDisposable
 {
     readonly NamedPipeClientStream pipe;
     readonly Guid session;
+    internal Guid Id => session;
     bool stopped;
     public TunReply29 Last {get;private set;}
     public bool IsActive=>!stopped&&Last.State is "experimental-tcp-dns" or "experimental-tcp-udp-dns";
@@ -66,7 +67,7 @@ public static class NetworkTunClient
 
     // Peers are the resolved IP addresses of the selected server. The service
     // permits only those exact addresses through its own baseline filters.
-    public static async Task<NetworkTunSession> Start(int socksPort,IReadOnlyList<IPAddress> peers,bool killSwitch,bool udp,CancellationToken ct,IReadOnlyList<string>? splitApps=null,bool bypassLan=true,bool dnsProtection=true,int extraEnginePid=0,int freeEnginePid=0)
+    public static async Task<NetworkTunSession> Start(int socksPort,IReadOnlyList<IPAddress> peers,bool killSwitch,bool udp,CancellationToken ct,IReadOnlyList<string>? splitApps=null,bool bypassLan=true,bool dnsProtection=true,int extraEnginePid=0,int freeEnginePid=0,int mtu=0)
     {
         if(socksPort is <1 or >65535)throw new SafeError("TUN_INVALID_REQUEST");
         if(freeEnginePid==0?peers.Count is <1 or >MaxPeers:peers.Count!=0)throw new SafeError("TUN_PEER_REQUIRED");
@@ -78,7 +79,7 @@ public static class NetworkTunClient
         var pipe=await Connect(TimeSpan.FromSeconds(5),ct);
         try
         {
-            var request=new TunRequest29{Version=freeEnginePid!=0?3:udp?2:1,FreeEnginePid=freeEnginePid,Action="start",Session=session,SocksPort=socksPort,Peers=values,KillSwitch=killSwitch,EnableUdp=udp,SplitApps=apps,BypassLan=bypassLan,DnsProtection=dnsProtection,ExperimentalAcknowledged=true,
+            var request=new TunRequest29{Version=mtu!=0?5:freeEnginePid!=0?3:udp?2:1,Mtu=mtu,FreeEnginePid=freeEnginePid,Action="start",Session=session,SocksPort=socksPort,Peers=values,KillSwitch=killSwitch,EnableUdp=udp,SplitApps=apps,BypassLan=bypassLan,DnsProtection=dnsProtection,ExperimentalAcknowledged=true,
                 ExtraEnginePid=killSwitch?extraEnginePid:0};
             TunPlan29.Validate(request);
             using var deadline=CancellationTokenSource.CreateLinkedTokenSource(ct);deadline.CancelAfter(TimeSpan.FromSeconds(60));

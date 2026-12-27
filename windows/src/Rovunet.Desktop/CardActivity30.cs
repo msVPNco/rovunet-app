@@ -9,7 +9,13 @@ public sealed partial class MainWindow
     string CollectionRunText30(CollectionRun run)
     {
         bool stopping=run.Running&&testStop?.IsCancellationRequested==true;
-        string text=L.Text(run.Tcp?"QUICK_PING":"DETAILED_HTTPS")+" · "+(run.Running?L.Text(stopping?"CANCELLING":run.Phase)+" · "+run.Completed+"/"+run.Total+" · "+run.Current:L.Text(run.Cancelled?"CANCELLED":"GROUP_DONE")+" · "+string.Format(L.Text("GROUP_COUNTS"),run.Passed,run.Completed,run.Total)+(run.Error.Length>0?" · "+L.Text(run.Error):""));
+        string counter=run.Completed+"/"+run.Total;
+        if(!run.Tcp && run.Running && !stopping && run.Awaiting>0){
+            counter=run.RetryTotal>0
+                ? (run.RetryTotal-run.Awaiting)+"/"+run.RetryTotal+" · "+L.Text("GROUP_FINAL_COUNT")+" "+counter
+                : (run.Completed+run.Awaiting)+"/"+run.InitialTotal+" · "+L.Text("GROUP_RETRY")+" "+run.Awaiting;
+        }
+        string text=L.Text(run.Tcp?"QUICK_PING":"DETAILED_HTTPS")+" · "+(run.Running?L.Text(stopping?"CANCELLING":run.Phase)+" · "+counter+" · "+run.Current:L.Text(run.Cancelled?"CANCELLED":"GROUP_DONE")+" · "+string.Format(L.Text("GROUP_COUNTS"),run.Passed,run.Completed,run.Total)+(run.Error.Length>0?" · "+L.Text(run.Error):""));
         if(run.Tcp&&run.ExcludedDns>0)text+=" · "+string.Format(L.Text("QUICK_DIRECT_SCOPE"),run.Total,run.ExcludedDns);
         if (run.Running) return text;
         int unknown=run.Results.Values.Count(r=>!r.Verified&&(run.Tcp?r.Error is "TCP_NOT_APPLICABLE" or "HANDSHAKE_UNCONFIRMED":HttpsProbePolicy.Unconfirmed(r.Error)));return unknown>0?text+" · "+string.Format(L.Text("GROUP_UNCONFIRMED_COUNT"),unknown):text;

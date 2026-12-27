@@ -176,6 +176,53 @@ Test("managed-free-routes",()=>{
     Reject(()=>FreeRoutes08.Create("free-warp","DE"),"INVALID_IMPORT");
     Check(FreeRoutes08.Regions.Count==13);
 });
+Test("26-mtu-prod-lab-boundaries",()=>{
+    TunRequest29 Start(int version,int mtu)=>new(){Version=version,Mtu=mtu,Action="start",Peers=["192.0.2.4"],Session=Guid.NewGuid(),SocksPort=10808,ExperimentalAcknowledged=true};
+    foreach(var mtu in new[]{1400,1360,1280}){
+        var r=Start(5,mtu);Check(TunPlan29.Validate(r).Length==1);
+        r.EnableUdp=true;Check(TunPlan29.Validate(r).Length==1);
+        Reject(()=>TunPlan29.ValidateLab(r),"BROKER_REQUEST_REJECTED");
+        var lab=Start(4,mtu);Check(TunPlan29.ValidateLab(lab).Length==1);
+        Reject(()=>TunPlan29.Validate(lab),"BROKER_REQUEST_REJECTED");
+        Check(JsonNode.Parse(TunPlan29.Config(10808,true,mtu:mtu))!["inbounds"]![0]!["settings"]!["mtu"]!.GetValue<int>()==mtu);
+    }
+    foreach(int mtu in new[]{0,1279,1492,1500,-1,int.MaxValue})Reject(()=>TunPlan29.Validate(Start(5,mtu)),"BROKER_REQUEST_REJECTED");
+    var k=Start(5,1360);k.KillSwitch=true;Reject(()=>TunPlan29.Validate(k),"BROKER_REQUEST_REJECTED");
+    k=Start(5,1360);k.DnsProtection=false;Reject(()=>TunPlan29.Validate(k),"BROKER_REQUEST_REJECTED");
+    k=Start(5,1360);k.FreeEnginePid=6;Reject(()=>TunPlan29.Validate(k),"BROKER_REQUEST_REJECTED");
+    k=Start(5,1360);k.SplitApps=["test.exe"];Reject(()=>TunPlan29.Validate(k),"BROKER_REQUEST_REJECTED");
+    k=Start(5,1360);k.Action="status";Reject(()=>TunPlan29.Validate(k),"BROKER_REQUEST_REJECTED");
+    Reject(()=>TunPlan29.Validate(Start(2,1360)),"BROKER_REQUEST_REJECTED");
+});
+Test("26-mtu-cache-scope-and-order",()=>{
+    var a=MtuPolicy26.Key("net",["b","a"],true,"TCP");
+    Check(a==MtuPolicy26.Key("net",["a","b"],true,"TCP")&&a.Length==64);
+    Check(a!=MtuPolicy26.Key("net",["b"],true,"TCP")&&a!=MtuPolicy26.Key("net",["b","a"],false,"TCP")&&a!=MtuPolicy26.Key("other",["a","b"],true,"TCP"));
+    Check(MtuPolicy26.Candidates(1280).SequenceEqual(new[]{1280,1400,1360}));
+    Check(MtuPolicy26.Candidates(1380).SequenceEqual(new[]{1400,1360,1280}));
+});
+Test("26-live-jitter-outlier-and-target-reset",()=>{
+    var q=new ConnectionQuality26();q.Add("a",80);q.Add("a",100);q.Add("a",240);
+    Check(q.Jitter==80&&q.Spikes==1&&q.Successful==3);
+    q.Add("a",null);q.Add("a",10);Check(q.Jitter==80&&q.Count==5&&q.Successful==4);
+    q.Add("b",60);Check(q.Count==1&&q.Jitter==null&&q.Spikes==0);
+    for(int i=0;i<15;i++)q.Add("b",60);
+    Check(q.Count==12&&q.Successful==12&&q.Jitter==0);
+    q.Reset();Check(q.Count==0);
+});
+Test("26-queue-refill-donor-limit-and-stop",()=>{
+    async Task Verify(){
+        var block=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var rows=new[]{"A","A","B","C","D"}.Select((donor,i)=>new Profile{Name=i.ToString(),FreeDonation=donor}).ToArray();
+        var seen=new List<string>();
+        var task=ProbeQueue26.Run(rows,2,p=>{seen.Add(p.Name);return p.Name=="0"?block.Task:Task.CompletedTask;},CancellationToken.None);
+        Check(seen.SequenceEqual(new[]{"0","2","3","4"}));block.SetResult();await task;
+        Check(seen.Count==5&&seen.Last()=="1");
+        using var c=new CancellationTokenSource();int count=0;
+        await ProbeQueue26.Run(rows,3,p=>{count++;c.Cancel();return Task.CompletedTask;},c.Token);Check(count==1);
+    }
+    Verify().GetAwaiter().GetResult();
+});
 Test("free-tun-broker-contract",()=>{
     var r=new TunRequest29{Version=3,Action="start",Session=Guid.NewGuid(),SocksPort=10808,FreeEnginePid=100,ExperimentalAcknowledged=true,EnableUdp=true};
     Check(TunPlan29.Validate(r).Length==0);

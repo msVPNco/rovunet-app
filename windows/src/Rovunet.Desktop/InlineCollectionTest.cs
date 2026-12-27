@@ -10,6 +10,7 @@ public sealed partial class MainWindow
         internal required string Key;
         internal bool Running,Tcp,Cancelled;
         internal string Phase="GROUP_DIRECT",Current="",Error="";
+        internal int Awaiting,InitialTotal,RetryTotal;
         internal int Total,Completed,Passed,ExcludedDns,SequentialRetries,SharedCores,LegacyProbes;
         internal long FirstPassMs=-1;
         internal DateTimeOffset FinishedAt30;
@@ -29,7 +30,7 @@ public sealed partial class MainWindow
         testStop?.Cancel();
         AbortCollectionProbes();
         if (currentCollection is { Running: true, Tcp: true } quick) RefreshQuickGroup(quick, []);
-        else RefreshCards();
+        else if(currentCollection is {Running:true} detailed)RefreshQuickGroup(detailed, []);
     }
 
     void RefreshQuickGroup(CollectionRun job, IEnumerable<string> changed)
@@ -108,7 +109,9 @@ public sealed partial class MainWindow
             await Run(async()=>{
                 var retry=new HashSet<string>();
                 var elapsed=System.Diagnostics.Stopwatch.StartNew();
-                string network=NetworkKey18();
+                string network=await Task.Run(NetworkKey18);
+                if(token.IsCancellationRequested)return;
+                job.InitialTotal=plan.Direct.Length;
                 bool shared=!tcp&&!benchmarkLegacy18&&collectionProbeFixture==null&&!probeBenchmarkSequential;
                 async Task Test(Profile p,bool retryUnverified=false,SharedProbe18? groupCore=null){
                     if(token.IsCancellationRequested)return;var observedRaw=p.Raw;job.Current=p.Name;job.Pending[p.Id]="GROUP_TESTING";RefreshProbeRow(p, job);
@@ -134,13 +137,14 @@ public sealed partial class MainWindow
                     }
                     bool passed=success==attempts;
                     if(!passed&&(groupCore!=null||(retryUnverified&&retry.Count<3))){
-                        retry.Add(p.Id);
-                        job.Pending[p.Id]="GROUP_WAIT_DIRECT";
+                        if(retry.Add(p.Id))job.Awaiting++;
+                        job.Pending[p.Id]="GROUP_RETRY";
                         RefreshProbeRow(p, job);
                         return;
                     }
                     last.Verified=!tcp&&passed;if(passed)last.ElapsedMs=total/attempts;
                     if(!tcp&&!passed&&success>0)last.Error="PROBE_PARTIAL";
+                    if(retry.Remove(p.Id))job.Awaiting--;
                     job.Pending.Remove(p.Id);job.Results[p.Id]=last;job.Completed++;if(passed){job.Passed++;if(job.FirstPassMs<0)job.FirstPassMs=elapsed.ElapsedMilliseconds;}
                     if(!tcp){measurements[p.Id]=last;data.Measurements[p.Id]=new(){Verified=last.Verified,ProbeFallbackUsed=last.ProbeFallbackUsed,ElapsedMs=last.ElapsedMs,Error=last.Error,Stage=last.ProbeStage,Attempts=completedAttempts,Passes=success,SampledAt=DateTimeOffset.UtcNow};liveMeasurements.Add(p.Id);if(last.Verified)RememberRoute18(p,network,url,last);}
                     RefreshProbeRow(p, job);
@@ -157,17 +161,17 @@ public sealed partial class MainWindow
                         if(token.IsCancellationRequested)break;
                         if(batch.Length==1){await Test(batch[0]);continue;}
                         SharedProbe18? groupCore=null;
-                        try{groupCore=await SharedProbe18.Start(batch,token);}
+                        try{groupCore=await Task.Run(()=>SharedProbe18.Start(batch,token),token);}
                         catch(OperationCanceledException) when(token.IsCancellationRequested){break;}
                         catch(Exception){if(token.IsCancellationRequested)break;}
                         if(groupCore==null){
                             // A startup/configuration failure must not mark every member dead.
-                            foreach(var small in batch.Chunk(3))await Task.WhenAll(small.Select(p=>Test(p,attempts==1)));
+                            await ProbeQueue26.Run(batch,3,p=>Test(p,attempts==1),token);
                             continue;
                         }
                         await using(groupCore){
                             job.SharedCores++;
-                            await Task.WhenAll(batch.Select(p=>Test(p,attempts==1,groupCore)));
+                            await ProbeQueue26.Run(batch,limit,p=>Test(p,attempts==1,groupCore),token);
                         }
                     }
                 }else{
@@ -176,23 +180,22 @@ public sealed partial class MainWindow
                     // A serial-only path is a barrier. Start each contiguous batch
                     // in the captured order, with at most three parallel agents.
                     if(batch.Length==1&&!ParallelProbe(batch[0]))await Test(batch[0]);
-                    else await Task.WhenAll(batch.Select(p=>Test(p,attempts==1)));
+                    else await ProbeQueue26.Run(batch,3,p=>Test(p,attempts==1),token);
                 }
                 }
                 // Recheck every unconfirmed shared route with its independent
                 // Agent, after the fast pass. Max three concurrent isolated agents;
                 // baseline and serial-only fallback retain their original retry policy.
                 var retryMembers=plan.Direct.Where(p=>retry.Contains(p.Id)).ToArray();
-                if(shared){
-                    foreach(var batch in CollectionProbePlan.DirectBatches(retryMembers,SupportsParallelProbe,3)){
+                if(retryMembers.Length>0&&!token.IsCancellationRequested){
+                    job.Phase="GROUP_RETRY";job.RetryTotal=job.Awaiting;
+                    foreach(var batch in CollectionProbePlan.DirectBatches(retryMembers,SupportsParallelProbe,retryMembers.Length)){
                         if(token.IsCancellationRequested)break;
-                        job.SequentialRetries+=batch.Length;
-                        await Task.WhenAll(batch.Select(p=>Test(p)));
+                        await ProbeQueue26.Run(batch,shared?3:1,p=>{
+                            job.SequentialRetries++;
+                            return Test(p);
+                        },token);
                     }
-                }else foreach(var p in retryMembers){
-                    if(token.IsCancellationRequested)break;
-                    job.SequentialRetries++;
-                    await Test(p);
                 }
                 if(plan.NeedsDns(token.IsCancellationRequested,job.Passed)){
                     job.Phase="GROUP_DNS";RefreshCards();foreach(var p in plan.Dns){if(token.IsCancellationRequested)break;await Test(p);}
@@ -203,7 +206,9 @@ public sealed partial class MainWindow
         finally{
             job.Cancelled=token.IsCancellationRequested;job.Running=false;job.Current="";
             foreach(var id in job.Pending.Where(x=>x.Value!="GROUP_DNS_SKIPPED").Select(x=>x.Key).ToArray())job.Pending[id]=job.Cancelled?"CANCELLED":job.Error.Length>0?job.Error:"GROUP_NOT_TESTED";
-            testStop.Dispose();testStop=null;var order=CollectionProbePlan.DisplayOrder(members,PassedTimes(job));var ids=members.Select(p=>p.Id).ToHashSet();int next=0;data.Profiles=data.Profiles.Select(p=>ids.Contains(p.Id)?order[next++]:p).ToList();try{Save();}catch{job.Error="SAVE_FAILED";}job.FinishedAt30=DateTimeOffset.UtcNow;BuildCards();RefreshCards();
+            testStop.Dispose();testStop=null;
+            if(!job.Cancelled){var order=CollectionProbePlan.DisplayOrder(members,PassedTimes(job));var ids=members.Select(p=>p.Id).ToHashSet();int next=0;data.Profiles=data.Profiles.Select(p=>ids.Contains(p.Id)?order[next++]:p).ToList();}
+            try{Save();}catch{job.Error="SAVE_FAILED";}job.FinishedAt30=DateTimeOffset.UtcNow;BuildCards();RefreshCards();
         }
     }
     async Task<AgentReply> ProbeCollectionProfile(Profile p,string url,CancellationToken token,bool allowFallbacks=true)
@@ -214,7 +219,7 @@ public sealed partial class MainWindow
         var probe=new AgentClient(probeOnly:true);collectionProbes.Add(probe);using var abort=deadline.Token.Register(probe.Abort);
         try{
             await EnsureConnectionCertificates29(p,deadline.Token);
-            phase="agent-start";await probe.Start(deadline.Token);phase="runtime-readiness";var reply=await probe.Send(new(){Action="connect",Profile=p,SystemProxy=false,SlipCertificate=StoredSlipPin(p),SlipInterval=SlipInterval(p),SshTlsCa=StoredSshTlsCa(p),HostKey=StoredSshKey(p),ChainIdentities=ChainIdentityOptions25(p)});
+            phase="agent-start";await Task.Run(()=>probe.Start(deadline.Token),deadline.Token);phase="runtime-readiness";var reply=await probe.Send(new(){Action="connect",Profile=p,SystemProxy=false,SlipCertificate=StoredSlipPin(p),SlipInterval=SlipInterval(p),SshTlsCa=StoredSshTlsCa(p),HostKey=StoredSshKey(p),ChainIdentities=ChainIdentityOptions25(p)});
             if(reply.State=="connected"){
                 phase="https-round";int remaining=(int)(RouteSelection28.TestBudget(p).TotalMilliseconds-clock.ElapsedMilliseconds);
                 if(remaining<1000)return new(){Error="TEST_TIMEOUT",ProbeStage=phase,ProbeRoundElapsedMs=clock.ElapsedMilliseconds};
@@ -257,14 +262,15 @@ public sealed partial class MainWindow
         group.Test.Content=new System.Windows.Shapes.Path{Data=Geometry.Parse(running?"M5,5 H19 V19 H5 Z":"M4,5 H20 V20 H4 Z M8,2 V8 M16,2 V8 M8,13 L11,16 L17,10"),Stroke=Tone("Ink"),StrokeThickness=1.7,Width=22,Height=22,Stretch=Stretch.Uniform};
         group.Progress.Visibility=running?Visibility.Visible:Visibility.Collapsed;
         if (job == null) return;
-        if (!running && !job.Tcp) OrderCollectionCards(group, job);
+        if (!running && !job.Tcp && !job.Cancelled) OrderCollectionCards(group, job);
         UpdateCollectionProgress(group, job);
     }
 
     void UpdateCollectionProgress(GroupView group, CollectionRun job)
     {
         group.Progress.Maximum = Math.Max(1, job.Total);
-        group.Progress.Value = job.Completed;
+        // A deferred result contributes half a step until independently confirmed.
+        group.Progress.Value = job.Completed + (job.Running ? job.Awaiting * .5 : 0);
         group.Summary.Visibility = Visibility.Visible;
         group.Summary.Foreground=job.Error.Length>0?MessageInk28(job.Error):Muted;
         group.Summary.Text=CollectionRunText30(job);

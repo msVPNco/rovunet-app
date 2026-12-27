@@ -146,3 +146,5 @@ Custom subscription clipboard actions are implemented; no live Anonymous/Slipstr
 Verify DNS A/AAAA, application HTTPS, physical-interface leak blocking, and disconnect recovery with the packaged engine in an isolated Windows guest. On this host the guest's Code Integrity policy rejected the bundled Xray executable.
 
 For preview.7, repeat America → Poland → America with both Mieru UDP profiles in a Windows guest that can run the packaged engine. Check an independent browser request on each leg, the displayed group on restoration, and internet access after disconnect.
+
+Preview.26 keeps split, dynamic local engines and kill-switch sessions out of automatic MTU cycling. Do not infer native UDP or IPv6 path acceptance from HTTPS probes.

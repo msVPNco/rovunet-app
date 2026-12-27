@@ -1,4 +1,12 @@
 {
+  "GROUP_RETRY": "إعادة الفحص",
+  "GROUP_FINAL_COUNT": "النتيجة النهائية",
+  "QUALITY_OK": "نجاح الهدف",
+  "QUALITY_JITTER": "التذبذب",
+  "QUALITY_SPIKES": "القفزات",
+  "FREE_SOCKS_FAILED": "فشل فحص HTTPS للمسار المجاني قبل تشغيل النفق. جرب مسارًا آخر.",
+  "FREE_TUN_FAILED": "فشل فحص HTTPS للمسار المجاني عبر النفق. جرب مسارًا آخر.",
+  "TUN_MTU_MISMATCH": "لم يطبق ويندوز قيمة MTU المحددة.",
   "FREE_ROUTE_TIMEOUT": "لم ينجح المسار المجاني في التحقق من HTTPS في الوقت المحدد. جرّب الوضع التلقائي أو WARP فقط وتحقق من إعدادات UDP.",
   "LOCAL_FREE_QUICK_HINT": "اختر البلد (Psiphon) واتصل مباشرة. TCP فقط، دون حساب.",
   "LOCAL_FREE_DISCONNECT": "اقطع الاتصال الحالي أولاً.",

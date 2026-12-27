@@ -1,4 +1,12 @@
 {
+  "GROUP_RETRY": "Повторная проверка",
+  "GROUP_FINAL_COUNT": "Итог",
+  "QUALITY_OK": "Успешно",
+  "QUALITY_JITTER": "Джиттер",
+  "QUALITY_SPIKES": "Скачки",
+  "FREE_SOCKS_FAILED": "Проверка HTTPS бесплатного пути до TUN не удалась. Выберите другой путь.",
+  "FREE_TUN_FAILED": "Проверка HTTPS через TUN не удалась. Выберите другой бесплатный путь.",
+  "TUN_MTU_MISMATCH": "Windows не применила выбранный MTU.",
   "FREE_ROUTE_TIMEOUT": "Не удалось подтвердить HTTPS для бесплатного маршрута вовремя. Попробуйте Auto или только WARP; проверьте настройки UDP.",
   "LOCAL_FREE_QUICK_HINT": "Выберите страну (Psiphon) и подключитесь напрямую. Только TCP, без учётной записи.",
   "LOCAL_FREE_DISCONNECT": "Сначала отключите текущее соединение.",

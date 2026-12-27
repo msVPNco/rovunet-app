@@ -1,4 +1,12 @@
 {
+  "GROUP_RETRY": "Kiểm tra lại",
+  "GROUP_FINAL_COUNT": "Kết quả",
+  "QUALITY_OK": "Thành công",
+  "QUALITY_JITTER": "Độ dao động",
+  "QUALITY_SPIKES": "Đột biến",
+  "FREE_SOCKS_FAILED": "Kiểm tra HTTPS tuyến miễn phí trước TUN thất bại. Hãy thử tuyến khác.",
+  "FREE_TUN_FAILED": "Kiểm tra HTTPS qua TUN thất bại. Hãy thử tuyến miễn phí khác.",
+  "TUN_MTU_MISMATCH": "Windows không áp dụng MTU đã chọn.",
   "FREE_ROUTE_TIMEOUT": "Tuyến miễn phí không xác minh HTTPS kịp thời. Hãy thử Auto hoặc chỉ WARP và kiểm tra cài đặt UDP.",
   "LOCAL_FREE_QUICK_HINT": "Chọn quốc gia (Psiphon) và kết nối trực tiếp. Chỉ TCP, không cần tài khoản.",
   "LOCAL_FREE_DISCONNECT": "Hãy ngắt kết nối hiện tại trước.",

@@ -1,4 +1,12 @@
 {
+  "GROUP_RETRY": "Revisando",
+  "GROUP_FINAL_COUNT": "Final",
+  "QUALITY_OK": "Éxito",
+  "QUALITY_JITTER": "Variación",
+  "QUALITY_SPIKES": "Picos",
+  "FREE_SOCKS_FAILED": "Falló HTTPS en la ruta gratuita antes de TUN. Prueba otra ruta.",
+  "FREE_TUN_FAILED": "Falló HTTPS por TUN. Prueba otra ruta gratuita.",
+  "TUN_MTU_MISMATCH": "Windows no aplicó la MTU elegida.",
   "FREE_ROUTE_TIMEOUT": "La ruta gratuita no verificó HTTPS a tiempo. Prueba Auto o solo WARP y revisa los ajustes de UDP.",
   "LOCAL_FREE_QUICK_HINT": "Elige el país (Psiphon) y conecta directamente. Solo TCP, sin cuenta.",
   "LOCAL_FREE_DISCONNECT": "Desconecta primero la conexión actual.",
