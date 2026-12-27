@@ -75,7 +75,7 @@ internal static class InstallService
         string backend=Path.Combine(staging,"backend.exe"),payload=Path.Combine(staging,"payload");
         try
         {
-            using(var input=Assembly.GetExecutingAssembly().GetManifestResourceStream("ReviewBackend")??throw new InstallProblem("failed"))using(var output=new FileStream(backend,FileMode.CreateNew))await input.CopyToAsync(output);
+            using(var input=Assembly.GetExecutingAssembly().GetManifestResourceStream("ReviewBackend")??throw new InstallProblem("failed"))using(var output=new FileStream(backend,FileMode.CreateNew,FileAccess.Write,FileShare.None,1,FileOptions.Asynchronous|FileOptions.SequentialScan))await input.CopyToAsync(output,512*1024);
             async Task RunBackend(string arguments){using var process=Process.Start(new ProcessStartInfo(backend){UseShellExecute=false,CreateNoWindow=true,Arguments=arguments})??throw new InstallProblem("failed");await process.WaitForExitAsync();if(process.ExitCode!=0)throw new InstallProblem("failed");}
             await RunBackend("/S /D="+payload);
             if(File.ReadAllText(Path.Combine(payload,"review-install.marker"))!=InstallTransaction.Marker)throw new InstallProblem("failed");

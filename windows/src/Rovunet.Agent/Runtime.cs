@@ -110,6 +110,12 @@ public sealed partial class Runtime(bool probeOnly = false) : IDisposable
             }
             var statsReservation=new TcpListener(IPAddress.Loopback,0);statsReservation.Start();statsPort=((IPEndPoint)statsReservation.LocalEndpoint).Port;statsReservation.Stop();
             string config = CoreLinks.Runtime(profile, httpPort, socksPort, helperPort,statsPort,helperUser,helperPassword,helperPort>0?0:chainSocksPort,localSocksUdp:enableUdp);
+            IPAddress? pinnedTunPeer=null;
+            if(requireTunPeers&&helperPort==0&&chainSocksPort==0&&TunBootstrap25.Supports(profile)){
+                var answers=await TunPlan29.ResolvePeerAddresses(profile,ct);
+                pinnedTunPeer=TunBootstrap25.Select(answers);
+                config=TunBootstrap25.Bind(config,profile,pinnedTunPeer);
+            }
             first.Stop(); second.Stop();
             core = Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true, Arguments = "run -c stdin:", RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = Path.GetDirectoryName(exe)! }) ?? throw new SafeError("CORE_START_FAILED");
             core.EnableRaisingEvents = true; core.Exited += OnCoreExit;
@@ -123,6 +129,7 @@ public sealed partial class Runtime(bool probeOnly = false) : IDisposable
             // DNS helpers report ready only after their authenticated remote handshake.
             // This is distinct from HTTPS verification and from a local listener starting.
             return new() { State = "connected", HttpPort = httpPort, SocksPort = socksPort, ElapsedMs = clock.ElapsedMilliseconds,TunnelEstablished=ProfileEditing.IsDns(profile),SshEstablished=SshHostKey.Required(profile),
+                PinnedTunPeer=pinnedTunPeer?.ToString(),
                 ExtraEnginePid=profile.Protocol is "Mieru" or "AnyTLS" or "TUIC" ? transport!.Id : 0,
                 FreeEnginePid=FreeRoutes08.Handles(profile.Raw)?transport!.Id:0 };
         }

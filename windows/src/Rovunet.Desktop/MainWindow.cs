@@ -43,6 +43,7 @@ public sealed partial class MainWindow : Window
     {
         
         this.data = data; if(data.LiveLatencyRevision<1){data.LiveLatency=true;data.LiveLatencyRevision=1;} fixtureMode=uiSmoke; Title = uiSmoke ? "Rovunet — UI fixture" : "Rovunet"; allowClose = uiSmoke;
+        if(!fixtureMode)warmRenderer25=PrepareRenderer25();
         NormalizeCollections26();
         foreach(var p in data.Profiles)if(SshHostKey.Required(p)&&data.SshKeys.ContainsKey(p.Id)&&!data.SshKeyScopes.ContainsKey(p.Id))data.SshKeyScopes[p.Id]=SshHostKey.Scope(p);
         Style = (Style)Application.Current.FindResource(typeof(Window));
@@ -82,7 +83,9 @@ public sealed partial class MainWindow : Window
             if (uiSmoke) return;
             try { tray = new TrayIcon(ShowExisting, ToggleTrayConnection, () => _ = ExitApplication()); }
             catch { data.CloseToTray = false; lastError = "TRAY_UNAVAILABLE"; }
-            await Run(async () => await AgentClient.Recover());usageRefresh20.Tick+=async(_,_)=>await RefreshAllUsage20();usageRefresh20.Start();
+            if(Recovery.NeedsStartupAgent())await Run(async () => await AgentClient.Recover());
+            if(closing)return;
+            usageRefresh20.Tick+=async(_,_)=>await RefreshAllUsage20();usageRefresh20.Start();
             officialFreeRefresh.Tick+=async(_,_)=>await RefreshOfficialFree();officialFreeRefresh.Start();
             _ =RefreshStartupCards23();
         };
@@ -273,7 +276,12 @@ public sealed partial class MainWindow : Window
         if(result.State!="connected"||result.SocksPort==0) throw new SafeError("TUN_START_FAILED");
         bool free=FreeRoutes08.Handles(p.Raw);
         if(free&&result.FreeEnginePid<=0)throw new SafeError("TUN_PEER_REQUIRED");
-        var peers=free?Array.Empty<System.Net.IPAddress>():await TunPlan29.ResolvePeerAddresses(p,CancellationToken.None);
+        System.Net.IPAddress[] peers;
+        if(free)peers=[];
+        else if(TunBootstrap25.Supports(p)){
+            if(!System.Net.IPAddress.TryParse(result.PinnedTunPeer,out var peer))throw new SafeError("TUN_PEER_REQUIRED");
+            peers=[TunBootstrap25.Select([peer])];
+        }else peers=await TunPlan29.ResolvePeerAddresses(p,CancellationToken.None);
         tunSession=await NetworkTunClient.Start(result.SocksPort,peers,data.TunKillSwitch,data.TunUdp,CancellationToken.None,data.SplitTunnelApps,data.BypassLan,data.DnsLeakProtection,result.ExtraEnginePid,result.FreeEnginePid);
         result.TunActive=tunSession.IsActive;
         fullTunSession=result.TunActive && data.SplitTunnelApps.Count==0;

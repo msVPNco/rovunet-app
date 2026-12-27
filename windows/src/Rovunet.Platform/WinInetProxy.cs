@@ -88,5 +88,20 @@ public static class Recovery
         // Explicit user decision: preserve the external settings; do not write WinINET.
         store.Delete(); Disarm();
     }
+    // Only skip the clean, read-only path. Keep the same network-owner mutex
+    // and let the existing agent handle any journal, RunOnce or uncertain state.
+    public static bool NeedsStartupAgent()
+    {
+        try {
+            using var owner=new Mutex(false,@"Global\Rovunet.NetworkOwner."+System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value);
+            try { if(!owner.WaitOne(0))return true; }
+            catch(AbandonedMutexException){owner.ReleaseMutex();return true;}
+            try {
+                using var key=Registry.CurrentUser.OpenSubKey(RunOncePath);
+                if(key?.GetValue("!RovunetRecovery")!=null)return true;
+                return new LeaseStore().Read()!=null;
+            } finally { owner.ReleaseMutex(); }
+        } catch { return true; }
+    }
     public static void Restore() { new ProxyLease(new WinInetProxy(), new LeaseStore()).Recover(); Disarm(); }
 }

@@ -7,6 +7,15 @@ namespace Rovunet.Setup;
 internal sealed class InstallProblem(string code, int nativeError = 0) : Exception(code) { public string Code {get;} = code; public int NativeError {get;} = nativeError; }
 internal static class InstallTransaction
 {
+    // A single buffer for the whole transaction, including hundreds of DLLs.
+    // Avoid a separate large buffer per handle while all destination locks are held.
+    static byte[] HashSequential(FileStream input,byte[] buffer)
+    {
+        using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        int n;
+        while((n=input.Read(buffer,0,buffer.Length))>0)hash.AppendData(buffer,0,n);
+        return hash.GetHashAndReset();
+    }
     internal const string Marker="Rovunet-Windows";
     internal static string ValidateTarget(string target)
     {
@@ -45,6 +54,7 @@ internal static class InstallTransaction
         var identical=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         try
         {
+            byte[] buffer=GC.AllocateUninitializedArray<byte>(512*1024);
             // Test every existing destination before changing any file. An active/locked app must close first.
             foreach(var file in files)
             {
@@ -54,15 +64,15 @@ internal static class InstallTransaction
                     var attributes=File.GetAttributes(target);
                     if((attributes&FileAttributes.ReparsePoint)!=0)throw new InstallProblem("invalidPath");
                     for(int attempt=0;;attempt++){
-                        try{locks.Add(File.Open(target,FileMode.Open,(attributes&FileAttributes.ReadOnly)!=0?FileAccess.Read:FileAccess.ReadWrite,FileShare.None));break;}
+                        try{locks.Add(new FileStream(target,FileMode.Open,(attributes&FileAttributes.ReadOnly)!=0?FileAccess.Read:FileAccess.ReadWrite,FileShare.None,1,FileOptions.SequentialScan));break;}
                         catch(IOException){if(attempt>=60)throw new InstallProblem("appRunning");Thread.Sleep(250);}
                     }
                     // The runtime and engines dominate an upgrade. Never trust a
                     // timestamp or size alone, and still check every lock first.
                     var existing=locks[^1];
                     if(existing.Length==new FileInfo(file.Source).Length){
-                        using var incoming=File.OpenRead(file.Source);
-                        if(SHA256.HashData(existing).AsSpan().SequenceEqual(SHA256.HashData(incoming)))identical.Add(file.Relative);
+                        using var incoming=new FileStream(file.Source,FileMode.Open,FileAccess.Read,FileShare.Read,1,FileOptions.SequentialScan);
+                        if(HashSequential(existing,buffer).AsSpan().SequenceEqual(HashSequential(incoming,buffer)))identical.Add(file.Relative);
                     }
                 }
             }

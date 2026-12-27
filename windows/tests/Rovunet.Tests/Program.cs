@@ -196,6 +196,37 @@ Test("local-free-presets",()=>{
     }
     Reject(()=>CoreLinks.LocalFreeProfile("Other","80"),"INVALID_IMPORT");
 });
+Test("tun25-pin-only-dial-address",()=>{
+    foreach(var raw in new[]{link,link.Replace("type=ws","type=xhttp"),link.Replace("type=ws","type=tcp")}){
+        var profile=Importer.Single(raw);
+        var original=CoreLinks.Runtime(profile,10001,10002,statsPort:10003);
+        foreach(var ip in new[]{"192.0.2.37","2001:db8::23"}){
+            var pinned=JsonNode.Parse(TunBootstrap25.Bind(original,profile,System.Net.IPAddress.Parse(ip)))!;
+            var peer=pinned["outbounds"]![0]!["settings"]!["vnext"]![0]!;
+            Check(peer["address"]!.ToString()==ip&&profile.Raw==raw);
+            peer["address"]="example.invalid";
+            Check(JsonNode.DeepEquals(pinned,JsonNode.Parse(original)));
+        }
+        Reject(()=>TunBootstrap25.Bind(original.Replace("example.invalid","other.invalid"),profile,System.Net.IPAddress.Parse("192.0.2.1")),"TUN_PEER_REQUIRED");
+    }
+});
+Test("tun25-refuse-invalid-or-changed-peer",()=>{
+    foreach(var text in new[]{"0.0.0.0","127.0.0.1","::1","ff02::1",TunPlan29.Resolver4,TunPlan29.Resolver6})
+        Reject(()=>TunBootstrap25.Select([System.Net.IPAddress.Parse(text)]),"TUN_PEER_UNRESOLVED");
+    var p=Importer.Single(link.Replace("@example.invalid","@192.0.2.10"));
+    Reject(()=>TunBootstrap25.Bind(CoreLinks.Runtime(p,10001,10002),p,System.Net.IPAddress.Parse("192.0.2.11")),"TUN_PEER_REQUIRED");
+});
+Test("tun25-encrypted-dns-via-selected-socks",()=>{
+    foreach(bool udp in new[]{true,false}){
+        var j=JsonNode.Parse(TunPlan29.Config(10002,udp))!;
+        var dns=j["dns"]!;
+        Check(dns["enableParallelQuery"]!.GetValue<bool>()&&dns["disableFallback"]==null);
+        Check(dns["servers"]!.AsArray().Select(v=>v!["address"]!.ToString()).SequenceEqual(new[]{"https://1.1.1.1/dns-query","https://1.0.0.1/dns-query"}));
+        var rules=j["routing"]!["rules"]!;
+        Check(rules[0]!["inboundTag"]![0]!.ToString()==dns["tag"]!.ToString()&&rules[0]!["outboundTag"]!.ToString()=="selected-tunnel");
+        Check(rules[1]!["port"]!.ToString()=="53"&&rules[1]!["outboundTag"]!.ToString()=="dns-query");
+    }
+});
 Test("vless-ws-distinct-host-sni", () => { var j = CoreLinks.Parse(link).Outbound; Check(j["streamSettings"]!["wsSettings"]!["headers"]!["Host"]!.GetValue<string>() == "ws.example.invalid"); Check(j["streamSettings"]!["tlsSettings"]!["serverName"]!.GetValue<string>() == "tls.example.invalid"); });
 Test("no-direct-fallback-no-udp-claim", () => { var j = JsonNode.Parse(CoreLinks.Runtime(Importer.Single(link), 10001, 10002))!; Check(j["outbounds"]!.AsArray().Count == 1); Check(!j["inbounds"]![1]!["settings"]!["udp"]!.GetValue<bool>()); });
 Test("duplicate-query-rejected", () => Reject(() => CoreLinks.Parse(link.Replace("#Example", "&type=tcp")), "INVALID_IMPORT"));

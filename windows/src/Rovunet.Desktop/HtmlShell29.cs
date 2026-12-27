@@ -44,17 +44,29 @@ public sealed partial class MainWindow
         }
         throw new TimeoutException("WebView2 first collection did not render");
     }
+    Task<CoreWebView2Environment?>? warmRenderer25;
+    static string RendererFolder25=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Rovunet","WebView2");
+    static async Task<CoreWebView2Environment?> PrepareRenderer25()
+    {
+        // Start on the UI dispatcher while WPF builds the first view. If the
+        // runtime is unavailable the regular startup path handles the fallback.
+        try { return await CoreWebView2Environment.CreateAsync(userDataFolder:RendererFolder25); }
+        catch { return null; }
+    }
     async Task StartHtml29()
     {
         if(!WantsHtml29||htmlStarting29||html29!=null||navigationShell==null)return;htmlStarting29=true;
         try{
-            string dataFolder=fixtureMode?Path.Combine(htmlFixtureFolder29??throw new InvalidOperationException(),"webview-data"):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Rovunet","WebView2");
+            string dataFolder=fixtureMode?Path.Combine(htmlFixtureFolder29??throw new InvalidOperationException(),"webview-data"):RendererFolder25;
             var native=navigationShell;native.Visibility=Visibility.Hidden;Content=null;htmlHost29=new Grid();htmlHost29.Children.Add(native);
             html29=new WebView2{DefaultBackgroundColor=System.Drawing.Color.FromArgb(255,23,36,55)};htmlHost29.Children.Add(html29);Content=htmlHost29;
             // A hung WebView runtime must not leave the entire client hidden.
             // Keep the native view usable if the renderer never starts.
             using var startup=new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            var environment=await CoreWebView2Environment.CreateAsync(userDataFolder:dataFolder).WaitAsync(startup.Token);
+            var pending=warmRenderer25;warmRenderer25=null;
+            var environment=pending==null?null:await pending.WaitAsync(startup.Token);
+            if(closing)return;
+            environment??=await CoreWebView2Environment.CreateAsync(userDataFolder:dataFolder).WaitAsync(startup.Token);
             if(closing)return;
             await html29.EnsureCoreWebView2Async(environment).WaitAsync(startup.Token);
             if(closing)return;

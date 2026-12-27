@@ -28,6 +28,8 @@ public sealed class AgentCommand
 public sealed class AgentReply
 {
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
+    public string? PinnedTunPeer {get;set;}
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
     public int ExtraEnginePid {get;set;}
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
     public int FreeEnginePid {get;set;}

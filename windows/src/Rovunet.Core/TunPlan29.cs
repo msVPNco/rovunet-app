@@ -141,7 +141,13 @@ public static class TunPlan29
         if(dnsProtection)tunSettings["dns"]=new JsonArray(Resolver4,Resolver6);
         var config=new JsonObject{
             ["log"]=new JsonObject{["loglevel"]="none"},
-            ["dns"]=new JsonObject{["tag"]="resolver",["disableFallback"]=true,["servers"]=new JsonArray("https://1.1.1.1/dns-query")},
+            // Both resolvers are HTTPS endpoints on the selected SOCKS outbound.
+            // No OS lookup of the DoH host, localhost resolver or direct fallback.
+            // With disableFallback and no domain rule Xray uses only server zero.
+            ["dns"]=new JsonObject{["tag"]="resolver",["enableParallelQuery"]=true,
+                ["servers"]=new JsonArray(
+                    new JsonObject{["address"]="https://1.1.1.1/dns-query",["timeoutMs"]=8000},
+                    new JsonObject{["address"]="https://1.0.0.1/dns-query",["timeoutMs"]=8000})},
             ["inbounds"]=new JsonArray(new JsonObject{["tag"]="system-tun",["protocol"]="tun",["settings"]=tunSettings}),
             ["outbounds"]=outbounds,
             ["routing"]=new JsonObject{["domainStrategy"]="AsIs",["rules"]=rules}
