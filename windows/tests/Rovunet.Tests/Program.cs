@@ -267,7 +267,9 @@ Test("tun25-encrypted-dns-via-selected-socks",()=>{
     foreach(bool udp in new[]{true,false}){
         var j=JsonNode.Parse(TunPlan29.Config(10002,udp))!;
         var dns=j["dns"]!;
-        Check(dns["enableParallelQuery"]!.GetValue<bool>()&&dns["disableFallback"]==null);
+        // Review 26: sequential DoH keeps a single keep-alive connection per
+        // lookup on a single-path tunnel; parallel DoH starved slow VLESS routes.
+        Check(!dns["enableParallelQuery"]!.GetValue<bool>()&&dns["disableFallback"]==null);
         Check(dns["servers"]!.AsArray().Select(v=>v!["address"]!.ToString()).SequenceEqual(new[]{"https://1.1.1.1/dns-query","https://1.0.0.1/dns-query"}));
         var rules=j["routing"]!["rules"]!;
         Check(rules[0]!["inboundTag"]![0]!.ToString()==dns["tag"]!.ToString()&&rules[0]!["outboundTag"]!.ToString()=="selected-tunnel");
@@ -612,6 +614,178 @@ Test("tun25-encrypted-first-lookup-leaves-fallback-budget",()=>{
 Test("https-slow-primary-reserves-existing-round-for-fallbacks",()=>{Check(HttpsProbePolicy.AttemptBudget(24000,3)==8000);Check(HttpsProbePolicy.AttemptBudget(16000,2)==8000);Check(HttpsProbePolicy.AttemptBudget(8000,1)==8000);Check(HttpsProbePolicy.AttemptBudget(24000,1)==24000);Check(HttpsProbePolicy.AttemptBudget(0,3)==1);});
 Test("local-ipv4-discovery-keeps-order-and-deduplicates-dual-stack",()=>{var values=LocalResolverPolicy36.SelectIpv4(new[]{"2001:db8::53","192.0.2.53","198.51.100.53","192.0.2.53","::","0.0.0.0","127.0.0.1"}.Select(System.Net.IPAddress.Parse));Check(values.SequenceEqual(new[]{"192.0.2.53:53","198.51.100.53:53"}));});
 Test("local-ipv4-discovery-does-not-invent-a-public-resolver",()=>{Check(LocalResolverPolicy36.SelectIpv4(new[]{System.Net.IPAddress.Parse("2001:db8::53")}).Length==0);Check(LocalResolverPolicy36.SelectIpv4(new[]{System.Net.IPAddress.Parse("192.0.2.53")}).Single()=="192.0.2.53:53");});
+
+// Review 26: the shared core now admits xray-native subscription envelopes
+// (rovunet:// slice and its xray wrapper), so the accurate test no longer runs
+// one isolated Agent per path for those routes. Helper/protected shapes stay out.
+Test("review26-shared-core-admits-native-xray-envelopes",()=>{
+    var raw=Importer.Single(link);
+    var wrapper=Fields();wrapper[1]="xray";wrapper[84]=B64(link);wrapper[2]="Wrapped";
+    var wrapped=Importer.Single(Native(wrapper));
+    var nativeWs=Fields();nativeWs[1]="vless";nativeWs[3]="example.invalid";nativeWs[62]=id;nativeWs[63]="tls";nativeWs[64]="ws";nativeWs[65]="/test";nativeWs[66]="ws.example.invalid";nativeWs[67]="443";nativeWs[2]="Native WS";nativeWs[68]=nativeWs[72]=nativeWs[73]=nativeWs[74]="0";nativeWs[77]="0";nativeWs[70]="0";
+    var vlessWs=Importer.Single(Native(nativeWs));
+    var helperWs=(string[])nativeWs.Clone();helperWs[68]="1";helperWs[69]="half";
+    var helper=Importer.Single(Native(helperWs));
+    var plainRaw="socks5://127.0.0.1:1080#Plain";
+    var plain=Importer.Single(plainRaw);
+    Check(raw.CanConnect&&wrapped.CanConnect&&vlessWs.CanConnect&&wrapped.Protocol=="VLESS WS"&&wrapped.Raw.StartsWith("rovunet://")&&vlessWs.Protocol=="VLESS WS"&&helper.Protocol=="VLESS WS"&&wrapped.BlockReason.Length==0&&vlessWs.BlockReason.Length==0);
+    Check(SharedProbePolicy18.Supports(raw)&&SharedProbePolicy18.Supports(wrapped)&&SharedProbePolicy18.Supports(vlessWs));
+    Check(!SharedProbePolicy18.Supports(helper)&&TransportPlan.UsesHelper(helper.Raw));
+    var socks=Importer.Single(Native(Fields()));Check((socks.Protocol is "SOCKS5" or "socks5")&&SharedProbePolicy18.Supports(socks));
+    // Sibling helper lane vs the shared core: same wire (VLESS WS with helper), never both at once.
+    Check(!SharedProbePolicy18.Supports(helper)&&TransportPlan.UsesHelper(helper.Raw));
+    var chain=Importer.Single(ChainProfiles.Create("Chain",new[]{raw,Importer.Single(sshFixture)}));
+    var fakeFree=new Profile{Raw=FreeRoutes08.Create("free-warp",""),Protocol="Aether · WARP",BlockReason="ENGINE_NOT_READY"};
+    var dead=new Profile{Raw=link,Protocol="VLESS WS",BlockReason="ENGINE_HASH_MISMATCH"};
+    Check(!SharedProbePolicy18.Supports(chain)&&!SharedProbePolicy18.Supports(fakeFree)&&!SharedProbePolicy18.Supports(dead));
+    // Classification is by protocol only, never by the untrusted Raw/fields of the stored profile.
+    var anytlsRaw="anytls://draft@server.example.invalid:443#AnyTLS";var mieruRaw="mierus://draft:draft@server.example.invalid?profile=Mieru&port=443&protocol=TCP#Mieru";var anytls=Importer.Single(anytlsRaw);var mieru=Importer.Single(mieruRaw);
+    var plainProfile=new Profile{Raw=plain.Raw,Protocol="SOCKS5"};
+    Check(ProbeLane18.Engines(plainProfile).Length==0&&ProbeLane18.Engines(Importer.Single(sshFixture)).Length==0&&ProbeLane18.Engines(Importer.Single(FakeDns("dnstt"))).Length==0&&ProbeLane18.Engines(fakeFree).Length==0);
+    Check(!ProbeLane18.Parallel(plainProfile)&&!ProbeLane18.Parallel(Importer.Single(sshFixture))&&!ProbeLane18.Parallel(fakeFree));
+    var awg=new Profile{Raw=anytlsRaw,Protocol="AmneziaWG"};var anytlsEngine=ProbeLane18.Engines(anytls).ToArray();var mieruEngine=ProbeLane18.Engines(mieru).ToArray();var awgEngine=ProbeLane18.Engines(awg).ToArray();
+    Check(anytlsEngine.SequenceEqual(new[]{"extra"})&&mieruEngine.SequenceEqual(new[]{"extra"})&&awgEngine.SequenceEqual(new[]{"awg"})&&ProbeLane18.Parallel(anytls)&&ProbeLane18.Parallel(mieru)&&ProbeLane18.Parallel(awg));
+    // Helper instance key is per probe process (route fingerprint), not the whole engine:
+    // every isolated probe Agent starts its own helper with an OS-assigned loopback port,
+    // a random credential and a private temp home (Runtime.cs; native/*/main.go), and
+    // none of them uses a fixed port, a named mutex or a TUN adapter.
+    var otherAnyTls=Importer.Single("anytls://draft@other.example.invalid:443#Other");
+    string[] r3=ProbeLane18.Resources(anytls);string[] r4=ProbeLane18.Resources(otherAnyTls);
+    Check(r3.SequenceEqual(new[]{"engine:extra:"+Importer.Fingerprint(anytls.Raw)})&&!r3.Intersect(r4).Any());
+    Check(ProbeLane18.Resources(Importer.Single(anytlsRaw)).SequenceEqual(r3));
+    var duplicate=new Profile{Raw=anytls.Raw,Protocol=anytls.Protocol,Id="copy"};
+    Check(ProbeLane18.Resources(duplicate).SequenceEqual(r3));
+    var donor1=new Profile{Id="d1",Raw=plain.Raw,FreeDonation="donor-A"};var donor2=new Profile{Id="d2",Raw=anytlsRaw,Protocol="AnyTLS",FreeDonation="donor-A"};
+    Check(ProbeLane18.Resources(donor1).SequenceEqual(new[]{"donor:donor-A"}));
+    Check(ProbeLane18.Resources(donor2).Contains("donor:donor-A")&&ProbeLane18.Resources(donor2).Any(k=>k.StartsWith("engine:extra:"))&&ProbeLane18.Resources(donor2).Length==2);
+});
+// Review 26 R2: the queue test above compared p.Raw with a set that stored p.Id, so
+// it stayed green even when two rows ran together. This version tracks the Profile
+// reference (not a copyable string field), synchronizes with explicit signals and
+// includes an in-test negative control: the same scenario with a pass-through key
+// function must be observed as overlapping, so the assertion cannot pass vacuously.
+Test("review26-queue-resource-keys-serialize-shared-helper",()=>{
+    async Task<(bool clean,bool bStartedEarly,bool cStarted,int peak,int overlap)> Scenario(Func<Profile,string[]> keys,int limit){
+        var blockA=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var startedB=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var startedC=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var holds=new Dictionary<string,Profile>();
+        int active=0,peak=0,overlap=0;
+        Profile[] rows=[new Profile{Id="row-a",Name="a",Raw="raw-key"},new Profile{Id="row-b",Name="b",Raw="raw-key"},new Profile{Id="row-c",Name="c",Raw=""},new Profile{Id="row-d",Name="d",Raw=""}];
+        var work=ProbeQueue26.Run(rows,limit,async p=>{
+            var own=keys(p);
+            lock(holds){
+                foreach(var k in own){if(holds.TryGetValue(k,out var owner)&&!ReferenceEquals(owner,p))overlap++;holds[k]=p;}
+                active++;peak=Math.Max(peak,active);
+            }
+            if(p.Name=="a"){await blockA.Task;}
+            if(p.Name=="b")startedB.TrySetResult();
+            if(p.Name=="c")startedC.TrySetResult();
+            await Task.Yield();
+            lock(holds){active--;foreach(var k in own)if(holds.TryGetValue(k,out var owner)&&ReferenceEquals(owner,p))holds.Remove(k);}
+        },CancellationToken.None,keys);
+        // b must not start while a is still holding the shared key.
+        var early=await Task.WhenAny(startedB.Task,Task.Delay(400));
+        bool bStartedEarly=ReferenceEquals(early,startedB.Task);
+        // an unrelated route (c) must make progress while a is blocked.
+        bool cStarted=ReferenceEquals(await Task.WhenAny(startedC.Task,Task.Delay(2000)),startedC.Task);
+        blockA.TrySetResult();
+        await work.WaitAsync(TimeSpan.FromSeconds(10));
+        return (!bStartedEarly&&cStarted, bStartedEarly, cStarted, peak, overlap);
+    }
+    async Task Verify(){
+        // rows a/b share the key "raw-key"; c/d carry no key.
+        var healthy=await Scenario(p=>p.Raw.Length==0?[]:new[]{p.Raw},3);
+        Check(healthy.clean&&healthy.overlap==0&&healthy.peak>=2&&healthy.peak<=3);
+        // Negative control: without resource keys the same rows do overlap (b starts
+        // before a releases), so the healthy result above cannot pass vacuously.
+        var broken=await Scenario(_=>[],3);
+        Check(!broken.clean&&broken.bStartedEarly);
+        Console.WriteLine("review26-queue: healthy peak="+healthy.peak+" overlap="+healthy.overlap+" bStartedEarly="+healthy.bStartedEarly+" cProgressed="+healthy.cStarted+"; negative-control(no keys) bStartedEarly="+broken.bStartedEarly+" overlap="+broken.overlap);
+        // Donor key still serializes routes that carry no other resource key.
+        var donors=new[]{new Profile{Name="0",FreeDonation="A"},new Profile{Name="1",FreeDonation="A"},new Profile{Name="2",FreeDonation="B"}}.ToArray();
+        var gate=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var startedGate=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var startedOther=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var activeDonors=new HashSet<string>();int donorOverlap=0;var seenDonors=new List<string>();var lockDonors=new object();
+        var run=ProbeQueue26.Run(donors,3,async p=>{
+            lock(lockDonors){seenDonors.Add(p.Name);if(!activeDonors.Add(p.FreeDonation))donorOverlap++;}
+            if(p.Name=="0")await gate.Task;
+            if(p.Name=="1")startedGate.TrySetResult();
+            if(p.Name=="2")startedOther.TrySetResult();
+            await Task.Yield();
+            lock(lockDonors)activeDonors.Remove(p.FreeDonation);
+        },CancellationToken.None,p=>string.IsNullOrEmpty(p.FreeDonation)?[]:[p.FreeDonation]);
+        bool donorSerialized=!ReferenceEquals(await Task.WhenAny(startedGate.Task,Task.Delay(400)),startedGate.Task)&&ReferenceEquals(await Task.WhenAny(startedOther.Task,Task.Delay(2000)),startedOther.Task);
+        gate.TrySetResult();await run.WaitAsync(TimeSpan.FromSeconds(10));
+        // Start order: donor A's first route (0), then donor B (2), and donor A's second (1) only after 0 releases.
+        Check(donorSerialized&&donorOverlap==0&&seenDonors.SequenceEqual(new[]{"0","2","1"}));
+    }
+    Verify().GetAwaiter().GetResult();
+});
+// Review 26 R2: the collection test retries a failed route once with an isolated Agent.
+// Both rounds must use the same resource keys (ProbeLane18.Resources); this test
+// drives two rounds through ProbeQueue26 with two routes of the same helper instance
+// (duplicate AnyTLS raw, no donor) and an unrelated plain route (d) that all fail
+// their first attempt and are retried. The donor key alone would not serialize a/b,
+// so the retry round must pass the engine key too.
+Test("review26-queue-retry-round-keeps-resource-exclusion",()=>{
+    async Task Verify(){
+        const string anytlsRaw="anytls://draft@retry.example.invalid:443#Retry";
+        var a=new Profile{Id="ra",Name="a",Raw=anytlsRaw,Protocol="AnyTLS"};
+        var b=new Profile{Id="rb",Name="b",Raw=anytlsRaw,Protocol="AnyTLS"};
+        var c=new Profile{Id="rc",Name="c",Raw="socks5://127.0.0.1:1080#C",Protocol="SOCKS5"};
+        var d=new Profile{Id="rd",Name="d",Raw="socks5://127.0.0.1:1081#D",Protocol="SOCKS5"};
+        Check(ProbeLane18.Resources(a).Length==1&&ProbeLane18.Resources(a)[0].StartsWith("engine:extra:")&&ProbeLane18.Resources(a).SequenceEqual(ProbeLane18.Resources(b))&&ProbeLane18.Resources(c).Length==0);
+        var holds=new Dictionary<string,Profile>();int overlap=0,active=0,peak=0;
+        var attempts=new Dictionary<string,int>();
+        var events=new List<string>();
+        var gate1=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gate2=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var startedB1=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finishedA1=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var startedB2=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finishedA2=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var doneC1=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var doneD2=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task<bool> Body(Profile p){
+            int round;lock(holds){round=attempts.TryGetValue(p.Id,out var n)?n:0;attempts[p.Id]=round+1;events.Add("start"+round+":"+p.Name);}
+            var own=ProbeLane18.Resources(p);
+            lock(holds){foreach(var k in own){if(holds.TryGetValue(k,out var owner)&&!ReferenceEquals(owner,p))overlap++;holds[k]=p;}active++;peak=Math.Max(peak,active);}
+            try{
+                if(round==0){
+                    if(p.Name=="a")await gate1.Task;
+                    if(p.Name=="b")startedB1.TrySetResult();
+                    if(p.Name=="c")doneC1.TrySetResult();
+                    return p.Name=="c";   // only c passes the first pass
+                }
+                if(p.Name=="a")await gate2.Task;
+                if(p.Name=="b")startedB2.TrySetResult();
+                if(p.Name=="d")doneD2.TrySetResult();
+                return true;
+            }finally{
+                lock(holds){active--;foreach(var k in own)if(holds.TryGetValue(k,out var owner)&&ReferenceEquals(owner,p))holds.Remove(k);events.Add("end"+round+":"+p.Name);if(round==0&&p.Name=="a")finishedA1.TrySetResult();if(round==1&&p.Name=="a")finishedA2.TrySetResult();}
+            }
+        }
+        var first=ProbeQueue26.Run(new[]{a,b,c,d},3,Body,CancellationToken.None,ProbeLane18.Resources);
+        // Round 1: b waits for donor-A's a; c (independent) passes while a is blocked.
+        bool bHeld1=!ReferenceEquals(await Task.WhenAny(startedB1.Task,Task.Delay(400)),startedB1.Task);
+        bool cPassed=ReferenceEquals(await Task.WhenAny(doneC1.Task,Task.Delay(2000)),doneC1.Task);
+        gate1.TrySetResult();await first.WaitAsync(TimeSpan.FromSeconds(10));
+        var retry=new[]{a,b,d};   // c passed; a, b, d failed their first attempt
+        var second=ProbeQueue26.Run(retry,3,Body,CancellationToken.None,ProbeLane18.Resources);
+        bool bHeld2=!ReferenceEquals(await Task.WhenAny(startedB2.Task,Task.Delay(400)),startedB2.Task);
+        bool dPassed=ReferenceEquals(await Task.WhenAny(doneD2.Task,Task.Delay(2000)),doneD2.Task);
+        gate2.TrySetResult();await second.WaitAsync(TimeSpan.FromSeconds(10));
+        bool order1=events.IndexOf("end0:a")>=0&&events.IndexOf("start0:b")>events.IndexOf("end0:a");
+        bool order2=events.IndexOf("end1:a")>=0&&events.IndexOf("start1:b")>events.IndexOf("end1:a");
+        Console.WriteLine("review26-retry: overlap="+overlap+" peak="+peak+" bHeld1="+bHeld1+" bHeld2="+bHeld2+" cProgressed1="+cPassed+" dProgressed2="+dPassed+" attempts="+string.Join(",",attempts.OrderBy(x=>x.Key).Select(x=>x.Key+":"+x.Value)));
+        Check(bHeld1&&bHeld2&&cPassed&&dPassed&&overlap==0&&order1&&order2);
+        Check(attempts["ra"]==2&&attempts["rb"]==2&&attempts["rd"]==2&&attempts["rc"]==1);
+    }
+    Verify().GetAwaiter().GetResult();
+});
+
 foreach(var (name,test) in ExtraCases.All())Test(name,test);
 foreach(var (name,test) in Review21Cases.All())Test(name,test);
 foreach(var (name,test) in Maintenance28Cases.All())Test(name,test);

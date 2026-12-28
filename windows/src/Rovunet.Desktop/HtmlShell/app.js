@@ -410,7 +410,26 @@
     // Touching the card makes it the visible choice and opens it; the chevron
     // button only expands, so opening another group keeps the current choice.
     label.addEventListener('click',()=>send('select-group',group.id));top.append(label);
-    const actions=el('div','actions');const toggle=button(group.open?data.strings.HIDE_PATHS:data.strings.SHOW_PATHS,()=>send('toggle',group.id),group.open?'up':'down');toggle.setAttribute('aria-expanded',String(group.open));const test=button(group.running?data.strings.STOP_TEST:data.strings.QUICK_PING,()=>send(group.running?'stop':'ping',group.id),group.running?'stop':'speed','test-button');test.dataset.test='quick-ping';test.dataset.state=group.running?'stop':'ping';test.disabled=group.stopping||(!group.running&&!group.testEnabled);test.setAttribute('aria-busy',String(group.running));const power=button(group.powerLabel||data.strings.CONNECT,()=>send('group-power',group.id),'power','group-power'+(group.active?' connected':''));power.disabled=group.powerEnabled===false;const more=button(data.strings.MORE,()=>send('group-menu',group.id),'more');actions.append(test,toggle,power,more);top.append(actions);head.append(top);
+    const actions=el('div','actions');
+    const toggle=button(group.open?data.strings.HIDE_PATHS:data.strings.SHOW_PATHS,
+      ()=>send('toggle',group.id),group.open?'up':'down');
+    toggle.setAttribute('aria-expanded',String(group.open));
+    // The card can outlive multiple model snapshots. Use the same state
+    // patchProbeGroup uses for the icon and the accessible label.
+    const test=button(group.running?data.strings.STOP_TEST:data.strings.QUICK_PING,
+      event=>send(event.currentTarget.dataset.state==='stop'?'stop':'ping',group.id),
+      group.running?'stop':'speed','test-button');
+    test.dataset.test='quick-ping';
+    test.dataset.state=group.running?'stop':'ping';
+    test.disabled=group.stopping||(!group.running&&!group.testEnabled);
+    test.setAttribute('aria-busy',String(group.running));
+    const power=button(group.powerLabel||data.strings.CONNECT,
+      ()=>send('group-power',group.id),'power','group-power'+(group.active?' connected':''));
+    power.disabled=group.powerEnabled===false;
+    const more=button(data.strings.MORE,()=>send('group-menu',group.id),'more');
+    actions.append(test,toggle,power,more);
+    top.append(actions);
+    head.append(top);
     if(group.activity){const activity=roll(group.activity.text,'collection-activity');activity.setAttribute('role','status');activity.setAttribute('aria-live','polite');activity.dataset.busy=String(group.activity.running);activity.style.color=group.activity.color;head.append(activity);}else if(group.status)head.append(roll(group.status,'collection-status'));
     // Usage and remaining time belong on the card itself, not only after it is
     // opened; Android shows them on the collapsed collection too.
@@ -503,7 +522,12 @@
       if(data.hero.name)labels.append(roll(data.hero.name,'hero-name'));
       const detail=roll(data.hero.detail,'hero-detail');detail.style.color=data.hero.detailColor;labels.append(detail);
       result.append(labels);
-      const frame=el('div','power-frame');frame.append(connectionPower(data));result.append(frame);
+      // Review 26: the two actions sit stacked beside the status card (add on
+      // top, connect below), like the approved macOS design's dock. The card
+      // itself stays compact and the actions never overlap its text.
+      const dock=el('div','dock-actions'),frame=el('div','power-frame');
+      const add=button(data.strings.ADD,()=>send('add'),'plus','add');add.disabled=data.busy;dock.append(add);
+      frame.append(connectionPower(data));dock.append(frame);result.append(dock);
     }else{
       const title=roll(data.footer.title,'footer-status');title.style.color=data.footer.color;result.append(title,roll(data.footer.detail,'muted'));
     }
@@ -664,7 +688,7 @@
       if(data.searchOpen){const query=el('input','query');query.value=data.query;query.placeholder=data.strings.SEARCH;query.dataset.field='query';query.addEventListener('input',()=>send('query','',query.value));query.addEventListener('keydown',event=>{if(event.key==='Enter')send('search');});content.append(query);}
       const home=el('div','home-scroll');
       if(!data.searchOpen){const free=button(data.strings.ROVUNET_FREE_GET,()=>send('free-sources'),'shield','free-entry');free.append(el('span','',data.strings.ROVUNET_FREE_GET),icon('down'));free.disabled=data.busy;home.append(free);}
-      data.groups.forEach(group=>home.append(collection(group,data)));if(!data.groups.length){const empty=el('div','empty');empty.append(el('h2','',data.emptyTitle),el('small','',data.emptyHint));home.append(empty);}content.append(home);const add=button(data.strings.ADD,()=>send('add'),'plus','add');add.disabled=data.busy;content.append(add);
+      data.groups.forEach(group=>home.append(collection(group,data)));if(!data.groups.length){const empty=el('div','empty');empty.append(el('h2','',data.emptyTitle),el('small','',data.emptyHint));home.append(empty);}content.append(home);
     }
     content.append(footer(data));
     if(data.depth)work.append(content);

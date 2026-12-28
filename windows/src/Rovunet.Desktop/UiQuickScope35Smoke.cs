@@ -15,8 +15,44 @@ public sealed partial class MainWindow
         var checks=new Dictionary<string,bool>();int accepted=0,received=0,pointers=0,saves=0;string phase="start",folder=Path.GetDirectoryName(report)!;Directory.CreateDirectory(folder);var proxyBefore=new WinInetProxy().Read();
         using var lifetime=new CancellationTokenSource();using var listener=new TcpListener(IPAddress.Loopback,0);listener.Start();int port=((IPEndPoint)listener.LocalEndpoint).Port;
         var server=Task.Run(async()=>{try{while(!lifetime.IsCancellationRequested){using var socket=await listener.AcceptTcpClientAsync(lifetime.Token);Interlocked.Increment(ref accepted);var bytes=new byte[32];int count=await socket.GetStream().ReadAsync(bytes,lifetime.Token);Interlocked.Add(ref received,count);}}catch(OperationCanceledException){}catch(SocketException){}});
-        async Task<bool> Wait(string expression){for(int i=0;i<160;i++){if(htmlReady29&&await html29!.CoreWebView2.ExecuteScriptAsync("Boolean("+expression+")").WaitAsync(TimeSpan.FromSeconds(4))=="true")return true;await Task.Delay(25);}return false;}
-        async Task Click(string selector){if(!await Wait("document.querySelector("+JsonSerializer.Serialize(selector)+")"))throw new InvalidOperationException("Missing quick test control");await html29!.CoreWebView2.ExecuteScriptAsync("document.querySelector("+JsonSerializer.Serialize(selector)+").scrollIntoView({block:'center'})");await Task.Delay(40);using var point=JsonDocument.Parse(await html29.CoreWebView2.ExecuteScriptAsync("(()=>{const b=document.querySelector("+JsonSerializer.Serialize(selector)+"),r=b.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;return{x,y,hit:b.contains(document.elementFromPoint(x,y)),disabled:b.disabled}})()"));var p=point.RootElement;if(!p.GetProperty("hit").GetBoolean()||p.GetProperty("disabled").GetBoolean())throw new InvalidOperationException("Quick test control unavailable");foreach(string type in new[]{"mousePressed","mouseReleased"})await html29.CoreWebView2.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",JsonSerializer.Serialize(new{type,x=p.GetProperty("x").GetDouble(),y=p.GetProperty("y").GetDouble(),button="left",clickCount=1}));pointers++;}
+        async Task<bool> Wait(string expression)
+        {
+            var ready = System.Diagnostics.Stopwatch.StartNew();
+            while (ready.Elapsed < TimeSpan.FromSeconds(8))
+            {
+                if (htmlReady29 && await html29!.CoreWebView2.ExecuteScriptAsync("Boolean("+expression+")")
+                    .WaitAsync(TimeSpan.FromSeconds(4)) == "true")
+                    return true;
+                await Task.Delay(25);
+            }
+            return false;
+        }
+        async Task Click(string selector)
+        {
+            string query = "document.querySelector(" + JsonSerializer.Serialize(selector) + ")";
+            if (!await Wait(query + " && !" + query + ".disabled"))
+            {
+                string state = htmlReady29 ? await html29!.CoreWebView2.ExecuteScriptAsync(
+                    "Array.from(document.querySelectorAll('.collection .test-button'),b=>({group:b.closest('[data-group]')?.dataset.group,state:b.dataset.state,disabled:b.disabled}))")
+                    .WaitAsync(TimeSpan.FromSeconds(4)) : "renderer not ready";
+                throw new InvalidOperationException($"Quick test control unavailable: {selector}; observed {state}");
+            }
+            var web = html29!.CoreWebView2;
+            await web.ExecuteScriptAsync(query + ".scrollIntoView({block:'center',behavior:'instant'})").WaitAsync(TimeSpan.FromSeconds(4));
+            await Task.Delay(40);
+            using var point = JsonDocument.Parse(await web.ExecuteScriptAsync(
+                "(()=>{const b="+query+",r=b.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;return{x,y,hit:b.contains(document.elementFromPoint(x,y)),disabled:b.disabled}})()")
+                .WaitAsync(TimeSpan.FromSeconds(4)));
+            var p = point.RootElement;
+            if (!p.GetProperty("hit").GetBoolean() || p.GetProperty("disabled").GetBoolean())
+                throw new InvalidOperationException("Quick test control is not reachable by pointer");
+            foreach (string type in new[] { "mousePressed", "mouseReleased" })
+                await web.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent", JsonSerializer.Serialize(new
+                {
+                    type, x=p.GetProperty("x").GetDouble(), y=p.GetProperty("y").GetDouble(), button="left", clickCount=1
+                })).WaitAsync(TimeSpan.FromSeconds(4));
+            pointers++;
+        }
         try{
             storeSaveFixture28=()=>saves++;
             var direct=Enumerable.Range(1,20).Select(i=>Importer.Single("socks5://127.0.0.1:"+port+"#Direct-"+i)).ToArray();
@@ -54,7 +90,26 @@ public sealed partial class MainWindow
             var hy=Importer.Single("hy2://fixture@server.example.invalid:443#Stop-fixture");hy.CollectionId="quickscope35";hy.CollectionName="Quick scope";data.Profiles=data.Profiles.Where(p=>p!=direct[0]).Prepend(hy).ToList();data.SelectedId=hy.Id;Build();
             var ready=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);handshakeFixture30=async(_,plan,stop)=>{ready.TrySetResult();await Task.Delay(Timeout.Infinite,stop);return new(false,0,"CANCELLED",plan.Mechanism);};
             phase="pointer-start-stop";await Click(".collection .test-button[data-state='ping']");await ready.Task.WaitAsync(TimeSpan.FromSeconds(5));checks["single_pointer_click_starts_quick_test_with_stop_state"]=await Wait("document.querySelector('.collection .test-button[data-state=\"stop\"]')?.getAttribute('aria-busy')==='true'");
-            await Click(".collection .test-button[data-state='stop']");await collectionTask!.WaitAsync(TimeSpan.FromSeconds(5));checks["stop_pointer_cancels_without_starting_dns_or_https"]=collectionRuns["quickscope35"].Cancelled&&!collectionRuns["quickscope35"].Running&&dns.All(p=>!data.PingMeasurements.ContainsKey(p.Id))&&data.Measurements.Count==0;
+            // A full model refresh can keep the live card. Exercise Stop and
+            // the following Start on that same button, after the refresh.
+            const string quickButton = "document.querySelector('[data-group=quickscope35] .test-button')";
+            await html29!.CoreWebView2.ExecuteScriptAsync("window.quickButton35="+quickButton).WaitAsync(TimeSpan.FromSeconds(4));
+            htmlLastModel29 = "";
+            QueueHtml29();
+            await Idle18();
+            checks["refresh_preserves_running_quick_button"]=await Wait(quickButton+"===window.quickButton35&&"+quickButton+"?.dataset.state==='stop'");
+            phase = "pointer-stop";
+            await Click(".collection .test-button[data-state='stop']");
+            await collectionTask!.WaitAsync(TimeSpan.FromSeconds(5));
+            checks["stop_pointer_cancels_without_starting_dns_or_https"]=collectionRuns["quickscope35"].Cancelled&&!collectionRuns["quickscope35"].Running&&dns.All(p=>!data.PingMeasurements.ContainsKey(p.Id))&&data.Measurements.Count==0;
+
+            phase = "pointer-restart";
+            ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            await Click(".collection .test-button[data-state='ping']");
+            await ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            checks["same_control_restarts_after_stop"]=await Wait(quickButton+"===window.quickButton35&&"+quickButton+"?.dataset.state==='stop'");
+            await Click(".collection .test-button[data-state='stop']");
+            await collectionTask!.WaitAsync(TimeSpan.FromSeconds(5));
             phase = "isolated_probe_row_update";
             var sibling = Importer.Single("hy2://fixture@server.example.invalid:444#Sibling");
             sibling.CollectionId = hy.CollectionId;

@@ -103,7 +103,7 @@ public sealed partial class MainWindow
             liveMeasurements.ExceptWith(job.ScopeIds);
         }
         foreach(var p in plan.Direct)job.Pending[p.Id]="GROUP_WAIT_DIRECT";foreach(var p in plan.Dns)job.Pending[p.Id]="GROUP_WAIT_DNS";
-        testStop=new();var token=testStop.Token;RefreshCards();
+        testStop=new();var thisStop=testStop;var token=thisStop.Token;RefreshCards();
         try{
             string url=tcp?"":SubscriptionUrls.Validate(data.LatencyUrl).AbsoluteUri;
             await Run(async()=>{
@@ -155,32 +155,53 @@ public sealed partial class MainWindow
                     p.Protocol is "VMess" or "Trojan" or "Shadowsocks" or "SOCKS5";
                 bool ParallelProbe(Profile p)=>!probeBenchmarkSequential&&SupportsParallelProbe(p);
                 if(shared){
-                    // Slow/helper/DNS paths remain barriers, with original trust and timeout rules.
+                    // Xray-native routes (raw links and native subscription envelopes) share one
+                    // core per bounded batch. Helper/trust routes that cannot use the shared
+                    // builder keep their isolated Agents, in captured order, with at most
+                    // ProbeLane18.ParallelLimit concurrent and no shared helper instance.
+                    // DNS tunnels and Free providers stay on the original sequential lane.
                     int limit=Math.Clamp(Environment.ProcessorCount*2,8,SharedProbe18.Limit);
+                    // Isolated routes that are safe to overlap (plain HTTP proxy into xray,
+                    // or per-profile helper pairs) are collected only while adjacent in the
+                    // captured order; every other route (DNS, Free, Slip, Naive, SSH combo,
+                    // tor, first-lane legacy) is a barrier with unchanged sequential behavior.
+                    var lane=new List<Profile>();
+                    async Task FlushLane(){
+                        if(lane.Count==0)return;var batchLane=lane.ToArray();lane.Clear();
+                        await ProbeQueue26.Run(batchLane,ProbeLane18.ParallelLimit,p=>Test(p,attempts==1),token,ProbeLane18.Resources);
+                    }
                     foreach(var batch in CollectionProbePlan.DirectBatches(plan.Direct,SharedProbe18.Supports,limit)){
                         if(token.IsCancellationRequested)break;
-                        if(batch.Length==1){await Test(batch[0]);continue;}
+                        if(batch.Length==1){
+                            var single=batch[0];
+                            if(!SharedProbe18.Supports(single)&&ProbeLane18.Parallel(single)){lane.Add(single);continue;}
+                            await FlushLane();await Test(single);continue;
+                        }
+                        await FlushLane();
                         SharedProbe18? groupCore=null;
                         try{groupCore=await Task.Run(()=>SharedProbe18.Start(batch,token),token);}
                         catch(OperationCanceledException) when(token.IsCancellationRequested){break;}
                         catch(Exception){if(token.IsCancellationRequested)break;}
                         if(groupCore==null){
                             // A startup/configuration failure must not mark every member dead.
-                            await ProbeQueue26.Run(batch,3,p=>Test(p,attempts==1),token);
+                            // The fallback runs isolated Agents, so it keeps the same resource
+                            // keys (doubled routes may share a Free donation or helper instance).
+                            await ProbeQueue26.Run(batch,3,p=>Test(p,attempts==1),token,ProbeLane18.Resources);
                             continue;
                         }
                         await using(groupCore){
                             job.SharedCores++;
-                            await ProbeQueue26.Run(batch,limit,p=>Test(p,attempts==1,groupCore),token);
+                            await ProbeQueue26.Run(batch,limit,p=>Test(p,attempts==1,groupCore),token,ProbeLane18.Resources);
                         }
                     }
+                    await FlushLane();
                 }else{
                 foreach(var batch in CollectionProbePlan.DirectBatches(plan.Direct,ParallelProbe,3)){
                     if(token.IsCancellationRequested)break;
                     // A serial-only path is a barrier. Start each contiguous batch
                     // in the captured order, with at most three parallel agents.
                     if(batch.Length==1&&!ParallelProbe(batch[0]))await Test(batch[0]);
-                    else await ProbeQueue26.Run(batch,3,p=>Test(p,attempts==1),token);
+                    else await ProbeQueue26.Run(batch,3,p=>Test(p,attempts==1),token,ProbeLane18.Resources);
                 }
                 }
                 // Recheck every unconfirmed shared route with its independent
@@ -189,12 +210,14 @@ public sealed partial class MainWindow
                 var retryMembers=plan.Direct.Where(p=>retry.Contains(p.Id)).ToArray();
                 if(retryMembers.Length>0&&!token.IsCancellationRequested){
                     job.Phase="GROUP_RETRY";job.RetryTotal=job.Awaiting;
-                    foreach(var batch in CollectionProbePlan.DirectBatches(retryMembers,SupportsParallelProbe,retryMembers.Length)){
+                    foreach(var batch in CollectionProbePlan.DirectBatches(retryMembers,shared?p=>SharedProbe18.Supports(p)||ProbeLane18.Parallel(p):SupportsParallelProbe,retryMembers.Length)){
                         if(token.IsCancellationRequested)break;
+                        // Retry always runs the isolated Agent; it must honour the same
+                        // exclusive resources as the first pass (donor, helper instance).
                         await ProbeQueue26.Run(batch,shared?3:1,p=>{
                             job.SequentialRetries++;
                             return Test(p);
-                        },token);
+                        },token,ProbeLane18.Resources);
                     }
                 }
                 if(plan.NeedsDns(token.IsCancellationRequested,job.Passed)){
@@ -206,7 +229,9 @@ public sealed partial class MainWindow
         finally{
             job.Cancelled=token.IsCancellationRequested;job.Running=false;job.Current="";
             foreach(var id in job.Pending.Where(x=>x.Value!="GROUP_DNS_SKIPPED").Select(x=>x.Key).ToArray())job.Pending[id]=job.Cancelled?"CANCELLED":job.Error.Length>0?job.Error:"GROUP_NOT_TESTED";
-            testStop.Dispose();testStop=null;
+            // Release this run's token (even after a fast stop + restart replaced the
+            // shared field) but only clear the shared state while this run still owns it.
+            thisStop.Dispose();if(ReferenceEquals(testStop,thisStop))testStop=null;
             if(!job.Cancelled){var order=CollectionProbePlan.DisplayOrder(members,PassedTimes(job));var ids=members.Select(p=>p.Id).ToHashSet();int next=0;data.Profiles=data.Profiles.Select(p=>ids.Contains(p.Id)?order[next++]:p).ToList();}
             try{Save();}catch{job.Error="SAVE_FAILED";}job.FinishedAt30=DateTimeOffset.UtcNow;BuildCards();RefreshCards();
         }

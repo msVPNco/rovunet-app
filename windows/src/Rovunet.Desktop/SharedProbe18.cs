@@ -19,14 +19,12 @@ internal sealed class SharedProbe18 : IAsyncDisposable
     readonly Dictionary<string,(int Port,string User,string Password)> listeners = [];
     Process? core;
     ProcessJob? job;
-    internal static bool Supports(Profile p)
-    {
-        if(!new[]{"vless://","vmess://","trojan://","ss://","socks5://"}.Any(s=>p.Raw.StartsWith(s,StringComparison.OrdinalIgnoreCase)))return false;
-        try{
-            var parsed=Importer.Single(p.Raw);
-            return parsed.CanConnect && (parsed.Protocol.StartsWith("VLESS ",StringComparison.Ordinal) || parsed.Protocol is "VMess" or "Trojan" or "Shadowsocks" or "SOCKS5") && !TransportPlan.UsesHelper(parsed.Raw) && !TransportPlan.UsesNaive(parsed.Raw);
-        }catch(SafeError){return false;}
-    }
+    // The shared core runs exactly the canonical single-profile runtime builder.
+    // Native subscription envelopes (rovunet:// slice, including the xray wrapper)
+    // unwrap through the same importer, so xray-native routes can share one core
+    // instead of starting an isolated Agent per path. Helper engines, DNS tunnels,
+    // chains, Free providers, Naive and Slip remain on the isolated-Agent lane.
+    internal static bool Supports(Profile p)=>SharedProbePolicy18.Supports(p);
     internal static async Task<SharedProbe18> Start(Profile[] profiles,CancellationToken stop)
     {
         var owned=new SharedProbe18();

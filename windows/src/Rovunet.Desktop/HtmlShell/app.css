@@ -378,3 +378,73 @@ body[data-theme=contrast]{
 .donation-title .country-flag{width:18px;height:13px;object-fit:contain}
 .donation-stamp{opacity:.82;font-size:11px}
 .donation-usage progress{display:block;width:100%;height:4px;margin:4px 0;accent-color:var(--accent)}
+
+/* Review 26 — the two home actions (add and connect) sit stacked beside the
+   status card instead of floating over it; the card keeps its compact,
+   fully readable rows. Mirrors the approved macOS dock layout. */
+.home-split .footer.connection-dock{
+ grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto auto;
+ gap:2px 10px;min-height:84px;padding:8px 10px 7px
+}
+.dock-actions{grid-column:2;grid-row:1/4;align-self:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.home-split .connection-dock .dock-actions .add{position:static;inset:auto;width:46px;height:46px;min-height:46px;border-radius:14px;padding:0;display:grid;place-items:center;background:var(--control);color:var(--accent);border:1px solid var(--control-border);box-shadow:none}
+.home-split .connection-dock .dock-actions .add:not(:disabled):hover,.home-split .connection-dock .dock-actions .add:not(:disabled):active{background:var(--high);border-color:var(--accent);filter:none;transform:none}
+.home-split .connection-dock .dock-actions .add svg{width:22px;height:22px}
+.connection-dock .dock-actions .power-frame{grid-column:auto;grid-row:auto;align-self:center;width:46px;height:46px}
+.connection-dock .dock-actions .power{border-radius:14px}
+.connection-dock .dock-actions .power svg{width:22px;height:22px}
+.dock-title>svg{width:17px;height:17px}
+.dock-title .hero-title{font-size:15px;line-height:20px}
+.connection-dock .hero-name,.connection-dock .hero-detail{font-size:11.5px;line-height:15px}
+.connection-dock .footer-traffic{font-size:10px;line-height:14px;margin-top:1px}
+.connection-dock .app-version{font-size:10px;line-height:13px}
+.connection-dock .footer-note{font-size:11px;line-height:14px}
+.home-split .home-scroll{margin-bottom:0;padding-bottom:10px}
+/* Review 26 R2 (live): the stacked + / power pair stays beside the status card
+   at every width, as in the approved macOS dock; the wide-only monitor panel
+   no longer carries a second power control. */
+@media(min-width:800px){
+ .home-split .footer.connection-dock{grid-template-columns:minmax(0,1fr) auto}
+ .connection-dock .dock-actions .power-frame{display:block}
+ .home-split .monitor .monitor-power{display:none}
+}
+
+/* Review 26 — internal pages (menus, profile editors, DNS resolver forms)
+   use the macOS design template: a flat surface appbar, outlined transparent
+   fields, grouped settings surfaces with inset hairline rows and accent
+   pill choices instead of the old filled controls. */
+.native-page{--np-settings:#1d202b;--np-raised:#33323d;--np-high:#344357;--np-line:color-mix(in srgb,var(--muted) 20%,transparent);--np-control:#44434f;--np-control-border:#797583}
+body[data-theme=light] .native-page{--np-settings:#fafafb;--np-raised:#dfdce9;--np-high:#e5ebf2;--np-line:color-mix(in srgb,var(--muted) 26%,transparent);--np-control:#f6f4f9;--np-control-border:#c4bfce}
+body[data-theme=amoled] .native-page{--np-settings:#101319;--np-raised:#33323d;--np-high:#283445;--np-control:#383640;--np-control-border:#686371}
+.native-page .n-toolbar{background:var(--panel);border:0;border-radius:16px;padding:5px 6px;margin-bottom:14px}
+.native-page .n-toolbar .page-title{font-size:20px;font-weight:700;line-height:1.3}
+.native-page .n-toolbar .n-button{background:transparent;border:0;border-radius:12px;color:var(--muted);width:44px;min-width:44px;padding:10px}
+.native-page .n-toolbar .n-button:hover{background:var(--np-high);color:var(--ink)}
+.native-page .n-toolbar[data-single-action=true]{grid-template-columns:48px minmax(0,1fr) 48px;min-height:52px}
+.native-page .n-button{background:var(--np-control);border:1px solid var(--np-control-border);border-radius:12px;color:var(--ink);font-weight:500}
+.native-page .n-button:hover{background:var(--np-high);border-color:var(--accent)}
+.native-page .n-button[aria-pressed=true]{background:var(--accent);border-color:transparent;color:var(--on-accent);box-shadow:none;font-weight:600}
+.native-page .n-button[aria-pressed=true]:hover{background:var(--accent);filter:brightness(1.06)}
+.native-page .n-button.danger{background:var(--bad);color:var(--bg);border-color:transparent}
+.native-page .n-field{gap:6px;margin:2px 0 14px}
+.native-page .n-field>label{font-size:12px;color:var(--muted);font-weight:500}
+.native-page :is(.n-input,.n-select){min-height:46px;border-radius:12px;border:1px solid var(--outline);background:transparent;color:var(--ink);padding:10px 12px}
+.native-page :is(.n-input,.n-select):focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent)}
+.native-page .n-surface{background:var(--np-settings);border:0;border-radius:18px;padding:2px 16px;margin:4px 0 12px}
+.native-page .n-surface.n-row{padding:8px 12px}
+.native-page .n-check,.native-page .n-radio{min-height:52px;padding:8px 0;border-bottom:1px solid var(--np-line)}
+.native-page .n-stack>.n-check:last-child,.native-page .n-stack>.n-radio:last-child{border-bottom:0}
+.native-page .n-check input,.native-page .n-radio input{accent-color:var(--accent)}
+.native-page .n-expander{border:0;border-radius:16px;background:var(--np-settings);padding:0 16px;margin:8px 0 12px}
+.native-page .n-expander>summary{min-height:52px;font-weight:600;color:var(--accent)}
+.native-page .n-tabs{background:var(--np-settings);border:0;border-radius:16px;padding:5px;gap:4px}
+.native-page .n-tabs>.n-button{background:transparent;border-color:transparent;color:var(--muted);font-weight:600}
+.native-page .n-tabs>.n-button[aria-selected=true]{background:var(--accent);color:var(--on-accent)}
+.native-page .scan-list{background:var(--np-settings);border-radius:18px;padding:8px;gap:2px}
+.native-page .scan-list .scan-result{background:transparent;border:0;border-bottom:1px solid var(--np-line);border-radius:0;padding:10px 8px}
+.native-page .scan-list .scan-result:last-of-type{border-bottom:0}
+.native-page .scan-list .scan-result:has(input:checked){background:var(--np-high);border-radius:12px}
+.native-page .scan-paging{background:var(--np-settings);border:0}
+.menu{background:var(--bg);border:1px solid var(--outline);border-radius:24px;padding:14px;box-shadow:0 10px 35px #0006}
+.menu button{border-radius:12px;font-weight:500}
+.menu button:hover{background:var(--high)}

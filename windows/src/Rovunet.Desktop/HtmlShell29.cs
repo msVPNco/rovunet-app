@@ -248,9 +248,15 @@ public sealed partial class MainWindow
                 case "group-menu":if(groups.FirstOrDefault(g=>g.Key==id) is {} group)htmlPopup29=HtmlMenu29(group.Menu);break;
                 case "toggle":if(groups.FirstOrDefault(g=>g.Key==id) is {} toggle)ToggleCollection(toggle.AllMembers);break;
                 case "select-group":if(groups.FirstOrDefault(g=>g.Key==id) is {} pick)SelectCollection(pick.AllMembers);break;
-                case "ping":if(groups.FirstOrDefault(g=>g.Key==id) is {} ping)QuickPing29(ping.AllMembers);return;
+                case "ping":
+                    if (currentCollection?.Running != true && groups.FirstOrDefault(g => g.Key == id) is {} ping)
+                        QuickPing29(ping.AllMembers);
+                    return;
                 case "group-power":if(groups.FirstOrDefault(g=>g.Key==id) is {} power)ConnectCollection(power.AllMembers);break;
-                case "stop":CancelCollectionTest();return;
+                case "stop":
+                    if (currentCollection is { Running: true } running && running.Key == id)
+                        CancelCollectionTest();
+                    return;
                 case "edit":if(data.Profiles.FirstOrDefault(p=>p.Id==id) is {} edit)Edit(edit);break;
                 case "delete":if(data.Profiles.FirstOrDefault(p=>p.Id==id) is {} remove)Delete(remove);break;
                 case "add":htmlPopup29=HtmlAddMenu29();break;

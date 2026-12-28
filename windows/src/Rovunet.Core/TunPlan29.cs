@@ -145,8 +145,12 @@ public static class TunPlan29
             ["log"]=new JsonObject{["loglevel"]="none"},
             // Both resolvers are HTTPS endpoints on the selected SOCKS outbound.
             // No OS lookup of the DoH host, localhost resolver or direct fallback.
-            // With disableFallback and no domain rule Xray uses only server zero.
-            ["dns"]=new JsonObject{["tag"]="resolver",["enableParallelQuery"]=true,
+            // Queries are sequential: 1.1.1.1 answers first and 1.0.0.1 is only
+            // tried after it fails. Parallel DoH opened two TLS/HTTP2 connections
+            // through the single-path tunnel at once; slow VLESS/WS routes then
+            // starved every inner request until the 18s probe timed out. One
+            // sequential server keeps a single keep-alive connection per lookup.
+            ["dns"]=new JsonObject{["tag"]="resolver",["enableParallelQuery"]=false,
                 ["servers"]=new JsonArray(
                     new JsonObject{["address"]="https://1.1.1.1/dns-query",["timeoutMs"]=8000},
                     new JsonObject{["address"]="https://1.0.0.1/dns-query",["timeoutMs"]=8000})},

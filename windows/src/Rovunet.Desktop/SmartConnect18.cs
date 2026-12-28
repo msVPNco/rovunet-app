@@ -62,17 +62,19 @@ public sealed partial class MainWindow
             catch(OperationCanceledException) when(stop.IsCancellationRequested){throw;}
             catch{fallback.AddRange(group);continue;}
             await using(core){
-                var tasks=group.Select(async p=>(Profile:p,Reply:await core.Probe(p,target,false,race.Token))).ToList();
+                // ProbeQueue26 keeps each Free donation to one probe at a time even when
+                // several paths of the same donor are eligible for the shared core.
                 Profile? winner=null;
-                try{
-                    while(tasks.Count>0){
-                        var done=await Task.WhenAny(tasks);tasks.Remove(done);
-                        var sample=await done;
-                        if(sample.Reply.Verified&&!stop.IsCancellationRequested){
-                            RememberRoute18(sample.Profile,network,target,sample.Reply);winner=sample.Profile;break;
-                        }
+                await ProbeQueue26.Run(group,limit,async p=>{
+                    if(race.IsCancellationRequested)return;
+                    AgentReply reply;
+                    try{reply=await core.Probe(p,target,false,race.Token);}
+                    catch(OperationCanceledException){return;}
+                    catch(SafeError){return;}
+                    if(reply.Verified&&!stop.IsCancellationRequested&&!race.IsCancellationRequested){
+                        winner=p;RememberRoute18(p,network,target,reply);race.Cancel();
                     }
-                }finally{race.Cancel();try{await Task.WhenAll(tasks);}catch(OperationCanceledException){}}
+                },race.Token,ProbeLane18.Resources);
                 if(winner!=null)return winner;
                 fallback.AddRange(group);
             }
