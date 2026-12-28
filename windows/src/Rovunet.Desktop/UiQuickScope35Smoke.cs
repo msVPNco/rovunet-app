@@ -90,14 +90,19 @@ public sealed partial class MainWindow
             var hy=Importer.Single("hy2://fixture@server.example.invalid:443#Stop-fixture");hy.CollectionId="quickscope35";hy.CollectionName="Quick scope";data.Profiles=data.Profiles.Where(p=>p!=direct[0]).Prepend(hy).ToList();data.SelectedId=hy.Id;Build();
             var ready=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);handshakeFixture30=async(_,plan,stop)=>{ready.TrySetResult();await Task.Delay(Timeout.Infinite,stop);return new(false,0,"CANCELLED",plan.Mechanism);};
             phase="pointer-start-stop";await Click(".collection .test-button[data-state='ping']");await ready.Task.WaitAsync(TimeSpan.FromSeconds(5));checks["single_pointer_click_starts_quick_test_with_stop_state"]=await Wait("document.querySelector('.collection .test-button[data-state=\"stop\"]')?.getAttribute('aria-busy')==='true'");
-            // A full model refresh can keep the live card. Exercise Stop and
-            // the following Start on that same button, after the refresh.
             const string quickButton = "document.querySelector('[data-group=quickscope35] .test-button')";
-            await html29!.CoreWebView2.ExecuteScriptAsync("window.quickButton35="+quickButton).WaitAsync(TimeSpan.FromSeconds(4));
+            await html29!.CoreWebView2.ExecuteScriptAsync(quickButton + ".focus({preventScroll:true})").WaitAsync(TimeSpan.FromSeconds(4));
             htmlLastModel29 = "";
             QueueHtml29();
             await Idle18();
-            checks["refresh_preserves_running_quick_button"]=await Wait(quickButton+"===window.quickButton35&&"+quickButton+"?.dataset.state==='stop'");
+            checks["refresh_preserves_running_quick_control_and_focus"]=await Wait(
+                quickButton + "?.dataset.state==='stop'&&document.activeElement===" + quickButton);
+
+            await html29.CoreWebView2.ExecuteScriptAsync("window.quickButton35=" + quickButton).WaitAsync(TimeSpan.FromSeconds(4));
+            RefreshQuickGroup(collectionRuns["quickscope35"], []);
+            await Idle18();
+            checks["probe_update_keeps_the_live_stop_button"]=await Wait(
+                quickButton + "===window.quickButton35&&" + quickButton + "?.dataset.state==='stop'");
             phase = "pointer-stop";
             await Click(".collection .test-button[data-state='stop']");
             await collectionTask!.WaitAsync(TimeSpan.FromSeconds(5));
@@ -105,6 +110,7 @@ public sealed partial class MainWindow
 
             phase = "pointer-restart";
             ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            await html29.CoreWebView2.ExecuteScriptAsync("window.quickButton35=" + quickButton).WaitAsync(TimeSpan.FromSeconds(4));
             await Click(".collection .test-button[data-state='ping']");
             await ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
             checks["same_control_restarts_after_stop"]=await Wait(quickButton+"===window.quickButton35&&"+quickButton+"?.dataset.state==='stop'");

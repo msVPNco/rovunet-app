@@ -335,9 +335,9 @@
     }
     test.setAttribute('aria-busy',String(update.running));
     test.disabled=update.stopping||(!update.running&&!update.testEnabled);
-    let progress=head.querySelector('progress');
+    let progress=head.querySelector('.collection-test-progress');
     if(update.running){
-      if(!progress){progress=el('progress');head.append(progress);}
+      if(!progress){progress=el('progress','collection-test-progress');head.append(progress);}
       progress.max=update.total;
       progress.value=update.progress;
     }else progress?.remove();
@@ -449,7 +449,7 @@
       head.append(usage);
     }
     if(group.open&&group.summary&&!group.activity)head.append(roll(group.summary,'summary'));
-    if(group.running){const progress=el('progress');progress.max=group.total;progress.value=group.progress;head.append(progress);}section.append(head);
+    if(group.running){const progress=el('progress','collection-test-progress');progress.max=group.total;progress.value=group.progress;head.append(progress);}section.append(head);
     if(group.open){const profiles=el('div','profiles');group.rows.forEach(item=>profiles.append(profile(item,data)));section.append(profiles);}return section;
   }
   let seconds=60;
@@ -707,6 +707,10 @@
     for(const list of app.querySelectorAll('[data-scan-page]'))list.scrollTop=scanOffsets.get(list.dataset.scanPage)||0;
     const scanKey=focus?.dataset?.scanKey;
     let replacement=focus?.dataset?.power?app.querySelector('[data-power='+CSS.escape(focus.dataset.power)+']'):focus?.classList?.contains('free-entry')?app.querySelector('.free-entry'):scanKey&&scanOffsets.size?app.querySelector('[data-scan-key="'+CSS.escape(scanKey)+'"]'):field?app.querySelector('[data-field="'+CSS.escape(field)+'"]'):nativeId?app.querySelector('[data-native="'+CSS.escape(nativeId)+'"]'):profileId?app.querySelector('[data-profile="'+CSS.escape(profileId)+'"]'):null;
+    if(samePage&&focus?.classList?.contains('test-button')){
+      const groupId=focus.closest('[data-group]')?.dataset.group;
+      if(groupId)replacement=app.querySelector('[data-group="'+CSS.escape(groupId)+'"] .test-button:not(:disabled)');
+    }
     if(focus?.dataset?.tabGroup&&samePage)replacement=app.querySelector('[data-tab-group="'+CSS.escape(focus.dataset.tabGroup)+'"][aria-selected="true"]');
     if(!samePage){
       replacement=saved?.action?app.querySelector('[data-native="'+CSS.escape(saved.action)+'"]'):null;

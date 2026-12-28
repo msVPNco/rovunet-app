@@ -183,7 +183,9 @@ public sealed partial class MainWindow
                             running = collectionRuns.GetValueOrDefault(g.Key)?.Running == true,
                             stopping = collectionRuns.GetValueOrDefault(g.Key)?.Running == true && testStop?.IsCancellationRequested == true,
                             testEnabled = g.Test.IsEnabled, progress = g.Progress.Value, total = g.Progress.Maximum,
-                            activity = HtmlCardActivity(g), summary = g.Summary.Text
+                            activity = HtmlCardActivity(g),
+                            status = g.ClosedLine26?.Visibility == Visibility.Visible ? g.ClosedStatus26?.Text : "",
+                            summary = g.Summary.Visibility == Visibility.Visible ? g.Summary.Text : ""
                         }),
                     live = probeLivePending ? new
                     {

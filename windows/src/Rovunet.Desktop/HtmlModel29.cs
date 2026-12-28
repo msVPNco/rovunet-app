@@ -62,7 +62,7 @@ public sealed partial class MainWindow
                 status=g.ClosedLine26?.Visibility==Visibility.Visible?g.ClosedStatus26?.Text:"",summary=g.Summary.Visibility==Visibility.Visible?g.Summary.Text:"",
                 activity=HtmlCardActivity(g),donations=FreeViews24(g.AllMembers),
                 quota=g.Quota?.Root.Visibility==Visibility.Visible?new{used=g.Quota.Used.Text,remaining=g.Quota.Remaining.Text,time=g.Quota.Time.Text,note=g.Quota.Note.Visibility==Visibility.Visible?g.Quota.Note.Text:"",percent=g.Quota.Percent.Text}:null,
-                running=collectionRuns.GetValueOrDefault(g.Key)?.Running==true,stopping=testStop?.IsCancellationRequested==true,progress=g.Progress.Value,total=g.Progress.Maximum,testEnabled=g.Test.IsEnabled,
+                running=collectionRuns.GetValueOrDefault(g.Key)?.Running==true,stopping=collectionRuns.GetValueOrDefault(g.Key)?.Running==true&&testStop?.IsCancellationRequested==true,progress=g.Progress.Value,total=g.Progress.Maximum,testEnabled=g.Test.IsEnabled,
                 rows=data.OpenCollectionId==g.Key?g.Paths.Children.OfType<Border>().Select(tile=>rowByTile[tile].FirstOrDefault()).Where(r=>r!=null&&r.Tile.Visibility==Visibility.Visible).Select(r=>new{
                     id=r!.Profile.Id,name=r.Profile.Name,host=ProfileHost(r.Profile),country=r.Profile.CountryCode,probe=HtmlProbeRow(r),selected=r.Profile.Id==data.SelectedId,active=state.State=="connected"&&r.Profile.Id==activeProfile?.Id,edit=r.Edit.IsEnabled,delete=r.Delete.IsEnabled,speed=SpeedTier27.Color(r.Profile)
                 }).Cast<object>().ToArray():[]
