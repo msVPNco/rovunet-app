@@ -2,7 +2,7 @@
 
 - Wait for the owner's new panel deployment. Check signed meter samples shared across one donation, null expiry, exhaustion with source retirement, and failure recovery on the live VPS.
 - Validate a login on a separate user account, actual sleep and shutdown, and a long-lived WebSocket across a physical route change. Do not disrupt a working session to gather this evidence.
-- Check the Intel and Apple Silicon installed TUN jobs. Verify the panel OpenVPN TCP path in system-wide mode separately on an isolated Mac before claiming that combination. Confirm the bottom status card with the owner before publication.
+- Check the Intel and Apple Silicon installed TUN jobs. Verify the panel OpenVPN TCP path in system-wide mode separately on an isolated Mac before claiming that combination. Compare protected TCP on build 38 with the reported build 37 page-load failure. Confirm the bottom status card with the owner before publication.
 
 ## Follow-up acceptance
 

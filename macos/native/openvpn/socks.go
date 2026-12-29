@@ -36,11 +36,7 @@ func (l *localListener) Close() error {
 	}
 	return l.Listener.Close()
 }
-func newLocalListener(address string, authenticator auth.Authenticator) (*localListener, error) {
-	listener, err := net.Listen("tcp", address)
-	if err != nil {
-		return nil, err
-	}
+func serveListener(listener net.Listener, authenticator auth.Authenticator) *localListener {
 	l := &localListener{Listener: listener, clients: make(map[net.Conn]struct{})}
 	go func() {
 		for {
@@ -62,7 +58,7 @@ func newLocalListener(address string, authenticator auth.Authenticator) (*localL
 			}()
 		}
 	}()
-	return l, nil
+	return l
 }
 func serveLocal(c net.Conn, authenticator auth.Authenticator) {
 	udp, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
@@ -138,4 +134,3 @@ func (p *associatedPacket) WriteBack(data []byte, address net.Addr) (int, error)
 	}
 	return len(data), nil
 }
-

@@ -4,11 +4,13 @@
 package main
 
 import (
-	"context"
+	"bufio"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"net"
+	"net/netip"
 	"os"
 	"os/signal"
 	"strconv"
@@ -100,11 +102,32 @@ func buildConfig(in input, options *profileOptions) ([]byte, string, error) {
 	return raw, "127.0.0.1:" + strconv.Itoa(in.Port), err
 }
 
+// The private pipe carries one bounded request and a fixed lease signal.
+func waitForLease(reader io.Reader) error {
+	done := make(chan bool, 1)
+	go func() {
+		raw, err := io.ReadAll(io.LimitReader(reader, 7))
+		done <- err == nil && string(raw) == "START\n"
+	}()
+	select {
+	case ok := <-done:
+		if ok {
+			return nil
+		}
+	case <-time.After(50 * time.Second):
+	}
+	return errors.New("lease not active")
+}
+
 func run() error {
 	// Library logs can contain peer endpoints and credentials. Only fixed
 	// lifecycle markers leave this child.
 	logrus.SetOutput(io.Discard)
-	data, err := io.ReadAll(io.LimitReader(os.Stdin, 4*1024*1024+1))
+	reader := bufio.NewReader(io.LimitReader(os.Stdin, 4*1024*1024+64))
+	data, err := reader.ReadBytes('\n')
+	if err == io.EOF && len(data) > 0 {
+		err = nil
+	}
 	if err != nil || len(data) > 4*1024*1024 {
 		return documentError("OVPN_DOCUMENT_INVALID")
 	}
@@ -130,31 +153,34 @@ func run() error {
 	if err != nil {
 		return documentError("OVPN_CONFIG_INVALID")
 	}
-	// One authenticated OpenVPN session is shared by the readiness check
-	// and subsequent SOCKS traffic. No system adapter is created here.
+	// Reserve the local port before asking the agent to activate its lease.
+	// Do not accept client traffic until authentication has completed.
+	socket, err := net.Listen("tcp", address)
+	if err != nil {
+		return errors.New("OVPN_START_FAILED")
+	}
+	defer socket.Close()
+	var prepare func(netip.Addr) error
+	if in.RequirePeer {
+		prepare = func(peer netip.Addr) error {
+			if _, err := fmt.Fprintln(os.Stdout, "ROVUNET_OPENVPN_PEER:"+peer.String()); err != nil {
+				return err
+			}
+			return waitForLease(reader)
+		}
+	}
 	proxy := cfg.Proxies["proxy"]
 	if proxy == nil {
 		return documentError("OVPN_CONFIG_INVALID")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	peer, err := outbound.RovunetStartOpenVPN(ctx, proxy.Adapter(), options.VerifyName, options.RequireServer, options.MinTLS, in.RequirePeer)
-	if err != nil {
+	if err := outbound.RovunetStartOpenVPN(proxy.Adapter(), options.VerifyName, options.RequireServer, options.MinTLS, prepare); err != nil {
 		return documentError("OVPN_HANDSHAKE_FAILED")
 	}
 	executor.ApplyConfig(cfg, true)
 	defer executor.Shutdown()
-	listener, err := newLocalListener(address, auth.NewAuthenticator(nil))
-	if err != nil {
-		return errors.New("OVPN_START_FAILED")
-	}
+	listener := serveListener(socket, auth.NewAuthenticator(nil))
 	defer listener.Close()
-	// This is the agent's private status pipe, never a diagnostic log.
-	if in.RequirePeer {
-		fmt.Fprintln(os.Stdout, "ROVUNET_OPENVPN_READY:"+peer.String())
-	} else {
-		fmt.Fprintln(os.Stdout, "ROVUNET_OPENVPN_READY")
-	}
+	fmt.Fprintln(os.Stdout, "ROVUNET_OPENVPN_READY")
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT)
 	defer signal.Stop(stop)

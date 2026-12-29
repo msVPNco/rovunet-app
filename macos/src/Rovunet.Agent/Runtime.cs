@@ -80,11 +80,18 @@ public sealed class Runtime(bool probeOnly = false) : IDisposable
                 // supplies the bounded document. No root helper or adapter.
                 var reserved=new TcpListener(IPAddress.Loopback,0);reserved.Start();helperPort=((IPEndPoint)reserved.LocalEndpoint).Port;reserved.Stop();
                 transport=EngineProcess.Start(new ProcessStartInfo(EnginePaths.Require("rovunet-openvpn")){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true})??throw new SafeError("CORE_START_FAILED");job.Assign(transport);_=Drain(transport.StandardError);
-                await transport.StandardInput.WriteAsync(MacOpenVpn.Runtime(profile,helperPort,needPeer).AsMemory(),ct);transport.StandardInput.Close();
-                using var started=CancellationTokenSource.CreateLinkedTokenSource(ct);started.CancelAfter(TimeSpan.FromSeconds(30));string marker;
-                try{marker=await ReadStatusLine(transport.StandardOutput,started.Token);}catch(SafeError e)when(e.Code=="TRANSPORT_START_FAILED"){throw new SafeError("OVPN_START_FAILED");}
-                openVpnPeer=MacOpenVpn.ReadReady(marker,needPeer);
-                _=Drain(transport.StandardOutput);transport.EnableRaisingEvents=true;transport.Exited+=OnCoreExit;
+                string request=MacOpenVpn.Runtime(profile,helperPort,needPeer);
+                await transport.StandardInput.WriteAsync((request+"\n").AsMemory(),ct);
+                await transport.StandardInput.FlushAsync(ct);
+                if(needPeer){
+                    // The loopback port is reserved. The peer is authenticated,
+                    // but the data session must wait for the real pf rules.
+                    openVpnPeer=MacOpenVpn.ReadPeer(await OpenVpnStatus(transport,ct));
+                }else{
+                    transport.StandardInput.Close();
+                    MacOpenVpn.CheckReady(await OpenVpnStatus(transport,ct));
+                    MonitorOpenVpn(transport);
+                }
                 probeBudget=TimeSpan.FromSeconds(25);
             }
             if (TransportPlan.UsesSlip(profile.Raw))
@@ -163,6 +170,14 @@ public sealed class Runtime(bool probeOnly = false) : IDisposable
                 if(tunKillSwitch&&tunPeers.Length==0)throw new SafeError("MAC_TUN_KILL_SWITCH_UNAVAILABLE");
                 tun=await SystemTunLease.Start(socksPort,tunUser,tunPassword,ct,splitApps,tunKillSwitch,bypassLan,dnsProtection,
                     tunKillSwitch?tunPeers.Select(p=>p.ToString()).ToArray():[]);
+                if(openVpnPeer!=null){
+                    var engine=transport!;
+                    await engine.StandardInput.WriteAsync("START\n".AsMemory(),ct);
+                    engine.StandardInput.Close();
+                    MacOpenVpn.CheckReady(await OpenVpnStatus(engine,ct));
+                    if(!tun.IsAlive)throw new SafeError(tun.Error);
+                    MonitorOpenVpn(engine);
+                }
             }
             // DNS helpers report ready only after their authenticated remote handshake.
             // This is distinct from HTTPS verification and from a local listener starting.
@@ -242,6 +257,20 @@ public sealed class Runtime(bool probeOnly = false) : IDisposable
         char[] buffer=new char[512];var line=new System.Text.StringBuilder();
         try{int n;while((n=await reader.ReadAsync(buffer))>0)for(int i=0;i<n;i++){if(buffer[i]=='\n'){if(line.ToString().Contains("Error reading",StringComparison.Ordinal))naiveFailure="NAIVE_CONFIG_FAILED";line.Clear();}else if(line.Length<1024)line.Append(buffer[i]);}}catch{}
         // No raw output, paths, usernames or proxy URLs are retained or logged.
+    }
+    static async Task<string> OpenVpnStatus(Process engine,CancellationToken ct)
+    {
+        using var started=CancellationTokenSource.CreateLinkedTokenSource(ct);
+        started.CancelAfter(TimeSpan.FromSeconds(25));
+        try{return await ReadStatusLine(engine.StandardOutput,started.Token);}
+        catch(SafeError e)when(e.Code=="TRANSPORT_START_FAILED"){throw new SafeError("OVPN_START_FAILED");}
+        catch(OperationCanceledException)when(!ct.IsCancellationRequested){throw new SafeError("OVPN_HANDSHAKE_FAILED");}
+    }
+    void MonitorOpenVpn(Process engine)
+    {
+        _=Drain(engine.StandardOutput);
+        engine.Exited+=OnCoreExit;
+        engine.EnableRaisingEvents=true;
     }
     static async Task<string> ReadStatusLine(StreamReader reader, CancellationToken ct)
     {

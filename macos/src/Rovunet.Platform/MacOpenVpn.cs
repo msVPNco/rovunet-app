@@ -55,13 +55,16 @@ public static class MacOpenVpn
     }
     // Consume this engine-only status line in memory. An unauthenticated
     // loopback SOCKS endpoint must never enter a system kill switch permit.
-    public static IPAddress? ReadReady(string marker,bool requirePeer)
+    public static void CheckReady(string marker)
     {
-        const string ready="ROVUNET_OPENVPN_READY";
-        if(marker==ready&&!requirePeer)return null;
-        if(!marker.StartsWith(ready,StringComparison.Ordinal))throw new SafeError(SafeCode(marker));
-        if(requirePeer&&marker.StartsWith(ready+":",StringComparison.Ordinal)&&marker.Length<=ready.Length+40){
-            string address=marker[(ready.Length+1)..];
+        if(marker!="ROVUNET_OPENVPN_READY")throw new SafeError(SafeCode(marker));
+    }
+    public static IPAddress ReadPeer(string marker)
+    {
+        const string prefix="ROVUNET_OPENVPN_PEER:";
+        if(marker.StartsWith("ROVUNET_OPENVPN_FAILED:",StringComparison.Ordinal))throw new SafeError(SafeCode(marker));
+        if(marker.StartsWith(prefix,StringComparison.Ordinal)&&marker.Length<=prefix.Length+39){
+            string address=marker[prefix.Length..];
             if(IPAddress.TryParse(address,out var ip)&&address==ip.ToString()&&!address.Contains('%')&&
                !ip.IsIPv4MappedToIPv6&&!IPAddress.IsLoopback(ip)&&!ip.Equals(IPAddress.IPv6Any)&&
                !ip.IsIPv6Multicast&&!ip.IsIPv6LinkLocal){

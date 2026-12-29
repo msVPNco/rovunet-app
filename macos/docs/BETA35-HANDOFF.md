@@ -2,9 +2,9 @@
 
 ## Release notes for review
 
-Version 0.2.1-beta.35, build 0.1.7.37, follows 0.2.1-beta.34. No release or tag is part of this review.
+Version 0.2.1-beta.35, build 0.1.7.38, follows 0.2.1-beta.34. No release or tag is part of this review.
 
-- Connect to the panel’s OpenVPN TCP path with the bundled client. Status now waits for an authenticated session. For Kill Switch, the engine pins the actual socket peer and passes it over a private pipe after verification. Certificate renewal can retain the selected path when the source ID, item ID and server identity stay fixed.
+- Connect to the panel’s OpenVPN TCP path with the bundled client. Status now waits for an authenticated session. For Kill Switch, the engine sends a verified peer over a private pipe, waits for the lease and authenticates a fresh TCP data connection on the original uplink. This adds an extra handshake for protected OpenVPN TCP. Certificate renewal can retain the selected path when the source ID, item ID and server identity stay fixed.
 - Add and Connect share the bottom status card in compact and wide layouts. The shield opens details.
 - Find routes by country name, flag or code. Offline lookup uses the bundled IPFire tables and an already observed TCP peer. Some CDN endpoints and unresolved names have no reliable country.
 - See confirmed shared Free usage with the sample time, remaining volume and expiry. Multiple paths share one donation. Automatic selection randomizes healthy donors first, then routes within each donor.

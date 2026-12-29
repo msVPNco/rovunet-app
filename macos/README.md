@@ -1,10 +1,10 @@
 # Rovunet for macOS · 0.2.1 Beta 35
 
-Local review build **0.1.7.37** for macOS 15 or newer. [Beta 34](https://github.com/msVPNco/rovunet-app/releases/tag/macos-v0.2.1-beta.34) remains the published version. Beta 35 has no public download.
+Local review build **0.1.7.38** for macOS 15 or newer. [Beta 34](https://github.com/msVPNco/rovunet-app/releases/tag/macos-v0.2.1-beta.34) remains the published version. Beta 35 has no public download.
 
 ## OpenVPN and the connection card
 
-The macOS package contains its own OpenVPN client. For panel TCP profiles, refresh the private subscription and select the OpenVPN path. No Windows installer, external client or extra kernel extension is required. The panel path is limited to eligible active, unmetered accounts without expiry. With TUN and Kill Switch enabled, the client uses the verified VPN socket’s remote IP for the endpoint rule. If that address is unavailable, the connection stops before any routing change. Plain TCP ping is a reachability check. Use the HTTPS check to verify traffic. The shield opens connection details. Add and Connect stay together in the status card when you resize the window.
+The macOS package contains its own OpenVPN client. For panel TCP profiles, refresh the private subscription and select the OpenVPN path. No Windows installer, external client or extra kernel extension is required. The panel path is limited to eligible active, unmetered accounts without expiry. With TUN and Kill Switch enabled, the client uses the verified VPN socket’s remote IP for the endpoint rule. Protected TCP opens a fresh authenticated data connection after the firewall is ready. This can add a few seconds. If the endpoint is unavailable, startup stops before any routing change. Plain TCP ping is a reachability check. Use the HTTPS check to verify traffic. The shield opens connection details. Add and Connect stay together in the status card when you resize the window.
 
 ## Installing a review build
 
