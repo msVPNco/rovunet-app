@@ -88,6 +88,20 @@ public sealed partial class MainWindow
             var final=PrivateStore.LoadFrom<UserData>(store,"profiles.dpapi")!;
             checks["free_12_to_6_repeat_reload_no_alias"]=final.Subscriptions.Count==3&&final.Profiles.Count==12&&final.Profiles.Where(p=>p.SourceId==id).Select(p=>p.Raw).ToHashSet().SetEquals(Fixture(106,6).Select(p=>p.Raw))&&final.Profiles.All(p=>p.Id!=retired.Id);
             checks["independent_private_and_manual_untouched"]=final.Profiles.Any(p=>p.Id==manual.Id)&&final.Profiles.Count(p=>p.SourceId==bid)==2&&final.Profiles.Count(p=>p.SourceId==aid)==3;
+            foreach(var preset in PublicFeed.Presets.Where(p=>p.Key is "mahsa" or "anonymous")){
+                var address=new Uri(preset.Url);
+                var sid=Importer.Fingerprint(address.AbsoluteUri);
+                var start=preset.Key=="mahsa"?1000:2000;
+                CommitPublicBatch28(address,Snapshot(start,5),preset.Key);
+                var partialUpdate=Snapshot(start+4,3);
+                partialUpdate.Reject("UNSUPPORTED_PROTOCOL");
+                CommitPublicBatch28(address,partialUpdate,preset.Key,sid);
+                CommitPublicBatch28(address,Snapshot(start+5,2),preset.Key,sid);
+                var actual=PrivateStore.LoadFrom<UserData>(store,"profiles.dpapi")!;
+                checks[preset.Key+"_5_partial_3_then_2"]=actual.Profiles.Where(p=>p.SourceId==sid).Select(p=>p.Raw)
+                    .SequenceEqual(Fixture(start+5,2).Select(p=>p.Raw))&&actual.Subscriptions.Count(s=>s.Id==sid)==1;
+                checks[preset.Key+"_other_sources_unchanged"]=actual.Profiles.Count(p=>p.SourceId==id)==6&&actual.Profiles.Count(p=>p.SourceId==aid)==3&&actual.Profiles.Any(p=>p.Id==manual.Id);
+            }
         }catch(Exception e){error=e is SafeError safe?safe.Code:e.GetType().Name;checks["unexpected_exception"]=false;}
         finally{storeSaveFixture28=null;}
         bool passed=checks.Count>=12&&checks.Values.All(x=>x);

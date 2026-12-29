@@ -75,46 +75,52 @@ internal sealed class NetworkServiceUpgrade : IDisposable
         var lease = new NetworkServiceUpgrade(manager, service);
         try
         {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+            // Start, stop and final process teardown are separate SCM phases.
+            // Query again after each wait, including a delayed continuation,
+            // before treating the operation as timed out.
+            var clock = System.Diagnostics.Stopwatch.StartNew();
             var current = lease.Query();
             while (current.Status.State == StartPending)
             {
-                await Task.Delay(150, timeout.Token);
+                if (clock.ElapsedMilliseconds >= 45000) throw new InstallProblem("networkServiceStop",1460);
+                await Task.Delay(150).ConfigureAwait(false);
                 current = lease.Query();
             }
             if (current.Status.State == Stopped) { lease.wasStopped=true; return lease; }
 
-            using var previousProcess = OpenPreviousProcess(current.Pid);
+            uint previousPid=current.Pid;
+            using var previousProcess = OpenPreviousProcess(previousPid);
             if (current.Status.State != StopPending)
             {
                 if (current.Status.State != Running)
                     throw new InstallProblem("networkServiceStop");
-                if (!ControlService(service, 1, out _))
-                {
-                    int error = Marshal.GetLastWin32Error();
-                    current = lease.Query();
-                    if (current.Status.State is not (Stopped or StopPending))
-                        throw new InstallProblem("networkServiceStop", error);
-                }
+                bool accepted = ControlService(service, 1, out _);
+                int error = accepted ? 0 : Marshal.GetLastWin32Error();
+                current = lease.Query();
+                if (!accepted && current.Status.State is not (Stopped or StopPending))
+                    throw new InstallProblem("networkServiceStop", error);
             }
 
+            clock.Restart();
             while (current.Status.State != Stopped)
             {
-                await Task.Delay(150, timeout.Token);
+                if (current.Status.State is not (Running or StopPending) ||
+                    current.Pid != 0 && current.Pid != previousPid)
+                    throw new InstallProblem("networkServiceStop",1061);
+                if (clock.ElapsedMilliseconds >= 60000) throw new InstallProblem("networkServiceStop",1460);
+                await Task.Delay(150).ConfigureAwait(false);
                 current = lease.Query();
             }
             if (current.Status.Win32Exit != 0)
                 throw new InstallProblem("networkServiceStop", (int)current.Status.Win32Exit);
             if (previousProcess != null)
             {
-                uint result;
-                while ((result = WaitForSingleObject(previousProcess, 0)) == 258)
-                    await Task.Delay(150, timeout.Token);
+                uint result = await Task.Run(()=>WaitForSingleObject(previousProcess,30000)).ConfigureAwait(false);
+                if(result==258)throw new InstallProblem("networkServiceStop",1460);
                 if (result != 0) throw new InstallProblem("networkServiceStop", Marshal.GetLastWin32Error());
             }
             return lease;
         }
-        catch (OperationCanceledException) { lease.Dispose(); throw new InstallProblem("networkServiceStop", 1460); }
         catch { lease.Dispose(); throw; }
     }
 

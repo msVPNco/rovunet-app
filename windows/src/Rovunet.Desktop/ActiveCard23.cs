@@ -6,9 +6,9 @@ public sealed partial class MainWindow
     void PromoteActive23()
     {
         if(state.State!="connected"||activeProfile==null)return;
-        var row=rows.FirstOrDefault(r=>r.Profile.Id==activeProfile.Id);var group=groups.FirstOrDefault(g=>g.Members.Any(p=>p.Id==activeProfile.Id));if(row==null||group==null)return;
+        var row=rows.FirstOrDefault(r=>r.Profile.Id==activeProfile.Id);var group=groups.FirstOrDefault(g=>g.Members.Any(p=>p.Id==activeProfile.Id));if(group==null)return;
         if(cards.Children.IndexOf(group.Card)>1){cards.Children.Remove(group.Card);cards.Children.Insert(1,group.Card);}
-        if(group.Paths.Children.IndexOf(row.Tile)>0){group.Paths.Children.Remove(row.Tile);group.Paths.Children.Insert(0,row.Tile);}
+        if(row!=null&&group.Paths.Children.IndexOf(row.Tile)>0){group.Paths.Children.Remove(row.Tile);group.Paths.Children.Insert(0,row.Tile);}
     }
 
     void RenderActiveLatency(RowView row)

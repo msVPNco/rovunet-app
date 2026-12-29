@@ -16,6 +16,11 @@ public sealed partial class MainWindow
         string? before=data.OpenCollectionId;var old=data.ExpandedCollections;int oldRevision=data.CollectionExpansionRevision;
         data.OpenCollectionId=before==key?null:key;
         data.ExpandedCollections=new(old);NormalizeCollections26();
+        if(data.OpenCollectionId==key && deferredRows28.Remove(key,out var create)){
+            create();
+            usageOrderPending17=true;
+            RefreshCards();
+        }
         // With the HTML shell visible, paint the new open state first and let the
         // store write and the native card pass follow: doing both inline made the
         // card sit frozen halfway while it expanded or collapsed.

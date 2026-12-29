@@ -148,3 +148,6 @@ Verify DNS A/AAAA, application HTTPS, physical-interface leak blocking, and disc
 For preview.7, repeat America → Poland → America with both Mieru UDP profiles in a Windows guest that can run the packaged engine. Check an independent browser request on each leg, the displayed group on restoration, and internet access after disconnect.
 
 Preview.26 keeps split, dynamic local engines and kill-switch sessions out of automatic MTU cycling. Do not infer native UDP or IPv6 path acceptance from HTTPS probes.
+
+## Preview.28
+Keep physical-device checks separate from the Hyper-V lab. Confirm large feeds under cold WebView2 startup, broker teardown and DNS on additional network paths before public deployment.

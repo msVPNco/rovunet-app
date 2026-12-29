@@ -165,6 +165,9 @@ public sealed partial class MainWindow
     {
         RefreshHero();
         if (cards == null) return; string query = search?.Text.Trim() ?? "";
+        bool MatchesQuery(Rovunet.Core.Profile p) => query.Length == 0 || p.CountryCode.Equals(query,StringComparison.OrdinalIgnoreCase) ||
+                CountryName(p.CountryCode).Contains(query,StringComparison.CurrentCultureIgnoreCase) ||
+                p.CountryCode.Length>0 && CountryTag.Display(p.CountryCode)==query || p.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase) || p.Protocol.Contains(query, StringComparison.OrdinalIgnoreCase) || p.CollectionName.Contains(query, StringComparison.CurrentCultureIgnoreCase);
         foreach (var row in rows)
         {
             var p = row.Profile; bool selected = p.Id == data.SelectedId; row.Select.IsChecked = selected; row.Select.IsEnabled = !busy;
@@ -172,9 +175,7 @@ public sealed partial class MainWindow
             row.Tile.Background = GlassSurface(selected||activePath ? "Selected" : "Soft"); row.Tile.BorderBrush = GlassEdge(activePath?Green:Tone(selected?"Accent":"Outline"));
             row.Protocol.Text = p.Protocol + (activePath ? " · " + L.Text("CONNECTED") : ""); row.Protocol.Foreground=activePath?Green:Muted;
             bool connectedPath=state.State=="connected"&&activeProfile?.Id==p.Id;row.Connect.Header=L.Text(connectedPath?"DISCONNECT":"CONNECT");row.Connect.IsEnabled = !busy&&(connectedPath||p.CanConnect); row.Edit.IsEnabled = !busy; row.Delete.IsEnabled = !busy && state.State != "connected";
-            bool visible = query.Length == 0 || p.CountryCode.Equals(query,StringComparison.OrdinalIgnoreCase) ||
-                CountryName(p.CountryCode).Contains(query,StringComparison.CurrentCultureIgnoreCase) ||
-                p.CountryCode.Length>0 && CountryTag.Display(p.CountryCode)==query || p.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase) || p.Protocol.Contains(query, StringComparison.OrdinalIgnoreCase) || p.CollectionName.Contains(query, StringComparison.CurrentCultureIgnoreCase); row.Tile.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            bool visible = MatchesQuery(p); row.Tile.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
             RenderProfileProbe(row);
         }
         foreach (var group in groups)
@@ -184,7 +185,7 @@ public sealed partial class MainWindow
             var results=group.Members.Select(p=>(p,m:data.Measurements.GetValueOrDefault(p.Id))).Where(x=>x.m!=null&&LatestRound(x.p,x.m)).Select(x=>x.m!).ToArray();int passed=results.Count(m=>m.Verified),unknown=results.Count(m=>!m.Verified&&HttpsProbePolicy.Unconfirmed(m.Error));group.Summary.Text=string.Format(CultureInfo.CurrentCulture,L.Text("COLLECTION_RESULT_COUNTS"),passed,results.Length-passed-unknown,group.Members.Count-results.Length)+(unknown>0?" · "+string.Format(L.Text("GROUP_UNCONFIRMED_COUNT"),unknown):"");if(group.Members.Count==0)group.Summary.Text=L.Text("COUNTRY_NO_MATCH");group.Summary.Visibility=results.Length>0||group.Members.Count==0?Visibility.Visible:Visibility.Collapsed;
             RefreshCollectionMenu(group.Menu,group.AllMembers);OrderPinnedPaths(group);
             UpdateAccountQuota(group);
-            group.Card.Visibility = query.Length == 0 || rows.Any(r => group.Members.Contains(r.Profile) && r.Tile.Visibility == Visibility.Visible) ? Visibility.Visible : Visibility.Collapsed;
+            group.Card.Visibility = query.Length == 0 || group.Members.Any(MatchesQuery) ? Visibility.Visible : Visibility.Collapsed;
             RenderCollectionProgress(group);
             RefreshCollectionLayout26(group,open);
         }

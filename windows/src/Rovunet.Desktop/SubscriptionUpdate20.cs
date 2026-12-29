@@ -30,9 +30,13 @@ public sealed partial class MainWindow
                 await UpdateCollection20(sub.Id);
             }
         }
-        // A slow private server must not hold up the signed Free catalog.
-        await Task.WhenAll(Lane(saved.Where(x=>ManagedSource28(x)?.Key=="rovunet")),
-            Lane(saved.Where(x=>ManagedSource28(x)?.Key!="rovunet")));
+        // Independent, bounded lanes. Refresh each known public source once,
+        // even in legacy stores with several aliases of the same subscription.
+        var feeds=saved.Where(s=>ManagedSource28(s)!=null)
+            .GroupBy(s=>ManagedSource28(s)!.Key)
+            .Select(g=>Lane(g.Take(1))).ToList();
+        feeds.Add(Lane(saved.Where(s=>ManagedSource28(s)==null)));
+        await Task.WhenAll(feeds);
     }
     // Periodic refresh applies only to the owner's signed feed.
     async Task RefreshOfficialFree()

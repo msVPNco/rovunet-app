@@ -82,6 +82,9 @@ public sealed partial class MainWindow
         catch { return ""; }
     }
 
+    // Keep the membership and header active for closed collections. Their
+    // controls are expensive, especially on feeds with thousands of paths.
+    readonly Dictionary<string,Action> deferredRows28=[];
     void BuildCards()
     {
         if (cards == null) return; NormalizeCollections26();
@@ -90,7 +93,7 @@ public sealed partial class MainWindow
         string signature = JsonSerializer.Serialize(supported.Select(p => new { p.Id, p.Name, p.SourceId, p.CollectionId, p.CollectionName, p.Protocol, p.BlockReason, p.CanConnect, p.CountryCode, p.FreeDonation, p.FreeQuotaGiB, p.FreeDeadline, p.FreeUsedBytes, p.FreeUsageAt, filter=CountryFilter17(p), visible=Visible(p), instance = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(p) }));
         if (signature == cardsSignature) { RefreshCards(); return; }
         double offset = mainScroll.VerticalOffset; cardsSignature = signature;
-        cards.Children.Clear(); rows.Clear(); groups.Clear(); cards.Children.Add(heroScrollSpacer19);
+        deferredRows28.Clear(); cards.Children.Clear(); rows.Clear(); groups.Clear(); cards.Children.Add(heroScrollSpacer19);
         if (supported.Count == 0)
         {
             var empty = new StackPanel { Margin = new(12, 22, 12, 22) };
@@ -141,63 +144,69 @@ public sealed partial class MainWindow
             var progress = new ProgressBar { Height = 4, Minimum = 0, Visibility = Visibility.Collapsed, Margin = new(0, 1, 0, 0) }; headerBody.Children.Add(progress);
             var headerCard = new ElevatedBorder { Child = headerBody, MinHeight = 72, Background = GlassSurface("Collection"), CornerRadius = new(18), BorderBrush = GlassEdge(Tone("Outline")), BorderThickness = new(1), Padding = new(10, 6, 6, 6) };
             headerCard.CornerRadius=new(23);headerCard.BorderThickness=new(.75);CardDepth(headerCard); stack.Children.Add(headerCard);
-            foreach (var item in members)
+            void CreateRows()
             {
-                var row = new Grid { Height = 54 };
-                row.ColumnDefinitions.Add(new()); row.ColumnDefinitions.Add(new() { Width = new(112) }); row.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-                var labels = new Grid { VerticalAlignment = VerticalAlignment.Center };
-                labels.RowDefinitions.Add(new() { Height = new(20) }); labels.RowDefinitions.Add(new() { Height = new(16) }); labels.RowDefinitions.Add(new() { Height = new(18) });
-                var titleLine = new Grid(); titleLine.ColumnDefinitions.Add(new());
-                var title = Text(item.Name, 15); title.FontWeight = FontWeights.SemiBold; title.ToolTip = item.Name;
-                titleLine.Children.Add(MovingLine21(title, 20));
-                var probeValues = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new(4, 0, 3, 0) };
-                (TextBlock Value, TextBlock Label) ProbeLine(string key)
+                foreach (var item in members)
                 {
-                    var value = Technical(Text("", 11, Muted));
-                    value.Margin = new(0);
-                    var label = Text(L.Text(key), 10, Muted);
-                    label.Margin = new(0, 0, 3, 0);
-                    var line = new DockPanel { LastChildFill = true };
-                    var viewport = MovingLine21(value, 17, FlowDirection.LeftToRight);
-                    viewport.Width = 48;
-                    viewport.Tag = key == "TUNNEL_LATENCY_LABEL" ? "PROFILE_PING_MARQUEE" : "PROFILE_DIRECT_PING_MARQUEE";
-                    DockPanel.SetDock(viewport, Dock.Right);
-                    line.Children.Add(viewport);
-                    label.TextTrimming = TextTrimming.CharacterEllipsis;
-                    line.Children.Add(label);
-                    var badge = new Border { Child = line, Padding = new(4, 0, 4, 0), Margin = new(0, 1, 0, 1), Background = GlassSurface("Selected"), CornerRadius = new(8) };
-                    badge.SetBinding(VisibilityProperty, new Binding(nameof(Visibility)) { Source = value });
-                    badge.SetBinding(ToolTipProperty, new Binding(nameof(ToolTip)) { Source = value });
-                    AutomationProperties.SetName(value, L.Text(key));
-                    probeValues.Children.Add(badge);
-                    return (value, label);
+                    var row = new Grid { Height = 54 };
+                    row.ColumnDefinitions.Add(new()); row.ColumnDefinitions.Add(new() { Width = new(112) }); row.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+                    var labels = new Grid { VerticalAlignment = VerticalAlignment.Center };
+                    labels.RowDefinitions.Add(new() { Height = new(20) }); labels.RowDefinitions.Add(new() { Height = new(16) }); labels.RowDefinitions.Add(new() { Height = new(18) });
+                    var titleLine = new Grid(); titleLine.ColumnDefinitions.Add(new());
+                    var title = Text(item.Name, 15); title.FontWeight = FontWeights.SemiBold; title.ToolTip = item.Name;
+                    titleLine.Children.Add(MovingLine21(title, 20));
+                    var probeValues = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new(4, 0, 3, 0) };
+                    (TextBlock Value, TextBlock Label) ProbeLine(string key)
+                    {
+                        var value = Technical(Text("", 11, Muted));
+                        value.Margin = new(0);
+                        var label = Text(L.Text(key), 10, Muted);
+                        label.Margin = new(0, 0, 3, 0);
+                        var line = new DockPanel { LastChildFill = true };
+                        var viewport = MovingLine21(value, 17, FlowDirection.LeftToRight);
+                        viewport.Width = 48;
+                        viewport.Tag = key == "TUNNEL_LATENCY_LABEL" ? "PROFILE_PING_MARQUEE" : "PROFILE_DIRECT_PING_MARQUEE";
+                        DockPanel.SetDock(viewport, Dock.Right);
+                        line.Children.Add(viewport);
+                        label.TextTrimming = TextTrimming.CharacterEllipsis;
+                        line.Children.Add(label);
+                        var badge = new Border { Child = line, Padding = new(4, 0, 4, 0), Margin = new(0, 1, 0, 1), Background = GlassSurface("Selected"), CornerRadius = new(8) };
+                        badge.SetBinding(VisibilityProperty, new Binding(nameof(Visibility)) { Source = value });
+                        badge.SetBinding(ToolTipProperty, new Binding(nameof(ToolTip)) { Source = value });
+                        AutomationProperties.SetName(value, L.Text(key));
+                        probeValues.Children.Add(badge);
+                        return (value, label);
+                    }
+                    var (directTiming, directLabel) = ProbeLine("DIRECT_PING_LABEL");
+                    var (timing, _) = ProbeLine("TUNNEL_LATENCY_LABEL");
+                    Grid.SetColumn(probeValues, 1); row.Children.Add(probeValues); labels.Children.Add(titleLine);
+                    var host = Text(ProfileHost(item), 12, Muted); host.ToolTip = host.Text;
+                    var hostLine = MovingLine21(host, 16, FlowDirection.LeftToRight); Grid.SetRow(hostLine, 1); labels.Children.Add(hostLine);
+                    var protocol = Text(item.Protocol, 12, Muted); protocol.FlowDirection = FlowDirection.LeftToRight; protocol.TextWrapping = TextWrapping.NoWrap; protocol.Margin = new(0);
+                    var result = Text("", 12, Muted); result.TextWrapping = TextWrapping.NoWrap; result.Margin = new(0);
+                    var message = new StackPanel { Orientation = Orientation.Horizontal, FlowDirection = L.Direction };
+                    message.Children.Add(protocol);
+                    var separator = Text(" · ", 12, Muted); separator.Margin = new(0); separator.SetBinding(VisibilityProperty, new Binding(nameof(Visibility)) { Source = result }); message.Children.Add(separator); message.Children.Add(result);
+                    var messageLine = new MarqueeLine(message, 18, L.Direction, () => MarqueeEnabled21); var protocolLine = WithCountryFlag(item.CountryCode, messageLine);
+                    Grid.SetRow(protocolLine, 2); labels.Children.Add(protocolLine);
+                    var select = new RadioButton { Content = labels, GroupName = "selected", IsChecked = item.Id == data.SelectedId, Margin = new(0), Padding = new(0), HorizontalContentAlignment = HorizontalAlignment.Stretch, Template = SelectRowTemplate };
+                    AutomationProperties.SetName(select, L.Text("SELECT") + " " + item.Name); select.Checked += (_, _) => SelectProfile20(item); row.Children.Add(select);
+                    var controls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                    var menu = LazyPathMenu(item,out var connectItem,out var edit,out var remove);
+                    var editButton = IconButton("EDIT", "M2,18 L16,4 L20,8 L6,22 H2 Z M14,6 L18,10", () => Edit(item)); editButton.SetBinding(IsEnabledProperty, new Binding("IsEnabled") { Source = edit }); controls.Children.Add(editButton);
+                    controls.Children.Add(MoreButton(menu));
+                    var deleteButton = IconButton("DELETE", "M5,6 H19 M8,6 V3 H16 V6 M7,9 V21 H17 V9", () => Delete(item)); deleteButton.SetBinding(IsEnabledProperty, new Binding("IsEnabled") { Source = remove }); controls.Children.Add(deleteButton);
+                    foreach (Button button in controls.Children) { button.Width = 44; button.Margin = new(0); button.Padding = new(10); button.Background = Brushes.Transparent; if(button.Content is System.Windows.Shapes.Path shape&&shape.Stroke!=null){shape.StrokeThickness=1.5;shape.Width=shape.Height=20;} }
+                    Grid.SetColumn(controls, 2); row.Children.Add(controls);
+                    var tile = Card(row, new(0, 6, 0, 0)); tile.Padding = new(9, 5, 5, 5); tile.CornerRadius = new(16); tile.Height = 66; tile.BorderThickness=new(.75);
+                    RouteProfileCard20(tile, select, item); row.ClipToBounds = true; CardDepth(tile); LiftOnHover(tile);
+                    select.GotKeyboardFocus += (_, _) => tile.BorderBrush = Accent; select.LostKeyboardFocus += (_, _) => RefreshCards(); paths.Children.Add(tile);
+                    rows.Add(new() { Profile = item, Tile = tile, Select = select, Connect = connectItem, Result = result, Timing = timing, DirectTiming = directTiming, DirectLabel = directLabel, Protocol = protocol, Edit = edit, Delete = remove });
                 }
-                var (directTiming, directLabel) = ProbeLine("DIRECT_PING_LABEL");
-                var (timing, _) = ProbeLine("TUNNEL_LATENCY_LABEL");
-                Grid.SetColumn(probeValues, 1); row.Children.Add(probeValues); labels.Children.Add(titleLine);
-                var host = Text(ProfileHost(item), 12, Muted); host.ToolTip = host.Text;
-                var hostLine = MovingLine21(host, 16, FlowDirection.LeftToRight); Grid.SetRow(hostLine, 1); labels.Children.Add(hostLine);
-                var protocol = Text(item.Protocol, 12, Muted); protocol.FlowDirection = FlowDirection.LeftToRight; protocol.TextWrapping = TextWrapping.NoWrap; protocol.Margin = new(0);
-                var result = Text("", 12, Muted); result.TextWrapping = TextWrapping.NoWrap; result.Margin = new(0);
-                var message = new StackPanel { Orientation = Orientation.Horizontal, FlowDirection = L.Direction };
-                message.Children.Add(protocol);
-                var separator = Text(" · ", 12, Muted); separator.Margin = new(0); separator.SetBinding(VisibilityProperty, new Binding(nameof(Visibility)) { Source = result }); message.Children.Add(separator); message.Children.Add(result);
-                var messageLine = new MarqueeLine(message, 18, L.Direction, () => MarqueeEnabled21); var protocolLine = WithCountryFlag(item.CountryCode, messageLine);
-                Grid.SetRow(protocolLine, 2); labels.Children.Add(protocolLine);
-                var select = new RadioButton { Content = labels, GroupName = "selected", IsChecked = item.Id == data.SelectedId, Margin = new(0), Padding = new(0), HorizontalContentAlignment = HorizontalAlignment.Stretch, Template = SelectRowTemplate };
-                AutomationProperties.SetName(select, L.Text("SELECT") + " " + item.Name); select.Checked += (_, _) => SelectProfile20(item); row.Children.Add(select);
-                var controls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-                var menu = LazyPathMenu(item,out var connectItem,out var edit,out var remove);
-                var editButton = IconButton("EDIT", "M2,18 L16,4 L20,8 L6,22 H2 Z M14,6 L18,10", () => Edit(item)); editButton.SetBinding(IsEnabledProperty, new Binding("IsEnabled") { Source = edit }); controls.Children.Add(editButton);
-                controls.Children.Add(MoreButton(menu));
-                var deleteButton = IconButton("DELETE", "M5,6 H19 M8,6 V3 H16 V6 M7,9 V21 H17 V9", () => Delete(item)); deleteButton.SetBinding(IsEnabledProperty, new Binding("IsEnabled") { Source = remove }); controls.Children.Add(deleteButton);
-                foreach (Button button in controls.Children) { button.Width = 44; button.Margin = new(0); button.Padding = new(10); button.Background = Brushes.Transparent; if(button.Content is System.Windows.Shapes.Path shape&&shape.Stroke!=null){shape.StrokeThickness=1.5;shape.Width=shape.Height=20;} }
-                Grid.SetColumn(controls, 2); row.Children.Add(controls);
-                var tile = Card(row, new(0, 6, 0, 0)); tile.Padding = new(9, 5, 5, 5); tile.CornerRadius = new(16); tile.Height = 66; tile.BorderThickness=new(.75);
-                RouteProfileCard20(tile, select, item); row.ClipToBounds = true; CardDepth(tile); LiftOnHover(tile);
-                select.GotKeyboardFocus += (_, _) => tile.BorderBrush = Accent; select.LostKeyboardFocus += (_, _) => RefreshCards(); paths.Children.Add(tile);
-                rows.Add(new() { Profile = item, Tile = tile, Select = select, Connect = connectItem, Result = result, Timing = timing, DirectTiming = directTiming, DirectLabel = directLabel, Protocol = protocol, Edit = edit, Delete = remove });
             }
+            if(members.Count>64 && data.OpenCollectionId!=group.Key && !fixtureMode)
+                deferredRows28[group.Key]=CreateRows;
+            else CreateRows();
             stack.Children.Add(paths);
             var wrapper = new Border { Child = stack, Margin = new(0, 0, 0, 10), Background = Brushes.Transparent, BorderThickness = new(0) };
             cards.Children.Add(wrapper);

@@ -177,3 +177,6 @@ TUN prepares the remote server independently of TCP ping eligibility. The connec
 Full-system TUN uses a direct, TLS-validated HTTPS check bound to the active Rovunet adapter and its assigned address. Initial connection, live status and the manual connection check use this path. A manual switch from a verified tunnel reopens the original profile once when the replacement starts but cannot verify HTTPS. Cleanup errors stop the switch. Protected DNS transitions invalidate the Windows resolver cache when the new routes are ready and when the old adapter disappears.
 
 Local preview.26 adds bounded per-donation probe scheduling, measured HTTPS quality and MTU selection for eligible full TUN sessions.
+
+## Preview.28 local review, 2026-12-29
+Independent startup refresh for each managed feed, deferred large closed collections, bounded renderer retry and separate broker stop and exit checks. Local candidate only.

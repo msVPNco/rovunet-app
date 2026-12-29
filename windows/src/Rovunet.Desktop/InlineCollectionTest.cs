@@ -50,7 +50,7 @@ public sealed partial class MainWindow
     bool orderingCards;
     void OrderCollectionCards(GroupView group,CollectionRun job)
     {
-        if(orderingCards)return;orderingCards=true;
+        if(orderingCards||group.Paths.Children.Count<2)return;orderingCards=true;
         try{
             var scoped=group.Members.Where(p=>job.ScopeIds.Contains(p.Id)).ToArray();
             if(scoped.Length<2)return;

@@ -122,7 +122,9 @@ public sealed partial class MainWindow
     }
     void OrderPinnedPaths(GroupView group)
     {
-        var tiles=rows.Where(r=>group.Members.Any(p=>p.Id==r.Profile.Id)).ToDictionary(r=>r.Profile.Id,r=>r.Tile);
+        if(group.Paths.Children.Count<2)return;
+        var ids=group.Members.Select(p=>p.Id).ToHashSet();
+        var tiles=rows.Where(r=>ids.Contains(r.Profile.Id)).ToDictionary(r=>r.Profile.Id,r=>r.Tile);
         var current=group.Paths.Children.Cast<Border>().ToArray();
         var pinned=group.Members.Where(p=>data.PinnedProfileIds.Contains(p.Id)).Select(p=>tiles[p.Id]).ToHashSet();
         var recent=data.RecentProfileIds.Select((id,index)=>(id,index)).ToDictionary(x=>x.id,x=>x.index);

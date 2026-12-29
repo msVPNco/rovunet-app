@@ -59,20 +59,52 @@ public sealed partial class MainWindow
     async Task StartHtml29()
     {
         if(!WantsHtml29||htmlStarting29||html29!=null||navigationShell==null)return;htmlStarting29=true;
+        var clock=System.Diagnostics.Stopwatch.StartNew();
+        string stage="host";
+        void Trace(string result){
+            if(fixtureMode)return;
+            try{
+                var record=JsonSerializer.Serialize(new{stage,result,elapsedMs=clock.ElapsedMilliseconds,utc=DateTime.UtcNow});
+                File.WriteAllText(Path.Combine(Rovunet.Platform.PrivateStore.Root,"renderer-startup.json"),record);
+            }catch{/* No diagnostics dependency on startup. */}
+        }
         try{
             string dataFolder=fixtureMode?Path.Combine(htmlFixtureFolder29??throw new InvalidOperationException(),"webview-data"):RendererFolder25;
             var native=navigationShell;native.Visibility=Visibility.Collapsed;Content=null;htmlHost29=new Grid();htmlHost29.Children.Add(native);
-            html29=new WebView2{DefaultBackgroundColor=System.Drawing.Color.FromArgb(255,23,36,55)};htmlHost29.Children.Add(html29);Content=htmlHost29;
-            // A hung WebView runtime must not leave the entire client hidden.
-            // Keep the native view usable if the renderer never starts.
+            var loading=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+            loading.Children.Add(new TextBlock{Text="Rovunet",FontWeight=FontWeights.SemiBold,FontSize=26,Foreground=Accent,HorizontalAlignment=HorizontalAlignment.Center});
+            loading.Children.Add(new ProgressBar{Width=150,Height=3,Margin=new(0,14,0,0),IsIndeterminate=true,Foreground=Accent});
+            htmlHost29.SetResourceReference(Panel.BackgroundProperty,"PageBg");
+            htmlHost29.Children.Add(loading);Content=htmlHost29;
+            await Dispatcher.Yield(DispatcherPriority.Background);
+            if(closing)return;
+            CoreWebView2Environment? environment=null;
+            // Keep a slow cold start alive. A transient controller failure gets
+            // one fresh control; never navigate until all restrictions are set.
+            for(int attempt=0;attempt<2;attempt++){
+                using var init=new CancellationTokenSource(TimeSpan.FromSeconds(attempt==0?45:30));
+                try{
+                    stage="environment";
+                    var pending=warmRenderer25;warmRenderer25=null;
+                    environment=pending==null?null:await pending.WaitAsync(init.Token);
+                    if(closing)return;
+                    environment??=await CoreWebView2Environment.CreateAsync(userDataFolder:dataFolder).WaitAsync(init.Token);
+                    if(closing)return;
+                    stage="controller";
+                    html29=new WebView2{Visibility=Visibility.Hidden,DefaultBackgroundColor=System.Drawing.Color.FromArgb(255,23,36,55)};
+                    htmlHost29.Children.Add(html29);
+                    await html29.EnsureCoreWebView2Async(environment).WaitAsync(init.Token);
+                    break;
+                }catch(Exception error)when(attempt==0&&!closing&&!fixtureMode){
+                    Trace("retry-"+error.GetType().Name);
+                    if(html29!=null){htmlHost29.Children.Remove(html29);html29.Dispose();html29=null;}
+                    await Task.Delay(250);
+                    if(closing)return;
+                }
+            }
+            if(closing||html29==null||environment==null)return;
+            stage="navigation";
             using var startup=new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            var pending=warmRenderer25;warmRenderer25=null;
-            var environment=pending==null?null:await pending.WaitAsync(startup.Token);
-            if(closing)return;
-            environment??=await CoreWebView2Environment.CreateAsync(userDataFolder:dataFolder).WaitAsync(startup.Token);
-            if(closing)return;
-            await html29.EnsureCoreWebView2Async(environment).WaitAsync(startup.Token);
-            if(closing)return;
             var core=html29.CoreWebView2;
             core.ProcessFailed+=(_,failure)=>{
                 if(!closing && failure.ProcessFailedKind is CoreWebView2ProcessFailedKind.BrowserProcessExited
@@ -94,6 +126,7 @@ public sealed partial class MainWindow
             core.NavigationCompleted+=(_,e)=>{
                 if(closing||htmlFailed22)return;
                 if(e.IsSuccess){
+                    htmlHost29.Children.Remove(loading);html29.Visibility=Visibility.Visible;
                     htmlReady29=true;native.Opacity=0;native.IsHitTestVisible=false;native.Visibility=Visibility.Collapsed;
                     MarqueeLine.RefreshAll(native);htmlLastModel29="";QueueHtml29();loaded.TrySetResult(true);
                 }else if(e.WebErrorStatus!=CoreWebView2WebErrorStatus.OperationCanceled){
@@ -108,8 +141,9 @@ public sealed partial class MainWindow
             htmlPageTimer29.Tick+=(_,_)=>{if(NavigationDepth>0&&IsActive)QueueHtml29();};if(IsActive)htmlPageTimer29.Start();
             htmlResize29.Tick+=(_,_)=>{htmlResize29.Stop();QueueHtml29();};
             Closed+=(_,_)=>{htmlPageTimer29.Stop();html29?.Dispose();};
-            await loaded.Task.WaitAsync(startup.Token);
-        }catch{if(!closing)HtmlFailed29();}finally{htmlStarting29=false;}
+            bool ready=await loaded.Task.WaitAsync(startup.Token);
+            Trace(ready?"ready":"navigation-failed");
+        }catch(Exception error){if(!closing){Trace(error.GetType().Name);HtmlFailed29();}}finally{htmlStarting29=false;}
     }
     // Native cards are the fallback view. While the HTML shell is live they are
     // updated lazily, so expanding or selecting inside a large collection never
@@ -121,6 +155,8 @@ public sealed partial class MainWindow
     {
         if(htmlFailed22)return;
         htmlFailed22=true;
+        if(htmlHost29!=null)
+            foreach(var child in htmlHost29.Children.OfType<StackPanel>().ToArray())htmlHost29.Children.Remove(child);
         htmlReady29=false;
         if(navigationShell!=null){navigationShell.Visibility=Visibility.Visible;navigationShell.Opacity=1;navigationShell.IsHitTestVisible=true;}
         // Reveal the native tree before rebuilding it: a collapsed element
