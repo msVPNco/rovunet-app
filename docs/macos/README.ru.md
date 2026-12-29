@@ -1,26 +1,32 @@
 [English](README.md) · [فارسی](README.fa.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
-# Rovunet macOS 0.2.1 Beta 34 · TUN fix
+# Rovunet macOS 0.2.1 Beta 35
 
-**Предварительный выпуск · сборка 0.1.7.34 · macOS 15 и новее**
+**Предварительный выпуск · сборка 0.1.7.38 · macOS 15 и новее**
 
 | Mac | Установщик и контрольная сумма |
 | --- | --- |
-| Apple Silicon | [PKG](https://github.com/msVPNco/rovunet-app/releases/download/macos-beta34-tun-fix/Rovunet-macOS-0.2.1-beta.34-TUN-Verified-AppleSilicon-arm64.pkg) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/macos-beta34-tun-fix/SHA256SUMS.txt) |
-| Intel | [PKG](https://github.com/msVPNco/rovunet-app/releases/download/macos-beta34-tun-fix/Rovunet-macOS-0.2.1-beta.34-TUN-Verified-Intel-x64.pkg) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/macos-beta34-tun-fix/SHA256SUMS.txt) |
+| Apple Silicon | [PKG](https://github.com/msVPNco/rovunet-app/releases/download/macos-v0.2.1-beta.35/Rovunet-macOS-0.2.1-beta.35-AppleSilicon-arm64.pkg) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/macos-v0.2.1-beta.35/SHA256SUMS.txt) |
+| Intel | [PKG](https://github.com/msVPNco/rovunet-app/releases/download/macos-v0.2.1-beta.35/Rovunet-macOS-0.2.1-beta.35-Intel-x64.pkg) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/macos-v0.2.1-beta.35/SHA256SUMS.txt) |
 
 ## Установка приложения и службы TUN
 
-1. Перед обновлением отключитесь и закройте Rovunet. Загрузите PKG для вашего Mac и сверьте контрольную сумму.
-2. Установите PKG и откройте Rovunet.
-3. В **Настройках** выберите **Install TUN service** и подтвердите запрос администратора macOS. При обновлении с предыдущей сборки Beta 34 установите службу заново для совместимости с новым приложением.
-4. Включите TUN и подключитесь.
+1. В меню Apple откройте **Об этом Mac**. Для чипов серии M выберите **Apple Silicon**, для процессоров Intel — **Intel**. Сверьте SHA-256 пакета с файлом из таблицы.
+2. Отключитесь и закройте Rovunet сочетанием **Command-Q**. Установите PKG и откройте Rovunet из папки «Программы». Сохраните профили и записи Связки ключей.
+3. Для системного VPN откройте **Настройки → Установить / обновить службу TUN** и подтвердите запрос администратора macOS. После обновления до Beta 35 повторите этот шаг, чтобы версия службы соответствовала приложению.
+4. Включите **Общесистемный VPN (TUN)** и подключитесь. Для локального прокси можно оставить TUN выключенным. При смене маршрута возможен краткий разрыв текущих звонков или сеансов чата.
+
+## OpenVPN TCP и панель состояния
+
+Если ваш тариф поддерживает OpenVPN, обновите личную подписку и выберите **OpenVPN TCP**. Клиент встроен в приложение. При включённом Kill Switch приложение проверяет сервер и после активации защиты заново подключается к этому же серверу. Это может занять несколько секунд. Проверьте передачу данных тестом HTTPS.
+
+Кнопки добавления и подключения теперь находятся на нижней панели состояния. Нажмите на щит, чтобы открыть сведения о соединении. Доступны фильтр стран и данные об общей квоте Rovunet Free при наличии отчёта.
 
 ### Открытие пакета без подписи Apple
 
 В этой версии используется локальная подпись ad hoc; Apple Developer ID и нотариальное заверение отсутствуют. Поэтому macOS может показать «Apple could not verify…» или «Not Opened».
 
-1. Скачайте PKG для своего процессора только из [официального выпуска Rovunet](https://github.com/msVPNco/rovunet-app/releases/tag/macos-beta34-tun-fix) и сверьте хеш с `SHA256SUMS.txt` этого выпуска.
+1. Скачайте PKG для своего процессора только из [официального выпуска Rovunet](https://github.com/msVPNco/rovunet-app/releases/tag/macos-v0.2.1-beta.35) и сверьте хеш с `SHA256SUMS.txt` этого выпуска.
 2. Откройте PKG. При предупреждении о проверке Apple нажмите **Done (Готово)**.
 3. Откройте **меню Apple → System Settings (Системные настройки) → Privacy & Security (Конфиденциальность и безопасность)** и прокрутите до **Security (Безопасность)**.
 4. У сообщения о блокировке **именно этого файла Rovunet** нажмите **Open Anyway (Всё равно открыть)**.
@@ -31,6 +37,6 @@
 
 [Официальная инструкция Apple](https://support.apple.com/en-us/102445)
 
-CI для обеих архитектур проверил установку пакета, передачу HTTPS через TUN и восстановление маршрута. Пакет Apple Silicon также проверен на физическом Mac.
+В GitHub Actions оба пакета прошли установку, передачу 128 КиБ по HTTPS через TUN и восстановление маршрута. На Mac с Apple Silicon владелец также проверил OpenVPN TCP с TUN на локальной сборке того же коммита. На физическом Mac с Intel этот сценарий пока не проверен.
 
-[Примечания к выпуску](https://github.com/msVPNco/rovunet-app/releases/tag/macos-beta34-tun-fix) · [Коммит исходников](https://github.com/msVPNco/rovunet-app/commit/960bbbf79849925feaa89318a2c0e769037080f8) · [Результаты CI](https://github.com/msVPNco/rovunet-app/actions/runs/51080369358) · [Архив 0.1.8 Beta](releases/0.1.8-beta.md)
+[Примечания к выпуску](https://github.com/msVPNco/rovunet-app/releases/tag/macos-v0.2.1-beta.35) · [Коммит исходников](https://github.com/msVPNco/rovunet-app/commit/dd1bc5ebf3eb763957985c11bcf3ff968c050ab8) · [Результаты CI](https://github.com/msVPNco/rovunet-app/actions/runs/52594203047) · [Архив 0.1.8 Beta](releases/0.1.8-beta.md)

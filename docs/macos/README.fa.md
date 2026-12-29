@@ -1,26 +1,32 @@
 [English](README.md) · [فارسی](README.fa.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
-# Rovunet macOS 0.2.1 Beta 34 · TUN fix
+# Rovunet macOS 0.2.1 Beta 35
 
-**پیش‌انتشار · بیلد 0.1.7.34 · macOS 15 به بالا**
+**پیش‌انتشار · بیلد 0.1.7.38 · macOS 15 به بالا**
 
 | Mac | نصب‌کننده و هش |
 | --- | --- |
-| Apple Silicon | [PKG](https://github.com/msVPNco/rovunet-app/releases/download/macos-beta34-tun-fix/Rovunet-macOS-0.2.1-beta.34-TUN-Verified-AppleSilicon-arm64.pkg) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/macos-beta34-tun-fix/SHA256SUMS.txt) |
-| Intel | [PKG](https://github.com/msVPNco/rovunet-app/releases/download/macos-beta34-tun-fix/Rovunet-macOS-0.2.1-beta.34-TUN-Verified-Intel-x64.pkg) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/macos-beta34-tun-fix/SHA256SUMS.txt) |
+| Apple Silicon | [PKG](https://github.com/msVPNco/rovunet-app/releases/download/macos-v0.2.1-beta.35/Rovunet-macOS-0.2.1-beta.35-AppleSilicon-arm64.pkg) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/macos-v0.2.1-beta.35/SHA256SUMS.txt) |
+| Intel | [PKG](https://github.com/msVPNco/rovunet-app/releases/download/macos-v0.2.1-beta.35/Rovunet-macOS-0.2.1-beta.35-Intel-x64.pkg) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/macos-v0.2.1-beta.35/SHA256SUMS.txt) |
 
 ## نصب برنامه و سرویس TUN
 
-1. قبل از ارتقا، اتصال را قطع کن و از روونت خارج شو. بستهٔ مناسب مک خودت را دانلود کن و هش آن را با فایل هش انتشار تطبیق بده.
-2. بستهٔ PKG را نصب کن و روونت را باز کن.
-3. در **تنظیمات** گزینهٔ **نصب سرویس TUN** را بزن و درخواست مدیر مک را تأیید کن. اگر از بیلد قبلی بتا ۳۴ ارتقا می‌دهی، سرویس را دوباره نصب کن تا با برنامهٔ جدید منطبق شود.
-4. TUN را روشن کن و وصل شو.
+1. از منوی اپل **About This Mac** را باز کنید. برای تراشه‌های سری M بستهٔ **Apple Silicon** و برای پردازنده‌های اینتل بستهٔ **Intel** را بگیرید. هش فایل را با SHA-256 بالا تطبیق دهید.
+2. اتصال را قطع کنید و با **Command-Q** از روونت خارج شوید. بستهٔ PKG را نصب کنید و روونت را از Applications باز کنید. پروفایل‌ها و اطلاعات Keychain را نگه دارید.
+3. برای اتصال سراسری از **تنظیمات** گزینهٔ **نصب یا به‌روزرسانی سرویس TUN** را بزنید و درخواست مدیر مک را تأیید کنید. پس از ارتقا به بتا ۳۵ هم این مرحله را انجام دهید تا سرویس با برنامه هماهنگ شود.
+4. گزینهٔ **VPN سراسری (TUN)** را روشن کنید و وصل شوید. برای استفاده از پراکسی محلی می‌توانید TUN را خاموش بگذارید. تغییر مسیر شبکه ممکن است تماس یا گفت‌وگوی در حال اجرا را موقتاً قطع کند.
+
+## اتصال OpenVPN TCP و دکمه‌های وضعیت
+
+اگر حساب شما از این مسیر پشتیبانی می‌کند، اشتراک خصوصی را به‌روز کنید و **OpenVPN TCP** را انتخاب کنید. موتور اتصال در برنامه وجود دارد. با فعال بودن Kill Switch، روونت ابتدا سرور را تأیید می‌کند و پس از فعال شدن حفاظت، اتصال تازه‌ای به همان سرور برقرار می‌کند. این مرحله ممکن است چند ثانیه طول بکشد. برای بررسی عبور داده از تست دقیق HTTPS استفاده کنید.
+
+دکمه‌های افزودن و اتصال داخل کادر وضعیت پایین صفحه قرار دارند. برای جزئیات اتصال روی سپر بزنید. فیلتر کشور و نمایش مصرف مشترک Rovunet Free در صورت دریافت گزارش مصرف هم در دسترس‌اند.
 
 ### بازکردن بسته بدون امضای اپل
 
 این نسخه امضای محلی ad hoc دارد و فاقد Developer ID و notarization اپل است. در نتیجه ممکن است macOS پیام «Apple could not verify…» یا «Not Opened» نشان دهد.
 
-1. بستهٔ متناسب با پردازنده را فقط از [ریلیز رسمی Rovunet](https://github.com/msVPNco/rovunet-app/releases/tag/macos-beta34-tun-fix) بگیرید و هش آن را با `SHA256SUMS.txt` همان ریلیز تطبیق دهید.
+1. بستهٔ متناسب با پردازنده را فقط از [ریلیز رسمی Rovunet](https://github.com/msVPNco/rovunet-app/releases/tag/macos-v0.2.1-beta.35) بگیرید و هش آن را با `SHA256SUMS.txt` همان ریلیز تطبیق دهید.
 2. PKG را باز کنید؛ اگر هشدار تأییدنشدن اپل ظاهر شد، **Done** را بزنید.
 3. وارد **Apple menu → System Settings → Privacy & Security** شوید و پایین صفحه، بخش **Security** را پیدا کنید.
 4. کنار پیام مسدودشدن **همین فایل Rovunet**، **Open Anyway** را بزنید.
@@ -31,6 +37,6 @@
 
 [راهنمای رسمی اپل](https://support.apple.com/en-us/102445)
 
-آزمون CI هر دو معماری، نصب بسته، عبور HTTPS از TUN و بازیابی مسیر شبکه را تأیید کرد. بستهٔ Apple Silicon روی یک مک واقعی هم آزموده شد.
+در گیت‌هاب هر دو بستهٔ اپل سیلیکون و اینتل نصب شدند، ۱۲۸ کیبی‌بایت دادهٔ HTTPS را از TUN عبور دادند و پس از قطع، مسیر شبکه به حالت پیشین برگشت. اتصال OpenVPN TCP با TUN روی مک اپل سیلیکون هم در ساخت محلی همین کامیت تأیید شد. آزمون روی دستگاه اینتل کاربر هنوز انجام نشده است.
 
-[یادداشت انتشار](https://github.com/msVPNco/rovunet-app/releases/tag/macos-beta34-tun-fix) · [کامیت سورس](https://github.com/msVPNco/rovunet-app/commit/960bbbf79849925feaa89318a2c0e769037080f8) · [نتایج CI](https://github.com/msVPNco/rovunet-app/actions/runs/51080369358) · [سوابق بتا ۰.۱.۸](releases/0.1.8-beta.md)
+[یادداشت انتشار](https://github.com/msVPNco/rovunet-app/releases/tag/macos-v0.2.1-beta.35) · [کامیت سورس](https://github.com/msVPNco/rovunet-app/commit/dd1bc5ebf3eb763957985c11bcf3ff968c050ab8) · [نتایج CI](https://github.com/msVPNco/rovunet-app/actions/runs/52594203047) · [سوابق بتا ۰.۱.۸](releases/0.1.8-beta.md)
