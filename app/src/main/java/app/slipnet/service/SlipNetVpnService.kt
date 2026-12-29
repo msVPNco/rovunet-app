@@ -3397,6 +3397,7 @@ class SlipNetVpnService : VpnService() {
         val splitMode = preferencesDataStore.splitTunnelingMode.first()
         val splitApps = preferencesDataStore.splitTunnelingApps.first()
 
+        val owner = serviceSessionId
         val result = app.slipnet.tunnel.OpenVpnBridge.start(
             service = this,
             profile = profile,
@@ -3407,7 +3408,9 @@ class SlipNetVpnService : VpnService() {
             splitApps = splitApps,
             onEnded = { error ->
                 runtimeScope.launch {
-                    handleTunnelFailure(error ?: "OpenVPN tunnel closed")
+                    if (serviceSessionId == owner && TunnelOperations.owner == owner && connectionManager.ownsSession(owner)) {
+                        handleTunnelFailure(error ?: "OpenVPN tunnel closed")
+                    }
                 }
             }
         )
@@ -3419,6 +3422,7 @@ class SlipNetVpnService : VpnService() {
             return
         }
 
+        vpnRepository.setCurrentTunnelType(TunnelType.OPENVPN)
         Log.i(TAG, "OpenVPN tunnel started")
         finishConnection()
     }
@@ -3997,7 +4001,7 @@ class SlipNetVpnService : VpnService() {
         // Skip if already running (started earlier by establishVpnInterface for VPN append).
         runtimeScope.launch {
             try {
-                if (!HttpProxyServer.isRunning()) {
+                if (currentTunnelType != TunnelType.OPENVPN && !HttpProxyServer.isRunning()) {
                     val httpEnabled = preferencesDataStore.httpProxyEnabled.first()
                     if (httpEnabled) {
                         val httpPort = preferencesDataStore.httpProxyPort.first()
@@ -4293,7 +4297,8 @@ class SlipNetVpnService : VpnService() {
 
                 // Check if both native clients are still running and healthy
                 val proxyHealthy = isCurrentProxyHealthy()
-                val tunnelRunning = if (isProxyOnly) true else HevSocks5Tunnel.isRunning()
+                // OpenVPN owns its TUN. Its native state is checked by isCurrentProxyHealthy().
+                val tunnelRunning = isProxyOnly || currentTunnelType == TunnelType.OPENVPN || HevSocks5Tunnel.isRunning()
 
                 if (!proxyHealthy || !tunnelRunning) {
                     Log.e(TAG, "Health check failed: proxy=$proxyHealthy (type=$currentTunnelType), tunnel=$tunnelRunning")
@@ -4388,7 +4393,11 @@ class SlipNetVpnService : VpnService() {
                 // DoH: only DNS is routed (/32), so TX-without-RX is normal during
                 // idle periods — skip stall detection to avoid false positives on TV/idle devices.
                 if (!isProxyOnly && currentTunnelType != TunnelType.DOH && healthCheckCount % stallCheckInterval == 0) {
-                    val stats = HevSocks5Tunnel.getStats()
+                    val stats = if (currentTunnelType == TunnelType.OPENVPN) {
+                        app.slipnet.tunnel.OpenVpnBridge.stats()?.let {
+                            HevSocks5Tunnel.TrafficStats(0L, it.bytesSent, 0L, it.bytesReceived)
+                        }
+                    } else HevSocks5Tunnel.getStats()
                     if (stats != null) {
                         val txIncreased = stats.txBytes > lastTxBytes
                         val rxIncreased = stats.rxBytes > lastRxBytes
@@ -4623,6 +4632,12 @@ class SlipNetVpnService : VpnService() {
             var failure: String? = null
             TunnelOperations.mutex.withLock {
             if (!connectionManager.ownsSession(session) || TunnelOperations.owner != session) return@launch
+            // OpenVPN 3 manages its own transport reconnects. There is no SOCKS proxy
+            // to restart. A native exit or a failed health check still triggers recovery.
+            if (currentTunnelType == TunnelType.OPENVPN) {
+                updateUnderlyingNetworks()
+                return@launch
+            }
             // Ignore spurious network changes fired shortly after connection.
             // Chinese OEM ROMs (MIUI/HyperOS, EMUI) trigger network callbacks
             // when the VPN interface is first created, causing the proxy to be
@@ -5658,7 +5673,7 @@ class SlipNetVpnService : VpnService() {
                 // (e.g. 0.0.0.0) so other devices can reach it. setHttpProxy still uses
                 // 127.0.0.1 which is reachable on a 0.0.0.0-bound socket.
                 // If only appendProxy is active (no LAN sharing), 127.0.0.1 is sufficient.
-                if (!HttpProxyServer.isRunning()) {
+                if (currentTunnelType != TunnelType.OPENVPN && !HttpProxyServer.isRunning()) {
                     val httpEnabled = preferencesDataStore.httpProxyEnabled.first()
                     val httpListenHost = if (httpEnabled) preferencesDataStore.proxyListenAddress.first() else "127.0.0.1"
 
@@ -5922,7 +5937,8 @@ class SlipNetVpnService : VpnService() {
         // Try seamless proxy restart first if tun2socks is still alive.
         // Skip if: tun2socks is dead, already in kill-switch/auto-reconnect,
         // or we've exhausted seamless attempts (prevents infinite loop).
-        val tunnelAlive = withContext(Dispatchers.IO) { if (isProxyOnly) true else HevSocks5Tunnel.isRunning() }
+        val tunnelAlive = currentTunnelType != TunnelType.OPENVPN &&
+            (isProxyOnly || withContext(Dispatchers.IO) { HevSocks5Tunnel.isRunning() })
         val isDnstt = currentTunnelType in listOf(
             TunnelType.DNSTT, TunnelType.NOIZDNS,
             TunnelType.DNSTT_SSH, TunnelType.NOIZDNS_SSH,

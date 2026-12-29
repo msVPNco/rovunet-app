@@ -252,13 +252,12 @@ class VpnRepositoryImpl @Inject constructor(
         }
     }
 
-    private var prevBytesSent = 0L
-    private var prevBytesReceived = 0L
+    private var previousSample: TrafficStats? = null
     private var prevTimestamp = 0L
 
     private var connectedProfile: ServerProfile? = null
     private var tunnelStartException: Exception? = null
-    private var currentTunnelType: TunnelType? = null
+    @Volatile private var currentTunnelType: TunnelType? = null
 
     /**
      * Override the current tunnel type. Used by VPN service for chained startup
@@ -1251,8 +1250,7 @@ class VpnRepositoryImpl @Inject constructor(
 
     fun resetSpeedTracking() = synchronized(trafficStatsLock) {
         trafficStatsEpoch++
-        prevBytesSent = 0L
-        prevBytesReceived = 0L
+        previousSample = null
         prevTimestamp = 0L
         _trafficStats.value = TrafficStats.EMPTY
     }
@@ -1268,6 +1266,11 @@ class VpnRepositoryImpl @Inject constructor(
         var pktReceived = 0L
 
         when (currentTunnelType) {
+            TunnelType.OPENVPN -> {
+                val stats = app.slipnet.tunnel.OpenVpnBridge.stats() ?: return
+                sent = stats.bytesSent
+                received = stats.bytesReceived
+            }
             TunnelType.SLIPSTREAM -> {
                 sent = SlipstreamSocksBridge.getTunnelTxBytes()
                 received = SlipstreamSocksBridge.getTunnelRxBytes()
@@ -1318,30 +1321,14 @@ class VpnRepositoryImpl @Inject constructor(
         // Native calls above never hold this lock. UI reset cannot wait for JNI.
         synchronized(trafficStatsLock) {
             if (epoch != trafficStatsEpoch) return
-            // Compute speed normalized by actual elapsed time
-            val now = System.currentTimeMillis()
-            val elapsedMs = now - prevTimestamp
-            val upSpeed: Long
-            val downSpeed: Long
-            if (prevTimestamp == 0L || elapsedMs <= 0) {
-                upSpeed = 0L
-                downSpeed = 0L
-            } else {
-                upSpeed = ((sent - prevBytesSent).coerceAtLeast(0) * 1000 / elapsedMs)
-                downSpeed = ((received - prevBytesReceived).coerceAtLeast(0) * 1000 / elapsedMs)
-            }
-            prevBytesSent = sent
-            prevBytesReceived = received
-            prevTimestamp = now
-
-            _trafficStats.value = TrafficStats(
-                bytesSent = sent,
-                bytesReceived = received,
-                packetsSent = pktSent,
-                packetsReceived = pktReceived,
-                uploadSpeed = upSpeed,
-                downloadSpeed = downSpeed
+            val now = android.os.SystemClock.elapsedRealtime()
+            val sample = TrafficStats(
+                bytesSent = sent, bytesReceived = received,
+                packetsSent = pktSent, packetsReceived = pktReceived
             )
+            _trafficStats.value = sample.withRatesSince(previousSample, now - prevTimestamp)
+            previousSample = sample
+            prevTimestamp = now
             app.slipnet.util.ConnectionDiagnostics.traffic(diagnosticSession, sent, received)
         }
     }

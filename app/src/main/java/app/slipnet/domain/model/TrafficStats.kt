@@ -19,8 +19,25 @@ data class TrafficStats(
     fun formatBytesReceived(): String = formatBytes(bytesReceived)
     fun formatTotalBytes(): String = formatBytes(totalBytes)
 
+    /** A missing baseline, counter reset or zero interval cannot produce a speed spike. */
+    fun withRatesSince(previous: TrafficStats?, elapsedMs: Long): TrafficStats {
+        if (previous == null || elapsedMs <= 0L) return copy(uploadSpeed = 0L, downloadSpeed = 0L)
+        fun rate(bytes: Long, before: Long) =
+            ((bytes - before).coerceAtLeast(0L).toDouble() * 1000.0 / elapsedMs).toLong()
+        return copy(
+            uploadSpeed = rate(bytesSent, previous.bytesSent),
+            downloadSpeed = rate(bytesReceived, previous.bytesReceived)
+        )
+    }
+
     companion object {
         val EMPTY = TrafficStats()
+
+        /** OpenVPN 3 JNI returns transport bytes in, then bytes out. */
+        fun fromOpenVpn(counters: LongArray?): TrafficStats? {
+            if (counters == null || counters.size != 2 || counters[0] < 0 || counters[1] < 0) return null
+            return TrafficStats(bytesSent = counters[1], bytesReceived = counters[0])
+        }
 
         fun formatBytes(bytes: Long): String {
             return when {

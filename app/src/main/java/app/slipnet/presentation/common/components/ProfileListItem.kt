@@ -101,6 +101,8 @@ fun ProfileListItem(
                     }
                     is PingResult.Pending, is PingResult.Testing -> stringResource(R.string.ui_testing)
                     PingResult.ReviewIdentity -> stringResource(R.string.probe_review_identity)
+                    PingResult.Skipped -> if (profile.tunnelType == TunnelType.OPENVPN && isConnected)
+                        stringResource(R.string.ui_not_verified) else ""
                     else -> ""
                 }
                 val destination = if (profile.isLocked) stringResource(R.string.ui_locked) else when (profile.tunnelType) {

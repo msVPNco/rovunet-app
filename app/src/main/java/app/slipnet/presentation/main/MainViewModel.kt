@@ -1548,6 +1548,15 @@ class MainViewModel @Inject constructor(
             }
             val setup = if (reuse) 0L else ((System.nanoTime() - start -
                 (app.slipnet.tunnel.TransportTrust.decisionWaitNanos - initiallyPaused)).coerceAtLeast(0L) / 1_000_000)
+            // OpenVPN owns its TUN and has no SOCKS listener. The core's connected
+            // event proves setup only. Do not rank it as HTTPS-verified or keep a test session.
+            if (profile.tunnelType == TunnelType.OPENVPN) {
+                if (!connectionManager.ownsSession(attemptId) ||
+                    app.slipnet.tunnel.OpenVpnBridge.state() != app.slipnet.tunnel.OpenVpnBridge.STATE_CONNECTED)
+                    throw ProbeInterrupted(app.slipnet.R.string.probe_changed)
+                return if (reuse) PingResult.Skipped
+                else PingResult.Success(setup.coerceAtLeast(1L), setupMs = setup, quick = true, handshake = true)
+            }
             val socks = if (profile.tunnelType == TunnelType.XRAY) {
                 app.slipnet.tunnel.XrayBridge.activeEndpoint ?: throw ProbeInterrupted(app.slipnet.R.string.probe_changed)
             } else preferencesDataStore.configuredSocksEndpoint()
@@ -1645,7 +1654,10 @@ class MainViewModel @Inject constructor(
         val samples = mutableMapOf<Long, app.slipnet.domain.model.PingPresentation.Sample>()
         val skipped = PING_UNSUPPORTED_TYPES
         val initial = profiles.associate { profile ->
-            profile.id to if (profile.tunnelType in skipped || if (ProfileCollections.isMieru(profile)) !canProbeMieru
+            val openVpnWithoutTcpTarget = profile.tunnelType == TunnelType.OPENVPN &&
+                app.slipnet.data.export.ConfigSchemes.openVpnTcpTarget(profile.ovpnConfig) == null
+            profile.id to if (profile.tunnelType in skipped || openVpnWithoutTcpTarget ||
+                if (ProfileCollections.isMieru(profile)) !canProbeMieru
                 else ProfileCollections.isUdp(profile) && !app.slipnet.core.ProtocolHandshake.supports(profile.coreLink)) {
                 val previous = _uiState.value.pingSamples[profile.id]?.takeIf { it.result == originalResults[profile.id] }
                 app.slipnet.domain.model.ProbeCache.verifiedForRoute(previous, physicalRoute) ?: PingResult.Skipped
@@ -1895,6 +1907,7 @@ class MainViewModel @Inject constructor(
                 host to 443
             }
             TunnelType.SOCKS5 -> profile.domain to profile.socks5ServerPort
+            TunnelType.OPENVPN -> app.slipnet.data.export.ConfigSchemes.openVpnTcpTarget(profile.ovpnConfig)
             TunnelType.VLESS -> {
                 // Test reachability to the CDN edge — that's what the TLS/WS
                 // handshake will hit. Fall back to the configured domain on

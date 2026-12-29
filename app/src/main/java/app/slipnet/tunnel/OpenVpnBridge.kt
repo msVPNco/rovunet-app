@@ -4,6 +4,7 @@ import android.net.VpnService
 import android.os.SystemClock
 import app.slipnet.data.local.datastore.SplitTunnelingMode
 import app.slipnet.domain.model.ServerProfile
+import app.slipnet.domain.model.TrafficStats
 import app.slipnet.util.AppLog as Log
 import kotlinx.coroutines.delay
 
@@ -106,14 +107,9 @@ object OpenVpnBridge {
             return Result.failure(IllegalStateException(prepareError))
         }
 
-        val session: Int
-        synchronized(lock) {
-            generation += 1
-            session = generation
-            handle = created
-            connected = false
-        }
-
+        // Publish a handle only together with its started worker. A concurrent
+        // stop must never free a handle that a not-yet-started worker will use.
+        val session = synchronized(lock) { ++generation }
         val thread = Thread({
             val result = try {
                 nativeRun(created)
@@ -132,43 +128,52 @@ object OpenVpnBridge {
         }, "openvpn-core")
         thread.isDaemon = true
 
-        synchronized(lock) { worker = thread }
-        thread.start()
+        synchronized(lock) {
+            if (generation != session || handle != 0L) {
+                nativeDestroy(created)
+                return Result.failure(IllegalStateException("OpenVPN session was stopped"))
+            }
+            handle = created
+            worker = thread
+            connected = false
+            thread.start()
+        }
 
         val deadline = SystemClock.elapsedRealtime() + CONNECT_TIMEOUT_MS
         while (SystemClock.elapsedRealtime() < deadline) {
-            // stop() clears the handle before freeing it, so never touch the raw
-            // pointer once the session is no longer the current one.
-            val current = synchronized(lock) { if (handle == created) created else 0L }
-            if (current == 0L) {
-                return Result.failure(IllegalStateException("OpenVPN session was stopped"))
+            val failure = synchronized(lock) {
+                if (generation != session || handle != created) {
+                    return Result.failure(IllegalStateException("OpenVPN session was stopped"))
+                }
+                when (nativeState(created)) {
+                    STATE_CONNECTED -> {
+                        connected = true
+                        Log.i(TAG, "OpenVPN tunnel connected")
+                        return Result.success(Unit)
+                    }
+                    STATE_FAILED, STATE_STOPPED -> nativeLastError(created).ifBlank { "OpenVPN connection failed" }
+                    else -> null
+                }
             }
-            when (nativeState(current)) {
-                STATE_CONNECTED -> {
-                    logDrained(current)
-                    synchronized(lock) { if (handle == created) connected = true }
-                    Log.i(TAG, "OpenVPN tunnel connected for ${profile.name}")
-                    return Result.success(Unit)
-                }
-                STATE_FAILED, STATE_STOPPED -> {
-                    val message = nativeLastError(current).ifBlank { "OpenVPN connection failed" }
-                    logDrained(current)
-                    stop()
-                    return Result.failure(IllegalStateException(message))
-                }
+            if (failure != null) {
+                stopSession(session)
+                return Result.failure(IllegalStateException(failure))
             }
             delay(100)
         }
 
-        stop()
+        stopSession(session)
         return Result.failure(IllegalStateException("OpenVPN connection timed out"))
     }
 
     /** Stops the running session without notifying the end callback. */
-    fun stop() {
+    fun stop() = stopSession(null)
+
+    private fun stopSession(expected: Int?) {
         val current: Long
         val thread: Thread?
         synchronized(lock) {
+            if (expected != null && expected != generation) return
             generation += 1
             current = handle
             handle = 0L
@@ -181,19 +186,26 @@ object OpenVpnBridge {
         if (thread != null && thread !== Thread.currentThread()) {
             runCatching { thread.join(5_000) }
         }
-        runCatching { nativeDestroy(current) }
+        if (thread != null && thread.isAlive) {
+            // A slow core still owns this handle after the bounded stop wait.
+            Thread({
+                thread.join()
+                runCatching { nativeDestroy(current) }
+            }, "openvpn-cleanup").apply { isDaemon = true }.start()
+        } else {
+            runCatching { nativeDestroy(current) }
+        }
     }
 
-    fun state(): Int {
-        val current = synchronized(lock) { handle }
-        return if (current == 0L) STATE_IDLE else nativeState(current)
+    // Keep a native read and lifetime check under the same lock. stopSession
+    // detaches the handle here before stopping/joining outside this lock.
+    fun state(): Int = synchronized(lock) {
+        if (handle == 0L) STATE_IDLE else nativeState(handle)
     }
 
-    /** Bytes in/out for the current session, or zeros. */
-    fun stats(): LongArray {
-        val current = synchronized(lock) { handle }
-        if (current == 0L) return longArrayOf(0, 0)
-        return runCatching { nativeStats(current) }.getOrDefault(longArrayOf(0, 0))
+    fun stats(): TrafficStats? = synchronized(lock) {
+        if (!connected || handle == 0L) return@synchronized null
+        TrafficStats.fromOpenVpn(runCatching { nativeStats(handle) }.getOrNull())
     }
 
     private fun logDrained(current: Long) {

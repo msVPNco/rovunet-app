@@ -107,7 +107,9 @@ private fun RovunetFreeDialog(repository: SubscriptionRepository, onDismiss: () 
                                     busy = true; failure = null
                                     job = scope.launch {
                                         try {
-                                            preview = repository.prepareRovunetFree(name, quickAddress, null)
+                                            preview = repository.prepareRovunetFree(name, quickAddress, null).also {
+                                                countries = app.slipnet.domain.model.CountryFacets.parseFilter(it.source.countryFilter)
+                                            }
                                         } catch (cancelled: CancellationException) { throw cancelled }
                                         catch (error: Exception) { failure = error.message ?: "ROVUNET_FREE_UNAVAILABLE" }
                                         finally { busy = false }
@@ -168,7 +170,9 @@ private fun RovunetFreeDialog(repository: SubscriptionRepository, onDismiss: () 
                         val ready = preview
                         if (ready == null) preview = repository.prepareRovunetFree(name,
                             if (manual || saved == true) address.takeIf { manual && saved == false } else quickAddress,
-                            key.takeIf { manual && saved == false })
+                            key.takeIf { manual && saved == false }).also {
+                                countries = app.slipnet.domain.model.CountryFacets.parseFilter(it.source.countryFilter)
+                            }
                         else { repository.apply(withCountries(ready, countries).copy(reviewedUnsupported = true)); onImported() }
                     } catch (cancelled: CancellationException) { throw cancelled }
                     catch (error: Exception) { failure = error.message ?: "ROVUNET_FREE_UNAVAILABLE" }
@@ -190,8 +194,7 @@ private fun keptCount(item: SubscriptionPreview, countries: Set<String>): Int =
  * the choice, so later refreshes keep the same scope.
  */
 private fun withCountries(item: SubscriptionPreview, countries: Set<String>): SubscriptionPreview =
-    if (countries.isEmpty()) item
-    else item.copy(source = item.source.copy(countryFilter = countries.sorted().joinToString(",")))
+    item.copy(source = item.source.copy(countryFilter = countries.sorted().joinToString(",")))
 
 /** Maps Free v2 failure codes to a sentence the user can act on. */@Composable
 private fun freeFailureText(code: String): String = stringResource(when (code) {
@@ -284,8 +287,11 @@ internal fun PublicSourceDialog(repository: SubscriptionRepository, provider: Pu
         confirmButton = {
             TextButton(modifier = Modifier.testTag("public-source-confirm"), enabled = !busy && agreed && name.isNotBlank() && address.isNotBlank() && (preview == null || preview?.profiles?.isNotEmpty() == true), onClick = {
                 execute { val ready = preview
-                    if (ready == null) preview = prepare(name, address, provider != null)
-                    else { repository.apply(withCountries(ready, countries).copy(reviewedUnsupported = true)); onImported() }
+                    if (ready == null) {
+                        preview = prepare(name, address, provider != null).also {
+                            countries = app.slipnet.domain.model.CountryFacets.parseFilter(it.source.countryFilter)
+                        }
+                    } else { repository.apply(withCountries(ready, countries).copy(reviewedUnsupported = true)); onImported() }
                 }
             }) { Text(stringResource(if (preview == null) R.string.subscription_preview else R.string.alpha17_public_import)) }
         }, dismissButton = { TextButton(onClick = { work?.cancel(); onDismiss() }) { Text(stringResource(android.R.string.cancel)) } })

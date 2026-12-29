@@ -20,7 +20,7 @@ internal enum class ProtocolSpeed {
             if (link.startsWith("[Interface]", ignoreCase = true)) return FAST
             return when (link.substringBefore("://").lowercase()) {
                 "mierus", "ss", "hysteria2", "hy2", "tuic", "wireguard" -> FAST
-                "trojan", "vmess", "anytls" -> BALANCED
+                "trojan", "vmess", "anytls", "trusttunnel" -> BALANCED
                 "vless" -> {
                     val query = link.substringBefore('#').substringAfter('?', "")
                     val fast = query.split('&').any { it in setOf("type=xhttp", "type=splithttp", "security=reality") }

@@ -42,7 +42,8 @@ class ActivePathMonitor @Inject constructor(
     init {
         scope.launch {
             combine(connection.connectionState, enabled) { state, shown -> state to shown }.collectLatest { (state, shown) ->
-                if (!shown || state !is ConnectionState.Connected || state.chainId > 0) return@collectLatest
+                if (!shown || state !is ConnectionState.Connected || state.chainId > 0 ||
+                    state.profile.tunnelType == TunnelType.OPENVPN) return@collectLatest
                 val session = connection.currentSessionId
                 while (currentCoroutineContext().isActive && connection.ownsSession(session)) {
                     try { if (visible) measure(state.profile, session) }
@@ -54,6 +55,7 @@ class ActivePathMonitor @Inject constructor(
         }
     }
     suspend fun measure(profile: ServerProfile, session: Long): Sample? = slot.withLock {
+        if (profile.tunnelType == TunnelType.OPENVPN) return@withLock null
         val route = network?.let(PhysicalNetworkRoute::snapshot) ?: return@withLock null
         fun valid(): Boolean {
             val state = connection.connectionState.value as? ConnectionState.Connected

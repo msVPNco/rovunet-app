@@ -47,7 +47,8 @@ class SmartConnectionController @Inject constructor(
     private fun physicalNetwork(): String? = network?.let(PhysicalNetworkRoute::snapshot)
     private suspend fun members(key: String) = repository.getAllProfiles().first().filter {
         ProfileCollections.key(it) == key && !it.needsCredentials && !it.isExpired &&
-            (it.boundDeviceId.isEmpty() || it.boundDeviceId == connection.getDeviceId()) && it.tunnelType != TunnelType.DOH
+            (it.boundDeviceId.isEmpty() || it.boundDeviceId == connection.getDeviceId()) &&
+            it.tunnelType != TunnelType.DOH && it.tunnelType != TunnelType.OPENVPN
     }.sortedByDescending { it.lastConnectedAt }
     private fun recordSetupFailure(route: String, profile: ServerProfile) {
         if (route == physicalNetwork()) pathHistory.record(route, profile, null, SystemClock.elapsedRealtime())

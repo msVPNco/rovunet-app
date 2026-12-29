@@ -63,6 +63,18 @@ class OpenVpnImportTest {
     }
 
     @Test
+    fun tcpQuickProbeUsesTheExplicitRemoteWithoutAssumingUdpOrProxySupport() {
+        val tcp = profile.replace("proto udp", "proto tcp-client")
+        assertEquals("vpn.example.invalid" to 1194, ConfigSchemes.openVpnTcpTarget(tcp))
+        assertEquals("2001:db8::1" to 443, ConfigSchemes.openVpnTcpTarget(
+            "client\nremote [2001:db8::1] 443 tcp6-client"))
+        assertEquals(null, ConfigSchemes.openVpnTcpTarget(profile))
+        assertEquals(null, ConfigSchemes.openVpnTcpTarget(tcp + "\nremote alternate.example.invalid 443"))
+        assertEquals(null, ConfigSchemes.openVpnTcpTarget(tcp + "\nhttp-proxy proxy.example.invalid 8080"))
+        assertEquals(null, ConfigSchemes.openVpnTcpTarget(tcp.replace("1194", "99999")))
+    }
+
+    @Test
     fun urlSafeBase64IsAccepted() {
         val imported = success(link(profile, urlSafe = true)).profiles.single()
         assertEquals(TunnelType.OPENVPN, imported.tunnelType)

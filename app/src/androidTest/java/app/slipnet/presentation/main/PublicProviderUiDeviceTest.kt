@@ -30,10 +30,12 @@ class PublicProviderUiDeviceTest {
         try {
             compose.setContent { SlipstreamTheme {
                 if(open) PublicSourceDialog(repository,provider=provider,prepare={ name,address,update ->
-                    calls.incrementAndGet()
+                    val attempt = calls.incrementAndGet()
                     assertEquals(provider.address,address);assertTrue(update)
                     val existing=repository.findSource(address)
-                    repository.prepareDocument(existing?.name ?: name,address,existing?.id,false,body,publicMode=true)
+                    val snapshot = if (attempt == 1) body else
+                        body.replace(":10002#second", ":10003#replacement")
+                    repository.prepareDocument(existing?.name ?: name,address,existing?.id,false,snapshot,publicMode=true)
                 }, onDismiss={open=false},onImported={open=false})
             } }
             compose.onNodeWithTag("public-source-confirm").assertIsNotEnabled()
@@ -46,8 +48,8 @@ class PublicProviderUiDeviceTest {
             compose.waitUntil(8000) { !open }
             val source=requireNotNull(repository.findSource(provider.address));sourceId=source.id
             assertTrue(source.id.startsWith("public:"));assertFalse(source.autoUpdate)
-            val ids=db.profileDao().getAllProfiles().first().filter{it.collectionId==source.id}.map{it.id}.toSet()
-            assertEquals(2,ids.size)
+            val rows = db.profileDao().getAllProfiles().first().filter { it.collectionId == source.id }.associateBy { it.name }
+            assertEquals(setOf("first", "second"), rows.keys)
             compose.runOnIdle { open=true }
             compose.onNodeWithTag("public-source-consent").performScrollTo().performClick()
             compose.onNodeWithTag("public-source-confirm").performClick()
@@ -55,7 +57,10 @@ class PublicProviderUiDeviceTest {
             compose.onNodeWithTag("public-source-confirm").performClick()
             compose.waitUntil(8000) { !open }
             assertEquals(source.id,repository.findSource(provider.address)?.id)
-            assertEquals(ids,db.profileDao().getAllProfiles().first().filter{it.collectionId==source.id}.map{it.id}.toSet())
+            val refreshed = db.profileDao().getAllProfiles().first().filter { it.collectionId == source.id }.associateBy { it.name }
+            assertEquals(setOf("first", "replacement"), refreshed.keys)
+            assertEquals(rows.getValue("first").id, refreshed.getValue("first").id)
+            assertNull(db.profileDao().getProfileById(rows.getValue("second").id))
         } finally {
             compose.runOnIdle { open=false }
             (sourceId ?: repository.findSource(provider.address)?.id)?.let { id ->

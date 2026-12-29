@@ -8,6 +8,11 @@ on:
       PANEL_REPO_TOKEN:
         required: false
   workflow_dispatch:
+    inputs:
+      require_public:
+        type: boolean
+        description: Require the real Free input and a public unsigned APK for offline signing
+        default: false
 permissions:
   contents: read
 
@@ -20,6 +25,15 @@ jobs:
       GOTOOLCHAIN: auto
       IMAGE: 'system-images;android-30;google_apis;x86_64'
     steps:
+      - name: Check that the public Free build is configured
+        if: inputs.require_public
+        env:
+          FREE_INPUT_AVAILABLE: ${{ secrets.ROVUNET_FREE_PUBLIC_JSON != '' }}
+        run: |
+          if [[ "$FREE_INPUT_AVAILABLE" != true ]]; then
+            echo "::error::ROVUNET_FREE_PUBLIC_JSON is unavailable. The public APK requires the owner's configured Free catalog."
+            exit 1
+          fi
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false

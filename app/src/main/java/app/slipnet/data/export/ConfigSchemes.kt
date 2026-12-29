@@ -24,6 +24,24 @@ object ConfigSchemes {
             text.contains("<ca>") || text.contains("<cert>") || text.contains("<key>")
         return hasRemote && hasClient
     }
+    /** Direct TCP reachability for a simple OpenVPN profile, independent of tunnel setup. */
+    fun openVpnTcpTarget(config: String): Pair<String, Int>? {
+        val fields = config.lineSequence().map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("#") && !it.startsWith(";") }
+            .map { it.split(Regex("\\s+")) }.toList()
+        if (fields.any { it[0].lowercase() in setOf("<connection>", "config", "http-proxy", "socks-proxy") })
+            return null
+        val remote = fields.singleOrNull { it[0].equals("remote", ignoreCase = true) } ?: return null
+        if (remote.size !in 3..4) return null
+        val protocol = remote.getOrNull(3) ?: fields.singleOrNull { it[0].equals("proto", ignoreCase = true) }?.getOrNull(1)
+        if (protocol?.lowercase() !in setOf("tcp", "tcp-client", "tcp4", "tcp4-client", "tcp6", "tcp6-client"))
+            return null
+        val host = remote[1].removeSurrounding("[", "]")
+        if (!host.matches(Regex("[A-Za-z0-9._:-]+"))) return null
+        val port = remote[2].toIntOrNull()?.takeIf { it in 1..65535 } ?: return null
+        return host to port
+    }
+
     fun canonical(input: String): String {
         val scheme = input.substringBefore("://").lowercase()
         val legacy = when (scheme) {

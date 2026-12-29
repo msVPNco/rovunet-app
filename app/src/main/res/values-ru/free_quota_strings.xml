@@ -1,0 +1,4 @@
+<resources>
+    <string name="rovunet_free_quota_remaining">Остаток общей квоты Free — %1$s из 50 ГиБ · данные на %2$s</string>
+    <string name="rovunet_free_verified_empty">В подписанном каталоге Free нет активных профилей. При обновлении будут удалены выведенные из эксплуатации профили Free.</string>
+</resources>

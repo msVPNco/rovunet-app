@@ -459,6 +459,8 @@ class SubscriptionRepository @Inject constructor(
                     legacyByCurrent[key] = hash(SubscriptionIdentity.legacy(p))
                 key to p
             }
+        }.let { incoming ->
+            PanelOpenVpnCountry.applyTo(incoming, hash("remote-id:managed-openvpn-tcp"))
         }
         require(profiles.size in (if (public) 0 else 1)..(if (public) PublicFeed.MAX_ENTRIES else 1000) && profiles.map { it.first }.distinct().size == profiles.size) { "INVALID_FEED" }
         val old = JSONArray(existing?.membersJson ?: "[]")

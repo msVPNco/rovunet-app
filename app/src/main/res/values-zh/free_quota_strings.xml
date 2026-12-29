@@ -1,0 +1,4 @@
+<resources>
+    <string name="rovunet_free_quota_remaining">免费共享流量剩余 %1$s，共 50 GiB · 统计时间 %2$s</string>
+    <string name="rovunet_free_verified_empty">已签名的免费目录中没有可用配置。应用更新将移除已停用的免费配置。</string>
+</resources>
