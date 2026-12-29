@@ -2,9 +2,11 @@
 
 # Rovunet · Windows
 
-**0.2.5 Preview 20 · Windows x64 · Prerelease**
+**0.2.6 · Windows x64**
 
-[Download x64 / دریافت](https://github.com/msVPNco/rovunet-app/releases/download/windows-v0.2.5-preview.20/Rovunet-Windows-0.2.5-preview.20-x64-Setup.exe) · [Release / توضیحات](https://github.com/msVPNco/rovunet-app/releases/tag/windows-v0.2.5-preview.20) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/windows-v0.2.5-preview.20/SHA256.txt) · [CI](https://github.com/msVPNco/rovunet-app/actions/runs/50679606112)
+[Download x64 / دریافت](https://github.com/msVPNco/rovunet-app/releases/download/windows-v0.2.6/Rovunet-Windows-0.2.6-x64-Setup.exe) · [Release / توضیحات](https://github.com/msVPNco/rovunet-app/releases/tag/windows-v0.2.6) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/windows-v0.2.6/SHA256.txt)
+
+Setup includes OpenVPN Community, the Interactive Service and DCO. · پیش‌نیاز OpenVPN، سرویس Interactive و DCO داخل نصاب است.
 
 [فارسی](#فارسی) · [English](#english) · [简体中文](#简体中文) · [Русский](#русский)
 
