@@ -64,6 +64,40 @@ public static class Ovpn
         return parts is { Length: >= 3 } && int.TryParse(parts[2], out int port) && port is > 0 and <= 65535 ? port : 1194;
     }
 
+    // Keep endpoint, server trust and connection settings bound to the same
+    // item. Renewal may replace the inline client identity and display name.
+    internal static string SubscriptionBinding(string config)
+    {
+        var stable = new StringBuilder("openvpn\n");
+        string? endOfClientIdentity = null;
+        foreach (var line in Lines(config))
+        {
+            if (endOfClientIdentity != null)
+            {
+                if (line == endOfClientIdentity) endOfClientIdentity = null;
+                else if (line.Contains('<') || line.Contains('>'))
+                    return Importer.Fingerprint("openvpn\n" + config);
+                continue;
+            }
+
+            stable.AppendLine(line);
+            if (line is "<cert>" or "<key>")
+                endOfClientIdentity = "</" + line[1..];
+        }
+
+        return Importer.Fingerprint(endOfClientIdentity == null ? stable.ToString() : "openvpn\n" + config);
+    }
+
+    internal static bool FirstRemoteUsesTcp(string config)
+    {
+        var directives = Lines(config).Select(line => line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        var remote = directives.FirstOrDefault(parts => parts.Length >= 2 && parts[0] == "remote");
+        if (remote == null) return false;
+        string protocol = remote.Length >= 4 ? remote[3] :
+            directives.LastOrDefault(parts => parts.Length == 2 && parts[0] == "proto")?[1] ?? "udp";
+        return protocol is "tcp" or "tcp-client" or "tcp4" or "tcp6" or "tcp4-client" or "tcp6-client";
+    }
+
     /// <summary>A raw .ovpn document picked from the device.</summary>
     public static Profile ReadDocument(string text)
     {

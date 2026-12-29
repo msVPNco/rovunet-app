@@ -241,6 +241,8 @@ public sealed partial class MainWindow
     }
     async Task<AgentReply> ProbeCollectionProfile(Profile p,string url,CancellationToken token,bool allowFallbacks=true)
     {
+        if (p.OvpnConfig.Length > 0)
+            return new AgentReply { Error = "OVPN_RUNTIME_ONLY" };
         p=GlobalResolvers.ForConnection(p,data.GlobalResolverEnabled,data.GlobalResolverList).Effective;
         using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);deadline.CancelAfter(RouteSelection28.TestBudget(p));
         var clock=System.Diagnostics.Stopwatch.StartNew();string phase="certificate";

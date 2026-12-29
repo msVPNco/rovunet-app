@@ -17,6 +17,7 @@ public static class ProtocolHandshake30
     {
         if(timeoutMs is <100 or >10000)throw new SafeError("INVALID_MESSAGE");
         profile=Importer.Single(profile.Raw);
+        if (profile.OvpnConfig.Length > 0) return null;
         if(ProfileEditing.IsNative(profile.Raw)&&Importer.Fields(profile.Raw)[1]!="xray")return null;
         var parsed=Importer.Connection(profile);var outbound=parsed.Outbound;string protocol=parsed.Protocol switch{"Hysteria2"=>"hysteria2","TUIC"=>"tuic","WireGuard"=>"wireguard","AmneziaWG"=>"amneziawg",_=>""};if(protocol.Length==0)return null;
         var settings=outbound["settings"]!;var config=new JsonObject{["version"]=1,["protocol"]=protocol,["timeout_ms"]=timeoutMs};string mechanism,identity="";

@@ -561,6 +561,7 @@
   "OVPN_ENGINE_MISSING": "Install OpenVPN Community 2.7.10 x64 with Interactive Service and drivers",
   "OVPN_HANDSHAKE_FAILED": "OpenVPN could not connect",
   "OVPN_NETWORK_NOT_READY": "The OpenVPN adapter has no usable address or DNS yet",
+  "OVPN_RUNTIME_ONLY": "Connect to this OpenVPN path to test HTTPS",
   "OVPN_TIMEOUT": "OpenVPN connection timed out",
   "COUNTRY_UNKNOWN": "Unknown country",
   "COUNTRY_NO_MATCH": "No paths from this country",

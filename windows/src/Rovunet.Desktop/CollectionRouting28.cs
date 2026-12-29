@@ -41,7 +41,7 @@ public sealed partial class MainWindow
     static bool RouteFailure28(string error)=>error is "AGENT_EXITED" or "CORE_EXITED" or "AGENT_FAILED" or "PROBE_PROXY_FAILED" or "PROBE_TIMEOUT" or "PROBE_DNS_FAILED" or "HTTPS_TEST_FAILED" or "DNS_TUNNEL_FAILED" or "SLIP_HANDSHAKE_FAILED" or "TEST_TIMEOUT";
     bool CandidateAllowed28(Profile p)
     {
-        try{return p.CanConnect&&(!data.SystemTun||p.Protocol!="TrustTunnel")&&SupportPolicy.Allowed(p,data.IncludeExperimental)&&
+        try{return p.CanConnect&&p.OvpnConfig.Length==0&&(!data.SystemTun||p.Protocol!="TrustTunnel")&&SupportPolicy.Allowed(p,data.IncludeExperimental)&&
             (!SshHostKey.Required(p)||StoredSshKey(p).Length>0)&&(!TransportPlan.UsesSlip(p.Raw)||StoredSlipPin(p).Length>0||CanAcquireSlipCertificate29(p))&&
             (!ChainProfiles.IsChain(p.Raw)||ChainProfiles.Read(p.Raw).Layers.All(CandidateAllowed28));}
         catch(SafeError){return false;}

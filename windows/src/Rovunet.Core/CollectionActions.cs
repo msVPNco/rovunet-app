@@ -10,6 +10,7 @@ public static class CollectionActions
     {
         // OpenVPN's document is not an Xray outbound; the first remote directive is its endpoint.
         if(profile.OvpnConfig.Length>0){
+            if (tcpOnly && !Ovpn.FirstRemoteUsesTcp(profile.OvpnConfig)) return null;
             var host=Ovpn.RemoteHost(profile.OvpnConfig);
             return host.Length>0?(host,Ovpn.RemotePort(profile.OvpnConfig)):null;
         }

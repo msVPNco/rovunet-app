@@ -7,6 +7,8 @@ public static class SubscriptionEndpoint
 {
     public static string Binding(Profile profile)
     {
+        if (profile.OvpnConfig.Length > 0)
+            return Ovpn.SubscriptionBinding(profile.OvpnConfig);
         if(ChainProfiles.IsChain(profile.Raw))
             return Importer.Fingerprint("chain|"+string.Join("|",ChainProfiles.Read(profile.Raw).Layers.Select(Binding)));
         if (ProfileEditing.IsNative(profile.Raw))

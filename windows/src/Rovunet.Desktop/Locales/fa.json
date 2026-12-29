@@ -561,6 +561,7 @@
   "OVPN_ENGINE_MISSING": "نسخهٔ رسمی OpenVPN Community 2.7.10 x64 با سرویس Interactive و درایور را نصب کنید",
   "OVPN_HANDSHAKE_FAILED": "اتصال OpenVPN برقرار نشد",
   "OVPN_NETWORK_NOT_READY": "آداپتور OpenVPN هنوز نشانی شبکه یا DNS قابل استفاده ندارد",
+  "OVPN_RUNTIME_ONLY": "برای تست HTTPS این مسیر، ابتدا به OpenVPN وصل شوید",
   "OVPN_TIMEOUT": "زمان اتصال OpenVPN تمام شد",
   "COUNTRY_UNKNOWN": "کشور نامشخص",
   "COUNTRY_NO_MATCH": "مسیری از این کشور نیست",

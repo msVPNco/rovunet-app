@@ -88,7 +88,7 @@ public sealed partial class MainWindow
         }
         return null;
     }
-    bool UseSmartConnect18(Profile chosen)=>RoutingMode28(chosen)=="smart";
+    bool UseSmartConnect18(Profile chosen)=>chosen.OvpnConfig.Length==0&&RoutingMode28(chosen)=="smart";
     void StartSmartConnect18(Profile selected,Profile[] scoped)
     {
         if(busy||closing||state.State!="disconnected"||client!=null||fullTunSession||testStop!=null)return;

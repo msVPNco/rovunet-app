@@ -292,6 +292,18 @@ Test("ovpn-exact-country",()=>{
     Check(Country(us)=="US");Check(Country(us.Replace(".5:",".6:"))=="");
     Check(Country(us+"\nsocks5://192.0.2.5:8090#🇩🇪")=="");Check(Country(us,"%20🇩🇪")=="DE");
 });
+Test("ovpn-subscription-refresh-preserves-binding", () =>
+{
+    const string config = "client\nproto tcp-client\nremote vpn.example.invalid 443\nremote-cert-tls server\n<cert>\nold-cert\n</cert>\n<key>\nold-key\n</key>";
+    var previous = Importer.Single(Ovpn.Encode(config, "Original"));
+    var renewed = Importer.Single(Ovpn.Encode(config.Replace("old-", "renewed-"), "Renewed"));
+    SubscriptionEndpoint.RequireSame(previous.Raw, renewed);
+    Check(SubscriptionEndpoint.Binding(previous) != SubscriptionEndpoint.Binding(Importer.Single(Ovpn.Encode(config.Replace("443", "444"), "Original"))));
+    Check(SubscriptionEndpoint.Binding(previous) != SubscriptionEndpoint.Binding(Importer.Single(Ovpn.Encode(config.Replace("remote-cert-tls server", "remote-cert-tls client"), "Original"))));
+    Check(ProtocolHandshake30.Plan(previous) == null && CollectionActions.TcpTarget(previous)?.Port == 443);
+    Check(CollectionActions.TcpTarget(Importer.Single(Ovpn.Encode(config.Replace("tcp-client", "udp"), "UDP"))) == null);
+    Check(HttpsProbePolicy.Unconfirmed("OVPN_RUNTIME_ONLY"));
+});
 Test("ovpn-link-imports-verbatim", () => { var profile = Importer.Single("ovpn://" + B64(ovpnDoc) + "#" + Uri.EscapeDataString("Panel OpenVPN")); Check(profile.Protocol == "OpenVPN"); Check(profile.Name == "Panel OpenVPN"); Check(profile.OvpnConfig == ovpnDoc.Trim()); Check(profile.CanConnect); });
 Test("raw-ovpn-file-imports-verbatim", () => { var profile = Importer.Read(ovpnDoc + ";block-outside-dns # Remove ';' on Windows OS\nroute-method exe\n").Single(); Check(profile.Protocol == "OpenVPN"); Check(profile.Name == "vpn.example.invalid"); Check(profile.OvpnConfig.Contains("route-method exe")); });
 Test("ovpn-feed-is-not-one-document", () => Check(Importer.Read("ovpn://" + B64(ovpnDoc) + "#One\novpn://" + B64(ovpnDoc) + "#Two").Count == 2));
