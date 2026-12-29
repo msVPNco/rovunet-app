@@ -1,10 +1,10 @@
-## OpenVPN and status dock, build 0.1.7.36
+## OpenVPN and status dock, build 0.1.7.37
 
 Run `python3 scripts/build-openvpn.py --source "$MIHOMO" --output "$OUT/rovunet-openvpn"` with CGO disabled on the target architecture. The isolated overlay runs document and certificate tests including a different CA, wrong CN, missing server EKU, minimum TLS, the panel TCP template and forbidden directives. Other engines build from the untouched pinned checkout.
 
 The Tests project exercises a 30 + 1 item feed, restart repair, pinned selection and credential renewal. UiTests checks action bounds in 320–1440 px layouts, resize, RTL, scroll and connected traffic. For a live check, use one authorized OpenVPN profile with TUN and system proxy off. Validate TLS and expected response body over both local HTTP and SOCKS5, stop, and confirm both sockets are closed. Never capture the link, certificate material, subscription URL or agent input in test logs.
 
-On Apple Silicon, the same saved profile failed at directive parsing on build 35 and completed both HTTPS requests with the new engine. The separate socket-pair regression exercised five transports at MTU 1280, 1360 and 1400. Hosted system TUN acceptance is a separate gate.
+On Apple Silicon, the same saved profile failed at directive parsing on build 35 and completed both HTTPS requests with the new engine. The separate socket-pair regression exercised five transports at MTU 1280, 1360 and 1400. In the protected OpenVPN case, the engine must send a single canonical IP only after the handshake. Exercise missing and invalid peer markers, then validate the protected start request and generated permit plus final deny in memory. An isolated packet test with the selected TCP profile verified DNS and a 577-byte HTTPS response matching the loopback SHA-256. No host firewall rule was installed. On an isolated Mac, also enable TUN, DNS protection and Kill Switch together, load a complete HTTPS response, disconnect and verify DNS, routes and packet filter cleanup. Hosted generic system TUN acceptance is a separate gate.
 
 ## Beta 35 · on-device and offline coverage
 

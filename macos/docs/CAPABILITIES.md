@@ -2,7 +2,7 @@
 
 | Area | Evidence and limits |
 | --- | --- |
-| OpenVPN TCP | The built-in adapter accepts the panel's inline certificate profile with compression forbidden, verifies CA, server role, exact CN and minimum TLS, and waits for handshake before readiness. Local HTTPS verified on arm64. No external installer. |
+| OpenVPN TCP | The built-in adapter accepts the panel's inline certificate profile with compression forbidden, verifies CA, server role, exact CN and minimum TLS, and waits for handshake before readiness. The protected TUN path forwards the authenticated socket peer. Loopback and isolated TUN HTTPS verified on arm64. Live packet filter verification pending. No external installer. |
 | Status card | Add and Connect share a fixed column inside the card at all widths. The path, verification, transfer rates and totals remain separate. |
 | Country | Preserves explicit tags and uses IPFire Location data distributed with Tor for missing server countries. Reuses successful TCP peer observations for five minutes. No extra DNS or API calls. CDN location may differ from exit. |
 | Refresh | Open and tray restore queue saved subscriptions separately. Per-source opt-out and an independent six-hour schedule. Late responses after a connection change are discarded. Mixed third-party feeds can only add strict, nonduplicate paths. |

@@ -73,15 +73,17 @@ public sealed class Runtime(bool probeOnly = false) : IDisposable
                 await transport.StandardInput.WriteAsync(MacAmnezia.Runtime(profile,helperPort).AsMemory(),ct);transport.StandardInput.Close();using var started=CancellationTokenSource.CreateLinkedTokenSource(ct);started.CancelAfter(TimeSpan.FromSeconds(30));
                 string marker=await ReadStatusLine(transport.StandardOutput,started.Token);if(marker!="ROVUNET_AWG_READY")throw new SafeError("AWG_START_FAILED");_=Drain(transport.StandardOutput);transport.EnableRaisingEvents=true;transport.Exited+=OnCoreExit;
             }
+            IPAddress? openVpnPeer=null;
             if(profile.Protocol=="OpenVPN"){
+                bool needPeer=systemTun&&tunKillSwitch;
                 // The pinned userspace client owns the tunnel; the panel only
                 // supplies the bounded document. No root helper or adapter.
                 var reserved=new TcpListener(IPAddress.Loopback,0);reserved.Start();helperPort=((IPEndPoint)reserved.LocalEndpoint).Port;reserved.Stop();
                 transport=EngineProcess.Start(new ProcessStartInfo(EnginePaths.Require("rovunet-openvpn")){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true})??throw new SafeError("CORE_START_FAILED");job.Assign(transport);_=Drain(transport.StandardError);
-                await transport.StandardInput.WriteAsync(MacOpenVpn.Runtime(profile,helperPort).AsMemory(),ct);transport.StandardInput.Close();
+                await transport.StandardInput.WriteAsync(MacOpenVpn.Runtime(profile,helperPort,needPeer).AsMemory(),ct);transport.StandardInput.Close();
                 using var started=CancellationTokenSource.CreateLinkedTokenSource(ct);started.CancelAfter(TimeSpan.FromSeconds(30));string marker;
                 try{marker=await ReadStatusLine(transport.StandardOutput,started.Token);}catch(SafeError e)when(e.Code=="TRANSPORT_START_FAILED"){throw new SafeError("OVPN_START_FAILED");}
-                if(marker!="ROVUNET_OPENVPN_READY")throw new SafeError(MacOpenVpn.SafeCode(marker));
+                openVpnPeer=MacOpenVpn.ReadReady(marker,needPeer);
                 _=Drain(transport.StandardOutput);transport.EnableRaisingEvents=true;transport.Exited+=OnCoreExit;
                 probeBudget=TimeSpan.FromSeconds(25);
             }
@@ -138,7 +140,13 @@ public sealed class Runtime(bool probeOnly = false) : IDisposable
             string tunUser=systemTun?Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant():"",tunPassword=systemTun?Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant():"";
             string config = MacProtocols.Runtime(profile, httpPort, socksPort, helperPort,statsPort,tunUser,tunPassword,tlsCertificatePin,helperUser,helperPassword);
             IPAddress[] tunPeers=[];
-            if(systemTun){var prepared=await MacTunBootstrap.PrepareWithPeers(config,ct);config=prepared.Config;tunPeers=prepared.Peers;}
+            if(systemTun){
+                var prepared=await MacTunBootstrap.PrepareWithPeers(config,ct);
+                config=prepared.Config;
+                // Xray sees only the loopback bridge. In this one transport
+                // the authenticated OpenVPN socket supplies the sole remote.
+                tunPeers=openVpnPeer is null?prepared.Peers:[openVpnPeer];
+            }
             first.Stop(); second.Stop();
             core = EngineProcess.Start(new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true, Arguments = "run -c stdin:", RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = Path.GetDirectoryName(exe)! }) ?? throw new SafeError("CORE_START_FAILED");
             StageChanged?.Invoke(new AgentReply { State="engine-started" });

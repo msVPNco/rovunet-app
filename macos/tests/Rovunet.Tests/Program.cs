@@ -73,6 +73,17 @@ using(var ovpnInput=JsonDocument.Parse(MacOpenVpn.Runtime(ovpn,12345)))
 Check(MacOpenVpn.SafeCode("ROVUNET_OPENVPN_FAILED:OVPN_HANDSHAKE_FAILED")=="OVPN_HANDSHAKE_FAILED"&&
       MacOpenVpn.SafeCode("ROVUNET_OPENVPN_FAILED:OVPN_HANDSHAKE_FAILED:details")=="OVPN_START_FAILED","ovpn-handshake-failure-redacted");
 Check(MacOpenVpn.SafeCode("ROVUNET_OPENVPN_FAILED:OVPN_DIRECTIVE_UNSUPPORTED")=="OVPN_DIRECTIVE_UNSUPPORTED"&&MacOpenVpn.SafeCode("junk")=="OVPN_START_FAILED","ovpn-failure-codes-are-bounded");
+{
+    const string marker="ROVUNET_OPENVPN_READY";
+    Check(MacOpenVpn.ReadReady(marker,false)==null,"ovpn-local-proxy-no-peer-disclosure");
+    using var start=JsonDocument.Parse(MacOpenVpn.Runtime(ovpn,12345,true));
+    Check(start.RootElement.GetProperty("requirePeer").GetBoolean(),"ovpn-kill-switch-requests-socket-peer");
+    foreach(var address in new[]{"192.0.2.17","2001:db8::17"})
+        Check(MacOpenVpn.ReadReady(marker+":"+address,true)!.ToString()==address,"ovpn-one-verified-peer-"+address);
+    Reject(()=>MacOpenVpn.ReadReady(marker,true),"ovpn-no-unverified-peer");
+    foreach(var invalid in new[]{"","127.0.0.1","::1","::ffff:127.0.0.1","0.0.0.0","::","169.254.1.1","fe80::7","ff02::1","224.2.3.4","2001:db8::5%3","203.0.113.1/24","8.8.8.8 1.1.1.1","address.invalid","127.1","198.51.100.1\n"})
+        Reject(()=>MacOpenVpn.ReadReady(marker+":"+invalid,true),"ovpn-reject-unsafe-peer");
+}
 var usage=SubscriptionUsage20.Parse("upload=10; download=20", "",null)!;Check(usage.Total==null&&usage.Expire==null,"missing-usage-is-unknown");
 Check(SubscriptionUsage20.Parse("total=0;expire=0","",null)!.Total==0,"explicit-unlimited-remains-distinct");
 var old=new AppState{Profiles=[p],SelectedId=p.Id};var uri=new Uri("https://subscriptions.example.invalid/list");

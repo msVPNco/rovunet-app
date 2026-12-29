@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json.Nodes;
 using Rovunet.Core;
 
@@ -9,11 +10,11 @@ namespace Rovunet.Platform;
 public static class MacOpenVpn
 {
     public const int MaxDocument=1_000_000;
-    public static string Runtime(Profile profile,int port)
+    public static string Runtime(Profile profile,int port,bool requirePeer=false)
     {
         if(profile.Protocol!="OpenVPN"||profile.OvpnConfig.Length==0||profile.OvpnConfig.Length>MaxDocument)throw new SafeError("INVALID_IMPORT");
         if(port is <1 or >65535)throw new SafeError("LOCAL_PROXY_PORT_INVALID");
-        return new JsonObject{["port"]=port,["document"]=profile.OvpnConfig}.ToJsonString();
+        return new JsonObject{["port"]=port,["document"]=profile.OvpnConfig,["requirePeer"]=requirePeer}.ToJsonString();
     }
     // Panel v1 item IDs survive certificate renewal. Permit just the embedded
     // client identity to rotate. Every other byte, including CA, control key,
@@ -51,6 +52,24 @@ public static class MacOpenVpn
             }
         }
         return proto.ToLowerInvariant() is "tcp" or "tcp4" or "tcp6" or "tcp-client" or "tcp4-client" or "tcp6-client";
+    }
+    // Consume this engine-only status line in memory. An unauthenticated
+    // loopback SOCKS endpoint must never enter a system kill switch permit.
+    public static IPAddress? ReadReady(string marker,bool requirePeer)
+    {
+        const string ready="ROVUNET_OPENVPN_READY";
+        if(marker==ready&&!requirePeer)return null;
+        if(!marker.StartsWith(ready,StringComparison.Ordinal))throw new SafeError(SafeCode(marker));
+        if(requirePeer&&marker.StartsWith(ready+":",StringComparison.Ordinal)&&marker.Length<=ready.Length+40){
+            string address=marker[(ready.Length+1)..];
+            if(IPAddress.TryParse(address,out var ip)&&address==ip.ToString()&&!address.Contains('%')&&
+               !ip.IsIPv4MappedToIPv6&&!IPAddress.IsLoopback(ip)&&!ip.Equals(IPAddress.IPv6Any)&&
+               !ip.IsIPv6Multicast&&!ip.IsIPv6LinkLocal){
+                var bytes=ip.GetAddressBytes();
+                if(bytes.Length==16||bytes[0] is >0 and <224&&!(bytes[0]==169&&bytes[1]==254))return ip;
+            }
+        }
+        throw new SafeError("MAC_TUN_KILL_SWITCH_UNAVAILABLE");
     }
     public static string SafeCode(string marker)
     {

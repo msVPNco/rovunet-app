@@ -6,17 +6,16 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"time"
-
 	"errors"
 	"fmt"
-	"github.com/metacubex/mihomo/adapter/outbound"
 	"io"
 	"os"
 	"os/signal"
 	"strconv"
 	"syscall"
+	"time"
 
+	"github.com/metacubex/mihomo/adapter/outbound"
 	"github.com/metacubex/mihomo/component/auth"
 	"github.com/metacubex/mihomo/config"
 	C "github.com/metacubex/mihomo/constant"
@@ -25,8 +24,9 @@ import (
 )
 
 type input struct {
-	Port     int    `json:"port"`
-	Document string `json:"document"`
+	RequirePeer bool   `json:"requirePeer"`
+	Port        int    `json:"port"`
+	Document    string `json:"document"`
 }
 
 func buildConfig(in input, options *profileOptions) ([]byte, string, error) {
@@ -138,7 +138,8 @@ func run() error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	if err := outbound.RovunetStartOpenVPN(ctx, proxy.Adapter(), options.VerifyName, options.RequireServer, options.MinTLS); err != nil {
+	peer, err := outbound.RovunetStartOpenVPN(ctx, proxy.Adapter(), options.VerifyName, options.RequireServer, options.MinTLS, in.RequirePeer)
+	if err != nil {
 		return documentError("OVPN_HANDSHAKE_FAILED")
 	}
 	executor.ApplyConfig(cfg, true)
@@ -148,7 +149,12 @@ func run() error {
 		return errors.New("OVPN_START_FAILED")
 	}
 	defer listener.Close()
-	fmt.Fprintln(os.Stdout, "ROVUNET_OPENVPN_READY")
+	// This is the agent's private status pipe, never a diagnostic log.
+	if in.RequirePeer {
+		fmt.Fprintln(os.Stdout, "ROVUNET_OPENVPN_READY:"+peer.String())
+	} else {
+		fmt.Fprintln(os.Stdout, "ROVUNET_OPENVPN_READY")
+	}
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT)
 	defer signal.Stop(stop)

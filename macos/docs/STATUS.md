@@ -1,8 +1,8 @@
 ## macOS 0.2.1 Beta 35 · local candidate
 
-Build 0.1.7.36 is for local Apple Silicon review. It includes the earlier shutdown, disconnect and latency work, offline country labels, source-scoped startup refresh, and per-row shared balances. The installed TUN helper and routing policy are unchanged. GitHub builds, VPS acceptance of new quota-only donations, tagging and public release are deferred. See [the review notes](BETA35-FA.md).
+Build 0.1.7.37 is for local Apple Silicon review. It includes the earlier shutdown, disconnect and latency work, offline country labels, source-scoped startup refresh, and per-row shared balances. The installed TUN helper and routing policy are unchanged. The GitHub builds are authorized. VPS acceptance of new quota-only donations, tagging and public release are deferred. See [the review notes](BETA35-FA.md).
 
-The installed build rejected the panel’s compression prohibition before negotiating TLS. A local Apple Silicon run reproduced that error, then received HTTP 200 and the complete expected HTTPS body via both loopback proxy types with the rebuilt engine. Both listeners closed. Default routes, DNS, interface list and system proxy were unchanged. Physical system-wide OpenVPN traffic is still a separate test.
+Build 35 rejected the panel’s compression prohibition before negotiating TLS. A local Apple Silicon run reproduced that error, then received HTTP 200 and the complete expected HTTPS body via both loopback proxy types with the rebuilt engine. Both listeners closed. Default routes, DNS, interface list and system proxy were unchanged. Build 36 still stopped with MAC_TUN_KILL_SWITCH_UNAVAILABLE because the outer transport appeared as a loopback proxy. Build 37 forwards only the authenticated OpenVPN socket’s remote IP for that lease. The protected request, rule generation, DNS and HTTPS passed with the saved profile on an isolated stack. System-wide OpenVPN traffic with the live firewall remains a separate test.
 
 ## Local arm64 follow-up to 2a516af
 
