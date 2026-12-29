@@ -301,7 +301,7 @@ Test("ovpn-subscription-refresh-preserves-binding", () =>
     Check(SubscriptionEndpoint.Binding(previous) != SubscriptionEndpoint.Binding(Importer.Single(Ovpn.Encode(config.Replace("443", "444"), "Original"))));
     Check(SubscriptionEndpoint.Binding(previous) != SubscriptionEndpoint.Binding(Importer.Single(Ovpn.Encode(config.Replace("remote-cert-tls server", "remote-cert-tls client"), "Original"))));
     Check(ProtocolHandshake30.Plan(previous) == null && CollectionActions.TcpTarget(previous)?.Port == 443);
-    Check(CollectionActions.TcpTarget(Importer.Single(Ovpn.Encode(config.Replace("tcp-client", "udp"), "UDP"))) == null);
+    Check(CollectionActions.Tcp(Importer.Single(Ovpn.Encode(config.Replace("tcp-client", "udp"), "UDP")), CancellationToken.None).GetAwaiter().GetResult() == null);
     Check(HttpsProbePolicy.Unconfirmed("OVPN_RUNTIME_ONLY"));
 });
 Test("ovpn-link-imports-verbatim", () => { var profile = Importer.Single("ovpn://" + B64(ovpnDoc) + "#" + Uri.EscapeDataString("Panel OpenVPN")); Check(profile.Protocol == "OpenVPN"); Check(profile.Name == "Panel OpenVPN"); Check(profile.OvpnConfig == ovpnDoc.Trim()); Check(profile.CanConnect); });

@@ -10,7 +10,7 @@ public static class CollectionActions
     {
         // OpenVPN's document is not an Xray outbound; the first remote directive is its endpoint.
         if(profile.OvpnConfig.Length>0){
-            if (tcpOnly && !Ovpn.FirstRemoteUsesTcp(profile.OvpnConfig)) return null;
+
             var host=Ovpn.RemoteHost(profile.OvpnConfig);
             return host.Length>0?(host,Ovpn.RemotePort(profile.OvpnConfig)):null;
         }
@@ -47,6 +47,7 @@ public static class CollectionActions
     }
     public static async Task<long?> Tcp(Profile p,CancellationToken stop)
     {
+        if (p.OvpnConfig.Length > 0 && !Ovpn.FirstRemoteUsesTcp(p.OvpnConfig)) return null;
         var target=TcpTarget(p); if(target==null)return null;
         using var timeout=CancellationTokenSource.CreateLinkedTokenSource(stop);timeout.CancelAfter(TimeSpan.FromSeconds(3));
         using var client=new TcpClient();var watch=Stopwatch.StartNew();await client.ConnectAsync(target.Value.Host,target.Value.Port,timeout.Token);return watch.ElapsedMilliseconds;
