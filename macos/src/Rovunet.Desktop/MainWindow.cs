@@ -56,7 +56,6 @@ public sealed partial class MainWindow : Window
     TextBlock wideState=null!,widePath=null!,wideTraffic=null!;
     Border sidebar=null!;
     Button heroPower=null!;
-    StackPanel compactActions=null!,wideActions=null!;
     ShapePath trafficUp=null!,trafficDown=null!;
     TextBlock trafficRangeLabel=null!;
     readonly Queue<(DateTimeOffset At,double Up,double Down)> trafficHistory=new();
@@ -171,15 +170,8 @@ public sealed partial class MainWindow : Window
         host=new ContentControl{HorizontalContentAlignment=HorizontalAlignment.Stretch,VerticalContentAlignment=VerticalAlignment.Stretch,ClipToBounds=true};Grid.SetRow(host,1);main.Children.Add(host);
         cards=new StackPanel{Margin=new(10,4,10,6),Spacing=0,FlowDirection=L.Direction};homeScroll=new ScrollViewer{Content=cards,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         var home=new Grid{FlowDirection=L.Direction};home.Children.Add(homeScroll);
-        var fabs=new StackPanel{Spacing=12,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Bottom,Margin=new(0,0,10,8),Name="HomeActions"};compactActions=fabs;
-        var add=IconButton("ADD","M12,2 V22 M2,12 H22",ShowAddHub,56);add.Name="AddButton";ButtonSurface(add,Tone("AddSurface"),Tone("OnAccent"));add.CornerRadius=new(20);add.BorderBrush=Tone("Accent");add.BorderThickness=new(1);fabs.Children.Add(add);
-        heroPower=IconButton("CONNECT","M12,2 V11 M6,5 A9,9 0 1 0 18,5",()=>_=ToggleConnect(),56);heroPower.Name="ConnectButton";heroPower.CornerRadius=new(20);fabs.Children.Add(heroPower);
-        addAnchor=add;
         host.Content=currentBody??home;
-        var status=BuildStatus();
-        var dock=new Grid{ColumnDefinitions=new("*,Auto"),FlowDirection=L.Direction};
-        dock.Children.Add(status);
-        if(currentBody==null){Grid.SetColumn(fabs,1);dock.Children.Add(fabs);}
+        var dock=BuildStatus();
         Grid.SetRow(dock,2);main.Children.Add(dock);Content=shell;
         BuildCards();UpdateStatus();UpdateWidth();InstallNativeMenu();
     }
@@ -190,18 +182,10 @@ public sealed partial class MainWindow : Window
         shell.ColumnDefinitions[0].Width=showContext?new GridLength(Math.Clamp(width*.39,380,440)):new GridLength(1,GridUnitType.Star);
         shell.ColumnDefinitions[1].Width=showContext?new GridLength(1,GridUnitType.Star):new GridLength(0);
         sidebar.IsVisible=showContext;
-        bool wideConnect=showContext&&currentBody==null;
-        if(wideConnect){
-            if(compactActions.Children.Contains(heroPower)){compactActions.Children.Remove(heroPower);wideActions.Children.Add(heroPower);}
-        }else if(wideActions.Children.Contains(heroPower)){wideActions.Children.Remove(heroPower);compactActions.Children.Add(heroPower);}
-        double powerSize=wideConnect?80:56;
-        heroPower.Width=heroPower.Height=heroPower.MinWidth=heroPower.MinHeight=powerSize;
-        heroPower.CornerRadius=new(wideConnect?28:20);
-        if(heroPower.Content is ShapePath powerIcon)powerIcon.Width=powerIcon.Height=wideConnect?34:24;
     }
     Border BuildSidebar()
     {
-        var grid=new Grid{RowDefinitions=new("Auto,*,Auto"),Background=palette.Glass("Sidebar")};
+        var grid=new Grid{RowDefinitions=new("Auto,*"),Background=palette.Glass("Sidebar")};
         var heading=Label(L.Text("LAB_MONITOR"),22);heading.Margin=new(18,16,12,12);grid.Children.Add(heading);
         var list=new StackPanel{Margin=new(16,0,16,0),Spacing=8,FlowDirection=L.Direction};
         wideState=Label("",14);wideState.FontWeight=FontWeight.SemiBold;
@@ -225,9 +209,6 @@ public sealed partial class MainWindow : Window
         foreach(var button in new[]{details,dns}){FrameAction(button);button.HorizontalAlignment=HorizontalAlignment.Stretch;}
         list.Children.Add(Pair(details,dns));
         var scroll=new ScrollViewer{Content=list,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};Grid.SetRow(scroll,1);grid.Children.Add(scroll);
-        var footer=new Grid{Margin=new(12,8,18,14),ColumnDefinitions=new("*,Auto"),FlowDirection=FlowDirection.LeftToRight};
-        var build=Label("Rovunet "+BuildVersion.SemVer,10,"Muted",true);build.VerticalAlignment=VerticalAlignment.Bottom;footer.Children.Add(build);
-        wideActions=new StackPanel{Name="WideConnectArea",HorizontalAlignment=HorizontalAlignment.Right};Grid.SetColumn(wideActions,1);footer.Children.Add(wideActions);Grid.SetRow(footer,2);grid.Children.Add(footer);
         return new Border{Child=grid,BorderBrush=Tone("Outline"),BorderThickness=new(1,0,0,0)};
     }
     Control BuildHeader()
@@ -274,21 +255,6 @@ public sealed partial class MainWindow : Window
         var row=new StackPanel{Orientation=Orientation.Horizontal,FlowDirection=FlowDirection.LeftToRight,Spacing=2,VerticalAlignment=VerticalAlignment.Center};
         row.Children.Add(new ShapePath{Data=Geometry.Parse("F0 M4,0 H329 C416,0 466,57 466,148 C466,238 416,296 334,296 L476,482 H317 L178,296 H129 V482 H2 Z M127,101 H333 V201 H127 Z M0,516 H476 V534 H0 Z"),Width=28,Height=32,Stretch=Stretch.Uniform,Fill=Brush.Parse(palette.Dark?"#23B2BA":"#0A8490")});
         var name=Label(L.Text("BRAND_WORDMARK"),22);name.Margin=new(0);name.FontWeight=FontWeight.Bold;row.Children.Add(name);return row;
-    }
-    Border BuildStatus()
-    {
-        var body=new StackPanel{Spacing=3,FlowDirection=L.Direction};var row=new Grid{ColumnDefinitions=new("Auto,*,Auto")};
-        row.Children.Add(VectorIcon("M12,1 L22,5 V12 C22,18 17,22 12,24 C7,22 2,18 2,12 V5 Z M8,8 H13 Q18,8 16,12 L12,13 L17,18 M8,18 V8",34,state.State=="connected"?"Green":"Muted"));
-        var texts=new StackPanel();statusText=Label("",16);statusText.FontWeight=FontWeight.SemiBold;statusDetail=Label("",11,"Muted");foreach(var text in new[]{statusText,statusDetail}){
-            text.TextWrapping=TextWrapping.NoWrap;text.TextTrimming=TextTrimming.CharacterEllipsis;
-            text.VerticalAlignment=VerticalAlignment.Center;
-            text.Height=text==statusText?25:20;
-            texts.Children.Add(text);
-        }Grid.SetColumn(texts,1);row.Children.Add(texts);
-        var details=IconButton("CONNECTION_DETAILS",Icons.PathFor("CONNECTION_DETAILS"),ShowConnectionDetails);Grid.SetColumn(details,2);row.Children.Add(details);body.Children.Add(row);
-        statusTraffic=Label("",11,"Muted",true);body.Children.Add(statusTraffic);notice=Label(message,12,"Red");notice.MaxHeight=60;body.Children.Add(notice);
-        recoveryAction=ActionButton("MAC_PROXY_RECOVER_NOW",()=>_=Guard(RecoverSystemProxy));recoveryAction.IsVisible=recoveryPending;body.Children.Add(recoveryAction);
-        return statusSurface=new Border{Child=body,Background=palette.Glass("StatusSurface"),CornerRadius=new(24),Margin=new(10,4,8,8),Padding=new(10,10,10,8),VerticalAlignment=VerticalAlignment.Bottom};
     }
     readonly Dictionary<(string Source,string Country),int> visibleRows=[];
     void RenderCountry(StackPanel parent,string source,IGrouping<string,Profile> group,int firstPage){
@@ -516,10 +482,10 @@ public sealed partial class MainWindow : Window
     {
         if(statusText==null)return;
         statusText.Text=L.Text(ConnectionStatusKey());statusText.Foreground=Tone(state.State=="connected"?(ConnectionVerified()?"Green":"Ink"):state.State is "disconnected" or "error"?"Red":"Ink");
-        statusDetail.Text=state.State=="connected"?(state.TunActive?L.Text("MAC_TUN_ACTIVE")+" · ":state.SystemProxyActive?L.Text("MAC_SYSTEM_PROXY_ACTIVE")+" · ":"")+L.Text(ConnectionDetailKey()):L.Text(data.SystemTun?"MAC_TUN_IDLE":data.SystemProxy?"MAC_SYSTEM_PROXY_IDLE":"MAC_LOCAL_PROXY_ONLY");notice.Text=message;notice.Foreground=Tone(messageTone);notice.IsVisible=message.Length>0;
+        statusDetail.Text=state.State=="connected"?(state.TunActive?L.Text("MAC_TUN_ACTIVE")+" · ":state.SystemProxyActive?L.Text("MAC_SYSTEM_PROXY_ACTIVE")+" · ":"")+L.Text(ConnectionDetailKey()):L.Text(data.SystemTun?"MAC_TUN_IDLE":data.SystemProxy?"MAC_SYSTEM_PROXY_IDLE":"MAC_LOCAL_PROXY_ONLY");notice.Text=message;ToolTip.SetTip(notice,message);notice.Foreground=Tone(messageTone);notice.IsVisible=message.Length>0;
         if(state.State=="connected"&&data.Profiles.FirstOrDefault(p=>p.Id==activeId) is {} tlsProfile&&MacTlsPolicy.Approved(data,tlsProfile))statusDetail.Text+=" · ⚠ "+L.Text("MAC_TLS_EXCEPTION_ACTIVE");
         ToolTip.SetTip(statusDetail,statusDetail.Text);
-        heroPower.Background=state.State=="connected"?Tone("PowerSurface"):Tone("Accent");heroPower.Foreground=state.State=="connected"?Brush.Parse("#1B263D"):Tone("OnAccent");string powerLabel=L.Text(state.State=="connected"?"DISCONNECT":state.State is "connecting" or "engine-started"?"CANCEL":"CONNECT");ToolTip.SetTip(heroPower,powerLabel);AutomationProperties.SetName(heroPower,powerLabel);
+        heroPower.Background=Tone(state.State=="connected"?"DockPower":"Accent");heroPower.Foreground=Tone(state.State=="connected"?"DockOnPower":"OnAccent");string powerLabel=L.Text(state.State=="connected"?"DISCONNECT":state.State is "connecting" or "engine-started"?"CANCEL":"CONNECT");ToolTip.SetTip(heroPower,powerLabel);AutomationProperties.SetName(heroPower,powerLabel);
         heroPower.IsEnabled=state.State!="disconnecting";
         if(!heroPower.IsEnabled){
             string stopping=L.Text("DISCONNECTING");
@@ -529,7 +495,7 @@ public sealed partial class MainWindow : Window
         ButtonSurface(heroPower,heroPower.Background!,heroPower.Foreground!);
         if(state.State!="connected"||!state.TrafficAvailable){trafficHistory.Clear();sampler=new();}
         RenderTrafficHistory();
-        statusTraffic.Text=state.TrafficAvailable&&measuredTraffic.Length>0?measuredTraffic:"↑ — B/s   ↓ — B/s · "+L.Text("MAC_NO_FAKE_METRICS");
+        UpdateStatusCard();
         UpdateMonitor();
         RefreshTray();RefreshCollectionConnections();
         RefreshAppProxyPages();
@@ -560,7 +526,7 @@ public sealed partial class MainWindow : Window
             if(probeEvidence is {} old && !CurrentEvidence() && freshMeasurements.Remove(old.Request.Scope.Profile))RefreshLiveCard(old.Request.Scope.Profile);
             state=update;
             if(state.State=="error")throw new SafeError(state.Error.Length>0?state.Error:"CORE_EXITED");
-            if(state.TrafficAvailable){var rates=sampler.Sample(new(state.UploadedBytes,state.DownloadedBytes),Stopwatch.GetTimestamp());if(rates.UploadPerSecond is {} actualUp&&rates.DownloadPerSecond is {} actualDown&&double.IsFinite(actualUp)&&double.IsFinite(actualDown)){var now=DateTimeOffset.UtcNow;trafficHistory.Enqueue((now,actualUp,actualDown));while(trafficHistory.Count>0&&now-trafficHistory.Peek().At>TimeSpan.FromSeconds(300))trafficHistory.Dequeue();}measuredTraffic=$"↑ {(rates.UploadPerSecond is {} up?Bytes((long)up):"—")}/s   ↓ {(rates.DownloadPerSecond is {} down?Bytes((long)down):"—")}/s    ↑ {Bytes(state.UploadedBytes)}  ↓ {Bytes(state.DownloadedBytes)}";}
+            if(state.TrafficAvailable){var rates=sampler.Sample(new(state.UploadedBytes,state.DownloadedBytes),Stopwatch.GetTimestamp());if(rates.UploadPerSecond is {} actualUp&&rates.DownloadPerSecond is {} actualDown&&double.IsFinite(actualUp)&&double.IsFinite(actualDown)){var now=DateTimeOffset.UtcNow;trafficHistory.Enqueue((now,actualUp,actualDown));while(trafficHistory.Count>0&&now-trafficHistory.Peek().At>TimeSpan.FromSeconds(300))trafficHistory.Dequeue();}measuredTraffic=$"↑ {(rates.UploadPerSecond is {} up?Bytes((long)up):"—")}/s   ↓ {(rates.DownloadPerSecond is {} down?Bytes((long)down):"—")}/s";}
             if(data.SleepTimerMinutes>0&&connectedTick>0&&Stopwatch.GetElapsedTime(connectedTick).TotalMinutes>=data.SleepTimerMinutes){await Disconnect();return;}
             if(!manualProbeInFlight&&automaticStop==null&&collectionStop==null&&liveSample==null&&data.LiveLatency&&IsVisible&&WindowState!=WindowState.Minimized&&Stopwatch.GetElapsedTime(lastProbeTick).TotalSeconds>=7){
                 lastProbeTick=Stopwatch.GetTimestamp();
@@ -755,7 +721,7 @@ public sealed partial class MainWindow : Window
         if(probePolicyChanged){ResetPathEvidence();InvalidateProbeEvidence();}
     }
     void Display(Exception e)=>ShowError(e,true);
-    void ShowError(Exception e,bool persistDiagnostics){string code=e switch{ImportFailure f=>f.Code,SafeError s=>s.Code,OperationCanceledException=>"CANCELLED",_=>"UNEXPECTED_ERROR"};SafeDiagnostics.Error(route,code,e,e is ImportFailure failure?failure.Option:"");if(persistDiagnostics)RememberDiagnostics();message=L.Text(code)+(e is ImportFailure f2&&f2.Option.Length>0?" · "+f2.Option:code=="UNEXPECTED_ERROR"?" · "+e.GetType().Name:"");messageTone=code=="CANCELLED"?"Muted":"Red";if(notice!=null){notice.Text=message;notice.Foreground=Tone(messageTone);notice.IsVisible=true;}}
+    void ShowError(Exception e,bool persistDiagnostics){string code=e switch{ImportFailure f=>f.Code,SafeError s=>s.Code,OperationCanceledException=>"CANCELLED",_=>"UNEXPECTED_ERROR"};SafeDiagnostics.Error(route,code,e,e is ImportFailure failure?failure.Option:"");if(persistDiagnostics)RememberDiagnostics();message=L.Text(code)+(e is ImportFailure f2&&f2.Option.Length>0?" · "+f2.Option:code=="UNEXPECTED_ERROR"?" · "+e.GetType().Name:"");messageTone=code=="CANCELLED"?"Muted":"Red";if(notice!=null){notice.Text=message;ToolTip.SetTip(notice,message);notice.Foreground=Tone(messageTone);notice.IsVisible=true;}}
     void RememberDiagnostics(){if(fixture||!storeHealthy)return;try{Commit(d=>d.RecentDiagnostics=SafeDiagnostics.Events().ToList());}catch{}}
     async Task RecoverSystemProxy(){if(fixture||!File.Exists(Path.Combine(PrivateStore.Root,"system-proxy","profiles.enc")))return;RequireIdle();byte[] key=store!.AcquireSessionKey(),authorization=[];try{authorization=proxyAuthorization.Export();await using var recovery=new AgentClient();var reply=await recovery.Send(new(){Action="proxy-recover",ProxyStoreKey=key,ProxyAuthorization=authorization});if(reply.Error.Length>0)throw new SafeError(reply.Error);recoveryPending=false;if(recoveryAction!=null)recoveryAction.IsVisible=false;message=L.Text("MAC_PROXY_RECOVERED");SafeDiagnostics.Record("proxy-recovery","OK");UpdateStatus();}finally{CryptographicOperations.ZeroMemory(key);CryptographicOperations.ZeroMemory(authorization);}}
     Button ActionButton(string key,Action action,bool primary=false)

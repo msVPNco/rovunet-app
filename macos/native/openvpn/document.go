@@ -19,27 +19,32 @@ const (
 
 // profileOptions is the subset handed to the pinned OpenVPN outbound.
 type profileOptions struct {
-	Server      string
-	Port        int
-	Proto       string
-	Cipher      string
-	DataCiphers []string
-	Fallback    string
-	Auth        string
-	CompLZO     string
-	CA          string
-	Cert        string
-	Key         string
-	TLSAuth     string
-	TLSCrypt    string
-	TLSCryptV2  string
-	KeyDir      string
-	Username    string
-	Password    string
-	Ping        int
-	PingRestart int
-	MTU         int
-	DNS         []string
+	Server        string
+	Port          int
+	Proto         string
+	Cipher        string
+	DataCiphers   []string
+	Fallback      string
+	Auth          string
+	CompLZO       string
+	NoCompression bool
+	RemoteProto   string
+	VerifyName    string
+	RequireServer bool
+	MinTLS        string
+	CA            string
+	Cert          string
+	Key           string
+	TLSAuth       string
+	TLSCrypt      string
+	TLSCryptV2    string
+	KeyDir        string
+	Username      string
+	Password      string
+	Ping          int
+	PingRestart   int
+	MTU           int
+	DNS           []string
 }
 
 func documentError(code string) error { return errors.New(code) }
@@ -205,6 +210,12 @@ func parseDocument(document string) (*profileOptions, error) {
 			return nil, err
 		}
 	}
+	if options.RemoteProto != "" {
+		options.Proto = options.RemoteProto
+	}
+	if options.NoCompression && options.CompLZO != "" {
+		return nil, documentError("OVPN_DIRECTIVE_UNSUPPORTED")
+	}
 	if options.Server == "" {
 		return nil, documentError("OVPN_REMOTE_REQUIRED")
 	}
@@ -255,11 +266,42 @@ func setDirective(options *profileOptions, name string, args []string) error {
 		"auth-nocache", "remote-random", "resolv-retry", "explicit-exit-notify",
 		"redirect-gateway", "route-nopull", "pull-filter", "block-outside-dns",
 		"register-dns", "route-method", "route-delay", "reneg-sec", "sndbuf",
-		"rcvbuf", "tls-version-min", "remote-cert-tls", "verify-x509-name",
+		"rcvbuf",
 		"route", "route-ipv6", "topology", "float", "comp-noadapt", "setenv",
-		"setenv-safe", "verb", "mute", "remote-cert-eku", "auth-retry",
+		"setenv-safe", "verb", "mute", "auth-retry",
 		"persist-remote-ip", "tls-exit", "connect-retry", "connect-retry-max",
 		"connect-timeout", "server-poll-timeout", "single-session", "ping-timer-rem":
+		return nil
+	case "allow-compression":
+		// The panel explicitly forbids compression. Never silently enable it.
+		if len(args) != 1 || args[0] != "no" {
+			return documentError("OVPN_DIRECTIVE_UNSUPPORTED")
+		}
+		options.NoCompression = true
+		return nil
+	case "verify-x509-name":
+		if len(args) != 2 || args[1] != "name" || args[0] == "" || len(args[0]) > 255 || options.VerifyName != "" {
+			return documentError("OVPN_DIRECTIVE_UNSUPPORTED")
+		}
+		options.VerifyName = args[0]
+		return nil
+	case "remote-cert-tls":
+		if len(args) != 1 || args[0] != "server" {
+			return documentError("OVPN_DIRECTIVE_UNSUPPORTED")
+		}
+		options.RequireServer = true
+		return nil
+	case "remote-cert-eku":
+		if len(args) != 1 || (args[0] != "TLS Web Server Authentication" && args[0] != "1.3.6.1.5.5.7.3.1") {
+			return documentError("OVPN_DIRECTIVE_UNSUPPORTED")
+		}
+		options.RequireServer = true
+		return nil
+	case "tls-version-min":
+		if len(args) != 1 || (args[0] != "1.2" && args[0] != "1.3") || options.MinTLS != "" {
+			return documentError("OVPN_DIRECTIVE_UNSUPPORTED")
+		}
+		options.MinTLS = args[0]
 		return nil
 	case "mssfix":
 		// Only meaningful for a kernel adapter; validated and not applied.
@@ -298,6 +340,11 @@ func setDirective(options *profileOptions, name string, args []string) error {
 		}
 		if len(args) >= 2 {
 			if port, err = parsePort(args[1]); err != nil {
+				return err
+			}
+		}
+		if len(args) == 3 {
+			if options.RemoteProto, err = normalizeProto(args[2]); err != nil {
 				return err
 			}
 		}

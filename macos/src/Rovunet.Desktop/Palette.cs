@@ -33,7 +33,10 @@ public sealed class Palette
         "PowerSurface"=>"#A6EAC4",
         "PendingSurface"=>"#F7DA8A",
         "Pending"=>Dark?"#F7DA8A":"#8B6100",
-        "AddSurface"=>ColorOf("Accent"),
+        "AddSurface"=>Black?"#33343F":Dark?"#494856":"#F9F8FC",
+        "DockPower"=>Dark?"#457460":"#257653",
+        "DockOnPower"=>"#F3FFF9",
+        "DockOutline"=>Dark?"#658676":"#99BCA9",
         "Red"=>Dark?"#FF9BAB":"#AD2645",
         _=>Dark?"#F1F3FC":"#19233A"
     };

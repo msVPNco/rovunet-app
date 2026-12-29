@@ -133,3 +133,38 @@ func TestSizeLimit(t *testing.T) {
 		t.Fatal("oversized document accepted")
 	}
 }
+
+func TestPanelTCP(t *testing.T) {
+	const panel = "client\ndev tun\nproto tcp-client\nnobind\nremote vpn.example.invalid 443\n" +
+		"remote-cert-tls server\nverify-x509-name example-server name\ntls-version-min 1.2\n" +
+		"data-ciphers AES-256-GCM:AES-128-GCM\nallow-compression no\n"
+	doc := panel + "<ca>\n" + fixtureCA + "</ca>\n<cert>\n" + fixtureCert + "</cert>\n<key>\n" + fixtureKey +
+		"</key>\n<tls-crypt>\nfixture-control-key\n</tls-crypt>\n"
+	for _, content := range []string{doc, strings.ReplaceAll(doc, "\n", "\r\n")} {
+		o, err := parseDocument(content)
+		if err != nil || o.Proto != "tcp" || o.Port != 443 || !o.NoCompression || o.CompLZO != "" ||
+			!o.RequireServer || o.MinTLS != "1.2" || o.VerifyName != "example-server" ||
+			len(o.DataCiphers) != 2 || o.TLSCrypt == "" {
+			t.Fatalf("panel constraints not preserved: %v", err)
+		}
+	}
+	for _, unsupported := range []string{"allow-compression yes", "allow-compression", "allow-compression no extra",
+		"allow-compression asym", "comp-lzo yes", "compress lz4", "remote-cert-tls client", "remote-cert-eku invalid",
+		"verify-x509-name invalid subject", "verify-x509-name second name", "tls-version-min 1.0", "up script", "plugin plugin"} {
+		if _, err := parseDocument(doc + unsupported + "\n"); err == nil {
+			t.Errorf("accepted %q", unsupported)
+		}
+	}
+}
+
+func TestRemoteTransport(t *testing.T) {
+	for _, ordered := range []string{"remote vpn.example.invalid 443 tcp-client\nproto udp\n", "proto udp\nremote vpn.example.invalid 443 tcp\n"} {
+		doc := strings.Replace(fullDocument(""), "proto udp\nremote vpn.example.invalid 1194\n", ordered, 1)
+		if o, err := parseDocument(doc); err != nil || o.Proto != "tcp" {
+			t.Fatal("remote-specific protocol was not applied")
+		}
+	}
+	if _, err := parseDocument(strings.Replace(fullDocument(""), "1194\n", "1194 invalid\n", 1)); err == nil {
+		t.Fatal("unknown remote protocol silently ignored")
+	}
+}

@@ -395,6 +395,7 @@
   "LOCAL_PROXY_ONLY": "พร็อกซีภายในเครื่องเท่านั้น",
   "ABOUT_BODY": "macOS เบต้า\nAGPL-3.0 · Rovunet / SlipNet · Xray-core (MPL-2.0)",
   "ENGINE_NOT_READY": "เอนจินนี้ไม่พร้อมใช้งานบน macOS",
+  "OVPN_HANDSHAKE_FAILED": "การจับมือ OpenVPN ล้มเหลว ตรวจสอบการเข้าถึงเซิร์ฟเวอร์และความถูกต้องของใบรับรอง",
   "OVPN_START_FAILED": "เอนจิน OpenVPN ไม่เริ่มทำงาน",
   "OVPN_DOCUMENT_INVALID": "ไฟล์ OpenVPN นี้มีรูปแบบผิด",
   "OVPN_DIRECTIVE_UNSUPPORTED": "ไฟล์ OpenVPN นี้ใช้ตัวเลือกที่เอนจินในตัวไม่รองรับ",

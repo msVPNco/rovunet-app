@@ -15,10 +15,47 @@ public static class MacOpenVpn
         if(port is <1 or >65535)throw new SafeError("LOCAL_PROXY_PORT_INVALID");
         return new JsonObject{["port"]=port,["document"]=profile.OvpnConfig}.ToJsonString();
     }
+    // Panel v1 item IDs survive certificate renewal. Permit just the embedded
+    // client identity to rotate. Every other byte, including CA, control key,
+    // verify-x509-name and remote directives, remains part of the binding.
+    internal static string SubscriptionIdentity(string document)
+    {
+        var stable=new System.Text.StringBuilder();
+        var seen=new HashSet<string>();
+        string? end=null;
+        foreach(string line in document.Split('\n')){
+            if(end!=null){
+                if(line==end){stable.AppendLine(line);end=null;}
+                else if(line.Contains('<')||line.Contains('>'))return "opaque:"+Importer.Fingerprint(document);
+                continue;
+            }
+            stable.AppendLine(line);
+            if(line is "<cert>" or "<key>"){
+                if(!seen.Add(line))return "opaque:"+Importer.Fingerprint(document);
+                end="</"+line[1..];
+            }
+        }
+        return end==null&&seen.Count==2?"ovpn:"+Importer.Fingerprint(stable.ToString()):"opaque:"+Importer.Fingerprint(document);
+    }
+
+    internal static bool FirstRemoteUsesTcp(string document)
+    {
+        string proto="udp";
+        bool first=true;
+        foreach(string line in document.Split('\n')){
+            var fields=line.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries);
+            if(fields.Length==2&&fields[0].Equals("proto",StringComparison.OrdinalIgnoreCase))proto=fields[1];
+            if(first&&fields.Length>=2&&fields[0].Equals("remote",StringComparison.OrdinalIgnoreCase)){
+                first=false;
+                if(fields.Length==4){proto=fields[3];break;}
+            }
+        }
+        return proto.ToLowerInvariant() is "tcp" or "tcp4" or "tcp6" or "tcp-client" or "tcp4-client" or "tcp6-client";
+    }
     public static string SafeCode(string marker)
     {
         const string prefix="ROVUNET_OPENVPN_FAILED:";
         string code=marker.StartsWith(prefix,StringComparison.Ordinal)?marker[prefix.Length..]:"";
-        return code is "OVPN_DOCUMENT_INVALID" or "OVPN_DIRECTIVE_UNSUPPORTED" or "OVPN_CREDENTIALS_REQUIRED" or "OVPN_REMOTE_REQUIRED" or "OVPN_CA_REQUIRED" or "OVPN_CONFIG_INVALID" ? code : "OVPN_START_FAILED";
+        return code is "OVPN_HANDSHAKE_FAILED" or "OVPN_DOCUMENT_INVALID" or "OVPN_DIRECTIVE_UNSUPPORTED" or "OVPN_CREDENTIALS_REQUIRED" or "OVPN_REMOTE_REQUIRED" or "OVPN_CA_REQUIRED" or "OVPN_CONFIG_INVALID" ? code : "OVPN_START_FAILED";
     }
 }

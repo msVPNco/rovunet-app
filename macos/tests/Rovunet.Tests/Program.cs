@@ -34,6 +34,31 @@ Check(MacImport.Read(ovpnLink+"\n"+ovpnLink).Count==2,"ovpn-feed-is-not-one-docu
 Reject(()=>MacImport.Read("ovpn://"+Convert.ToBase64String(Encoding.UTF8.GetBytes("not a vpn profile at all"))),"ovpn-non-profile-rejected");
 Reject(()=>MacImport.Read(ovpnDoc.Replace("remote vpn.example.invalid 1194\n","")),"ovpn-without-remote-rejected");
 Check(CollectionActions.TcpTarget(ovpn) is {Host:"vpn.example.invalid",Port:1194},"ovpn-target-uses-first-remote");
+{
+    string panel=ovpnDoc.Replace("proto udp","proto tcp-client").Replace("<ca>",
+        "verify-x509-name panel-server name\ntls-version-min 1.2\nallow-compression no\n<cert>\nclient-one\n</cert>\n<ca>");
+    var link=Ovpn.Encode(panel,"[US] OpenVPN TCP");
+    var rows=Enumerable.Range(1,30).Select(i=>new{id="fast-"+i,link=vless.Replace("server.example.invalid","s"+i+".example.invalid")})
+        .Append(new{id="ovpn",link}).ToArray();
+    var mixed=MacImport.Read(JsonSerializer.Serialize(new{version=1,name="USA",items=rows}));
+    var ovpnFeedUri=new Uri("https://panel.example.invalid/sub/fixture.json");
+    var saved=SubscriptionMerge.Apply(new AppState(),ovpnFeedUri,mixed,"",null);
+    var vpn=saved.Profiles.Single(p=>p.Protocol=="OpenVPN");
+    Check(saved.Profiles.Count==31&&vpn.ItemId=="ovpn"&&vpn.CanConnect&&vpn.CountryCode=="US","ovpn-31st-panel-path-visible");
+    Check(QuickPing.Target(vpn) is {Tcp:true,Port:1194}&&QuickPing.Target(ovpn) is {Tcp:false},"ovpn-use-correct-probe-transport");
+    saved.SelectedId=vpn.Id;saved.Pinned.Add(vpn.Id);
+    vpn.OvpnConfig="";
+    Check(MacProtocols.RefreshCapabilities(vpn)&&vpn.OvpnConfig==panel.Trim(),"ovpn-repair-cached-document");
+    string renewed=panel.Replace("client-one","client-two").Replace("fixture-key","renewed-key");
+    var update=MacProtocols.Single(Ovpn.Encode(renewed,"[US] OpenVPN TCP renewed"));update.ItemId="ovpn";
+    var refreshed=SubscriptionMerge.Apply(saved,ovpnFeedUri,[..mixed.Take(30),update],"",null);
+    Check(refreshed.Profiles.Count==31&&refreshed.SelectedId==vpn.Id&&refreshed.Pinned.Contains(vpn.Id)&&
+        refreshed.Profiles.Single(p=>p.Id==vpn.Id).OvpnConfig==renewed.Trim(),"ovpn-renewal-keeps-single-selected-path");
+    foreach(string field in new[]{"vpn.example.invalid","panel-server","fixture-ca"}){
+        var moved=MacProtocols.Single(Ovpn.Encode(renewed.Replace(field,"changed"),"OpenVPN"));
+        Check(!MacProfileEditing.SameFeedEndpoint(vpn.Raw,moved),"ovpn-no-trust-transfer-"+field);
+    }
+}
 Reject(()=>Importer.Connection(ovpn),"ovpn-has-no-xray-outbound");
 using(var ovpnRuntime=JsonDocument.Parse(MacProtocols.Runtime(ovpn,18080,10808,12345,0)))
 {
@@ -45,6 +70,8 @@ using(var ovpnInput=JsonDocument.Parse(MacOpenVpn.Runtime(ovpn,12345)))
 {
     Check(ovpnInput.RootElement.GetProperty("port").GetInt32()==12345&&ovpnInput.RootElement.GetProperty("document").GetString()==ovpn.OvpnConfig,"ovpn-document-handed-verbatim");
 }
+Check(MacOpenVpn.SafeCode("ROVUNET_OPENVPN_FAILED:OVPN_HANDSHAKE_FAILED")=="OVPN_HANDSHAKE_FAILED"&&
+      MacOpenVpn.SafeCode("ROVUNET_OPENVPN_FAILED:OVPN_HANDSHAKE_FAILED:details")=="OVPN_START_FAILED","ovpn-handshake-failure-redacted");
 Check(MacOpenVpn.SafeCode("ROVUNET_OPENVPN_FAILED:OVPN_DIRECTIVE_UNSUPPORTED")=="OVPN_DIRECTIVE_UNSUPPORTED"&&MacOpenVpn.SafeCode("junk")=="OVPN_START_FAILED","ovpn-failure-codes-are-bounded");
 var usage=SubscriptionUsage20.Parse("upload=10; download=20", "",null)!;Check(usage.Total==null&&usage.Expire==null,"missing-usage-is-unknown");
 Check(SubscriptionUsage20.Parse("total=0;expire=0","",null)!.Total==0,"explicit-unlimited-remains-distinct");

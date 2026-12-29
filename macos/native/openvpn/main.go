@@ -4,9 +4,13 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"time"
+
 	"errors"
 	"fmt"
+	"github.com/metacubex/mihomo/adapter/outbound"
 	"io"
 	"os"
 	"os/signal"
@@ -25,13 +29,9 @@ type input struct {
 	Document string `json:"document"`
 }
 
-func buildConfig(in input) ([]byte, string, error) {
+func buildConfig(in input, options *profileOptions) ([]byte, string, error) {
 	if in.Port < 1 || in.Port > 65535 {
 		return nil, "", documentError("OVPN_DOCUMENT_INVALID")
-	}
-	options, err := parseDocument(in.Document)
-	if err != nil {
-		return nil, "", err
 	}
 	proxy := map[string]any{
 		"name": "proxy", "type": "openvpn", "server": options.Server, "port": options.Port,
@@ -112,7 +112,11 @@ func run() error {
 	if json.Unmarshal(data, &in) != nil {
 		return documentError("OVPN_DOCUMENT_INVALID")
 	}
-	raw, address, err := buildConfig(in)
+	options, err := parseDocument(in.Document)
+	if err != nil {
+		return err
+	}
+	raw, address, err := buildConfig(in, options)
 	if err != nil {
 		return err
 	}
@@ -125,6 +129,17 @@ func run() error {
 	cfg, err := config.Parse(raw)
 	if err != nil {
 		return documentError("OVPN_CONFIG_INVALID")
+	}
+	// One authenticated OpenVPN session is shared by the readiness check
+	// and subsequent SOCKS traffic. No system adapter is created here.
+	proxy := cfg.Proxies["proxy"]
+	if proxy == nil {
+		return documentError("OVPN_CONFIG_INVALID")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	if err := outbound.RovunetStartOpenVPN(ctx, proxy.Adapter(), options.VerifyName, options.RequireServer, options.MinTLS); err != nil {
+		return documentError("OVPN_HANDSHAKE_FAILED")
 	}
 	executor.ApplyConfig(cfg, true)
 	defer executor.Shutdown()

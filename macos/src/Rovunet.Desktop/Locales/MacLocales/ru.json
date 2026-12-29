@@ -395,6 +395,7 @@
   "LOCAL_PROXY_ONLY": "Только локальный прокси",
   "ABOUT_BODY": "Бета-версия macOS\nAGPL-3.0 · Rovunet / SlipNet · Xray-core (MPL-2.0)",
   "ENGINE_NOT_READY": "Этот движок недоступен в macOS.",
+  "OVPN_HANDSHAKE_FAILED": "Не удалось установить защищённое соединение OpenVPN. Проверьте доступность сервера и срок действия сертификата.",
   "OVPN_START_FAILED": "Движок OpenVPN не запустился.",
   "OVPN_DOCUMENT_INVALID": "Файл OpenVPN повреждён.",
   "OVPN_DIRECTIVE_UNSUPPORTED": "Этот файл OpenVPN содержит параметр, который встроенный движок не поддерживает.",

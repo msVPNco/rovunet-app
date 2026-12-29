@@ -395,6 +395,7 @@
   "LOCAL_PROXY_ONLY": "صرف مقامی پراکسی",
   "ABOUT_BODY": "macOS بیٹا\nAGPL-3.0 · Rovunet / SlipNet · Xray-core (MPL-2.0)",
   "ENGINE_NOT_READY": "یہ انجن macOS پر دستیاب نہیں۔",
+  "OVPN_HANDSHAKE_FAILED": "OpenVPN کا محفوظ کنکشن قائم نہیں ہوا۔ سرور تک رسائی اور سرٹیفکیٹ کی میعاد چیک کریں۔",
   "OVPN_START_FAILED": "OpenVPN انجن شروع نہیں ہوا۔",
   "OVPN_DOCUMENT_INVALID": "یہ OpenVPN فائل خراب ہے۔",
   "OVPN_DIRECTIVE_UNSUPPORTED": "یہ OpenVPN فائل ایسا آپشن استعمال کرتی ہے جو بلٹ اِن انجن سپورٹ نہیں کرتا۔",

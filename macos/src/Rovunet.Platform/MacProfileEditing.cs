@@ -26,6 +26,8 @@ public static class MacProfileEditing
         if(baseline==incoming.Raw)return true;
         static string? Identity(Profile profile)
         {
+            if(profile.Raw.StartsWith(Ovpn.Scheme,StringComparison.OrdinalIgnoreCase))
+                return MacOpenVpn.SubscriptionIdentity(Ovpn.ReadLink(profile.Raw).OvpnConfig);
             var raw=Inner(profile);
             if(ProfileEditing.IsNative(raw)){
                 var f=TransportPlan.Normalize(Importer.Fields(raw));

@@ -31,6 +31,8 @@ public static class QuickPing
                 if(f[1]=="doh"&&Uri.TryCreate(f[21],UriKind.Absolute,out var doh))return new(doh.IdnHost,doh.Port,true);
                 if(CollectionActions.TcpTarget(profile) is {} native)return new(native.Host,native.Port,true);
             }
+            if(profile.OvpnConfig.Length>0&&CollectionActions.TcpTarget(profile) is {} remote)
+                return new(remote.Host.Trim('"','[',']'),remote.Port,MacOpenVpn.FirstRemoteUsesTcp(profile.OvpnConfig));
             var ext=MacProtocols.Extended(profile.Raw);
             if(ext==null&&CollectionActions.TcpTarget(profile) is {} tcpEndpoint)return new(tcpEndpoint.Host,tcpEndpoint.Port,true);
             var outbound=(ext??CoreLinks.Parse(profile.Raw)).Outbound;

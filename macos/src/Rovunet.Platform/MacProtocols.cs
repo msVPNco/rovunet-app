@@ -19,10 +19,11 @@ public static class MacProtocols
     }
     public static bool RefreshCapabilities(Profile stored)
     {
-        string protocol=stored.Protocol,blocked;
-        try{var parsed=Single(stored.Raw);protocol=parsed.Protocol;blocked=parsed.BlockReason;}
+        string protocol=stored.Protocol,blocked,document="";
+        try{var parsed=Single(stored.Raw);protocol=parsed.Protocol;blocked=parsed.BlockReason;document=parsed.OvpnConfig;}
         catch(SafeError error){blocked=error.Code;}catch{blocked="INVALID_IMPORT";}
-        bool changed=stored.Protocol!=protocol||stored.BlockReason!=blocked;stored.Protocol=protocol;stored.BlockReason=blocked;return changed;
+        bool changed=stored.Protocol!=protocol||stored.BlockReason!=blocked||stored.OvpnConfig!=document;
+        stored.Protocol=protocol;stored.BlockReason=blocked;stored.OvpnConfig=document;return changed;
     }
     static string Substitute(string raw,string inner){var f=Importer.Decode(raw[(raw.IndexOf("://",StringComparison.Ordinal)+3)..]).Split('|');f[84]=Convert.ToBase64String(Encoding.UTF8.GetBytes(inner));return raw[..(raw.IndexOf("://",StringComparison.Ordinal)+3)]+Convert.ToBase64String(Encoding.UTF8.GetBytes(string.Join('|',f)));}
     static string ValidationEnvelope(string raw){var fields=Importer.Fields(raw);if(fields[1]=="xray")return Substitute(raw,Seed);var wire=Importer.Decode(raw[(raw.IndexOf("://",StringComparison.Ordinal)+3)..]).Split('|');wire[1]="socks5";wire[3]="127.0.0.1";wire[40]="1080";return raw[..(raw.IndexOf("://",StringComparison.Ordinal)+3)]+Convert.ToBase64String(Encoding.UTF8.GetBytes(string.Join('|',wire)));}

@@ -395,6 +395,7 @@
   "LOCAL_PROXY_ONLY": "وكيل محلي فقط",
   "ABOUT_BODY": "macOS بيتا\nAGPL-3.0 · Rovunet / SlipNet · Xray-core (MPL-2.0)",
   "ENGINE_NOT_READY": "هذا المحرّك غير متاح على macOS.",
+  "OVPN_HANDSHAKE_FAILED": "تعذر إتمام اتصال OpenVPN الآمن. تحقق من إمكانية الوصول إلى الخادم وصلاحية الشهادة.",
   "OVPN_START_FAILED": "لم يبدأ محرّك OpenVPN.",
   "OVPN_DOCUMENT_INVALID": "ملف OpenVPN هذا مشوّه.",
   "OVPN_DIRECTIVE_UNSUPPORTED": "يستخدم ملف OpenVPN هذا خيارًا لا يدعمه المحرّك المدمج.",

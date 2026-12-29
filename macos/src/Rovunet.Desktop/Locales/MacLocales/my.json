@@ -395,6 +395,7 @@
   "LOCAL_PROXY_ONLY": "ဒေသတွင်းပရောက်စီသာ",
   "ABOUT_BODY": "macOS ဘီတာ\nAGPL-3.0 · Rovunet / SlipNet · Xray-core (MPL-2.0)",
   "ENGINE_NOT_READY": "ဤအင်ဂျင်ကို macOS တွင် မရနိုင်ပါ။",
+  "OVPN_HANDSHAKE_FAILED": "OpenVPN ချိတ်ဆက်မှု မအောင်မြင်ပါ။ ဆာဗာသို့ ချိတ်ဆက်နိုင်မှုနှင့် လက်မှတ်သက်တမ်းကို စစ်ဆေးပါ။",
   "OVPN_START_FAILED": "OpenVPN အင်ဂျင် မစတင်ခဲ့ပါ။",
   "OVPN_DOCUMENT_INVALID": "ဤ OpenVPN ဖိုင် ပုံစံမမှန်ပါ။",
   "OVPN_DIRECTIVE_UNSUPPORTED": "ဤ OpenVPN ဖိုင်သည် ပါဝင်သောအင်ဂျင် မပံ့ပိုးသော ရွေးချယ်မှုတစ်ခုကို အသုံးပြုထားသည်။",

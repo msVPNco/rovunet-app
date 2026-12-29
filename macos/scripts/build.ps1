@@ -52,9 +52,7 @@ if(!$SkipNativeBuild){
     Copy-Item -LiteralPath (Join-Path $macRoot 'native/awg/main.go'),(Join-Path $macRoot 'native/awg/socks.go'),(Join-Path $macRoot 'native/awg/runtime_test.go') -Destination $awgSource -Force
     & $Go build -C $MihomoSource -buildvcs=false -trimpath '-ldflags=-s -w -checklinkname=0' -o (Join-Path $engineRoot 'rovunet-awg') ./cmd/rovunet-awg
     if($LASTEXITCODE -ne 0){throw 'AmneziaWG build failed'}
-    $openVpnSource=Join-Path $MihomoSource 'cmd/rovunet-openvpn';New-Item -ItemType Directory -Path $openVpnSource -Force|Out-Null
-    Copy-Item -LiteralPath (Get-ChildItem -LiteralPath (Join-Path $macRoot 'native/openvpn') -File).FullName -Destination $openVpnSource -Force
-    & $Go build -C $MihomoSource -mod=readonly -buildvcs=false -trimpath '-ldflags=-s -w -checklinkname=0' -o (Join-Path $engineRoot 'rovunet-openvpn') ./cmd/rovunet-openvpn
+    & $Python (Join-Path $PSScriptRoot 'build-openvpn.py') --source $MihomoSource --output (Join-Path $engineRoot 'rovunet-openvpn') --go $Go
     if($LASTEXITCODE -ne 0){throw 'OpenVPN build failed'}
     & $Python (Join-Path $PSScriptRoot 'build-extra.py') --source $MihomoSource --output (Join-Path $engineRoot 'rovunet-extra') --go $Go
     if($LASTEXITCODE -ne 0){throw 'Supplemental protocol engine build failed'}

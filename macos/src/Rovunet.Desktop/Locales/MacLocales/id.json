@@ -395,6 +395,7 @@
   "LOCAL_PROXY_ONLY": "Hanya proxy lokal",
   "ABOUT_BODY": "macOS Beta\nAGPL-3.0 · Rovunet / SlipNet · Xray-core (MPL-2.0)",
   "ENGINE_NOT_READY": "Mesin ini tidak tersedia di macOS.",
+  "OVPN_HANDSHAKE_FAILED": "Negosiasi OpenVPN gagal. Periksa akses ke server dan keabsahan sertifikat.",
   "OVPN_START_FAILED": "Mesin OpenVPN tidak dimulai.",
   "OVPN_DOCUMENT_INVALID": "File OpenVPN ini rusak.",
   "OVPN_DIRECTIVE_UNSUPPORTED": "File OpenVPN ini memakai opsi yang tidak didukung mesin bawaan.",

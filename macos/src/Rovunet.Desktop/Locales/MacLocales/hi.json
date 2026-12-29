@@ -395,6 +395,7 @@
   "LOCAL_PROXY_ONLY": "केवल स्थानीय प्रॉक्सी",
   "ABOUT_BODY": "macOS बीटा\nAGPL-3.0 · Rovunet / SlipNet · Xray-core (MPL-2.0)",
   "ENGINE_NOT_READY": "यह इंजन macOS पर उपलब्ध नहीं है।",
+  "OVPN_HANDSHAKE_FAILED": "OpenVPN हैंडशेक विफल रहा। सर्वर की उपलब्धता और प्रमाणपत्र की वैधता जाँचें।",
   "OVPN_START_FAILED": "OpenVPN इंजन शुरू नहीं हुआ।",
   "OVPN_DOCUMENT_INVALID": "यह OpenVPN फ़ाइल विकृत है।",
   "OVPN_DIRECTIVE_UNSUPPORTED": "यह OpenVPN फ़ाइल ऐसा विकल्प उपयोग करती है जिसे अंतर्निहित इंजन समर्थन नहीं करता।",

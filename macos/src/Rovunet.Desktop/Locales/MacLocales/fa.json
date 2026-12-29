@@ -396,6 +396,7 @@
   "LOCAL_PROXY_ONLY": "فقط پراکسی محلی",
   "ABOUT_BODY": "نسخهٔ بتای macOS\nAGPL-3.0 · Rovunet / SlipNet · Xray-core (MPL-2.0)",
   "ENGINE_NOT_READY": "موتور این مسیر برای مک آماده نیست.",
+  "OVPN_HANDSHAKE_FAILED": "اتصال امن OpenVPN برقرار نشد. دسترسی به سرور و اعتبار گواهی را بررسی کنید.",
   "OVPN_START_FAILED": "موتور OpenVPN راه نیفتاد.",
   "OVPN_DOCUMENT_INVALID": "فایل OpenVPN خراب است.",
   "OVPN_DIRECTIVE_UNSUPPORTED": "این فایل OpenVPN گزینه‌ای دارد که موتور داخلی آن را پشتیبانی نمی‌کند.",

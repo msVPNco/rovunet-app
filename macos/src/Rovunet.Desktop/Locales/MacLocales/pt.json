@@ -395,6 +395,7 @@
   "LOCAL_PROXY_ONLY": "Apenas proxy local",
   "ABOUT_BODY": "macOS Beta\nAGPL-3.0 · Rovunet / SlipNet · Xray-core (MPL-2.0)",
   "ENGINE_NOT_READY": "Este motor não está disponível no macOS.",
+  "OVPN_HANDSHAKE_FAILED": "A ligação segura do OpenVPN falhou. Verifique o acesso ao servidor e a validade do certificado.",
   "OVPN_START_FAILED": "O motor OpenVPN não arrancou.",
   "OVPN_DOCUMENT_INVALID": "Este ficheiro OpenVPN está mal formado.",
   "OVPN_DIRECTIVE_UNSUPPORTED": "Este ficheiro OpenVPN usa uma opção que o motor integrado não suporta.",

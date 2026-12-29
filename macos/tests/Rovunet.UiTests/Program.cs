@@ -1204,12 +1204,32 @@ try {
         var addPosition=addControl.TranslatePoint(default,designWindow)!.Value;
         var connectPosition=connectControl.TranslatePoint(default,designWindow)!.Value;
         Check(addPosition.X>=0&&connectPosition.X>=0&&connectPosition.X+connectControl.Bounds.Width<=designWindow.Bounds.Width&&connectPosition.Y+connectControl.Bounds.Height<=designWindow.Bounds.Height,$"approved-fabs-fit-{designLanguage}-{designWidth}");
-        Check(designWidth<760?Math.Abs(connectControl.Bounds.Width-56)<.1&&addPosition.Y<connectPosition.Y:Math.Abs(connectControl.Bounds.Width-80)<.1&&connectPosition.X>pane.Bounds.Width&&connectPosition.X>designWindow.Bounds.Width*.6,$"approved-connect-right-and-bigger-{designLanguage}-{designWidth}");
+        var surface=designWindow.GetVisualDescendants().OfType<Border>().Single(b=>b.Name=="StatusCard");
+        bool Contained(Button b){
+            var origin=b.TranslatePoint(default,surface)!.Value;
+            return b.GetVisualAncestors().Contains(surface)&&origin.X>=8&&origin.Y>=8&&
+                origin.X+b.Bounds.Width<=surface.Bounds.Width-8&&origin.Y+b.Bounds.Height<=surface.Bounds.Height-8;
+        }
+        Check(Contained(addControl)&&Contained(connectControl)&&addPosition.X==connectPosition.X&&
+            addPosition.Y+addControl.Bounds.Height+6<=connectPosition.Y&&connectControl.Bounds.Width==56&&
+            connectPosition.X+56<=pane.Bounds.Width&&connectPosition.X>pane.Bounds.Width*.64,$"status-card-action-column-{designLanguage}-{designWidth}");
         Check(designWidth<760?Math.Abs(pane.Bounds.Width-designWindow.Bounds.Width)<2:pane.Bounds.Width is >=360 and <=440,$"approved-breakpoint-{designLanguage}-{designWidth}");
         Check(designWindow.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Where(p=>p.Name is "UploadHistory" or "DownloadHistory").All(p=>p.Data==null),$"no-fabricated-traffic-history-{designLanguage}-{designWidth}");
+        if(designWidth is 320 or 420 or 820){
+            void Put(string name,object value)=>typeof(MainWindow).GetField(name,BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(designWindow,value);
+            Put("state",new AgentReply{State="connected",Verified=true,TrafficAvailable=true,UploadedBytes=4500,DownloadedBytes=508000});
+            Put("activeId",profile.Id);Put("measuredTraffic","↑ 4.8 KiB/s   ↓ 3.9 KiB/s");
+            Put("currentMessage",L.Text("SUBSCRIPTION_UPDATED"));Put("messageTone","Green");
+            Invoke(designWindow,"UpdateStatus");Settle(designWindow);
+            Check(Contained(addControl)&&Contained(connectControl)&&surface.GetVisualDescendants().OfType<TextBlock>()
+                .Any(t=>t.Name=="StatusPath"&&t.Text==profile.Name)&&surface.GetVisualDescendants().OfType<TextBlock>()
+                .Any(t=>t.Name=="StatusRates"&&t.Text!.Contains("4.8 KiB/s")),$"connected-status-path-rates-{designLanguage}-{designWidth}");
+            Capture(designWindow,$"connected-dock-{designLanguage}-{designWidth}");
+            Put("state",new AgentReply());Put("activeId","");Put("currentMessage","");Invoke(designWindow,"UpdateStatus");Settle(designWindow);
+        }
         if(designWidth==420){
             designWindow.Width=1200;Settle(designWindow);
-            Check(connectControl.Bounds.Width==80&&connectControl.GetVisualAncestors().OfType<StackPanel>().Any(p=>p.Name=="WideConnectArea"),"resize-moves-same-connect-control-right-"+designLanguage);
+            Check(Contained(addControl)&&Contained(connectControl)&&connectControl.Bounds.Width==56,"resize-keeps-both-actions-inside-status-"+designLanguage);
             designWindow.Width=420;Settle(designWindow);
             Check(connectControl.Bounds.Width==56&&connectControl.GetVisualAncestors().OfType<StackPanel>().Any(p=>p.Name=="HomeActions"),"resize-restores-portrait-connect-control-"+designLanguage);
         }

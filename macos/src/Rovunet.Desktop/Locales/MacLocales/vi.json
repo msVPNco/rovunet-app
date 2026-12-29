@@ -395,6 +395,7 @@
   "LOCAL_PROXY_ONLY": "Chỉ proxy cục bộ",
   "ABOUT_BODY": "macOS Beta\nAGPL-3.0 · Rovunet / SlipNet · Xray-core (MPL-2.0)",
   "ENGINE_NOT_READY": "Bộ máy này không khả dụng trên macOS.",
+  "OVPN_HANDSHAKE_FAILED": "Bắt tay OpenVPN thất bại. Hãy kiểm tra kết nối đến máy chủ và hiệu lực của chứng chỉ.",
   "OVPN_START_FAILED": "Bộ máy OpenVPN không khởi động.",
   "OVPN_DOCUMENT_INVALID": "Tệp OpenVPN này bị lỗi định dạng.",
   "OVPN_DIRECTIVE_UNSUPPORTED": "Tệp OpenVPN này dùng tùy chọn mà bộ máy tích hợp không hỗ trợ.",
