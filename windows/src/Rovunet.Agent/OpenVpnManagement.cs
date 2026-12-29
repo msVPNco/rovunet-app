@@ -31,7 +31,9 @@ sealed class OpenVpnManagement : IDisposable
         pump = Task.Run(PumpAsync);
     }
 
+    IPAddress? tunnelAddress;
     public string State => Volatile.Read(ref state);
+    public IPAddress? TunnelAddress => Volatile.Read(ref tunnelAddress);
     public string Error => Volatile.Read(ref error);
     public long Uploaded => Interlocked.Read(ref uploaded);
     public long Downloaded => Interlocked.Read(ref downloaded);
@@ -88,7 +90,14 @@ sealed class OpenVpnManagement : IDisposable
         if (line.StartsWith(">STATE:", StringComparison.Ordinal))
         {
             var parts = line[7..].Split(',');
-            if (parts.Length > 1) Volatile.Write(ref state, parts[1]);
+            if (parts.Length > 1)
+            {
+                IPAddress? assigned = null;
+                if (parts[1] == "CONNECTED" && parts.Length > 3)
+                    IPAddress.TryParse(parts[3], out assigned);
+                Volatile.Write(ref tunnelAddress, assigned);
+                Volatile.Write(ref state, parts[1]);
+            }
             if (parts.Length > 2) Volatile.Write(ref detail, parts[2]);
             if (parts.Length > 3 && parts[1] is "EXITING" or "FAILED") Volatile.Write(ref error, parts[3]);
             return;

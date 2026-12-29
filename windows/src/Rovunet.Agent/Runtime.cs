@@ -280,9 +280,16 @@ public sealed partial class Runtime(bool probeOnly = false) : IDisposable
         var clock = Stopwatch.StartNew();
         try
         {
-            // OpenVPN owns the system route, so a direct request already traverses the tunnel.
+            // An OpenVPN probe must use the owned interface even if Windows
+            // also has working direct internet or the target has two families.
             using var handler = openvpn != null
-                ? new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false, ConnectTimeout = probeBudget }
+                ? new SocketsHttpHandler
+                {
+                    UseProxy = false, AllowAutoRedirect = false, ConnectTimeout = probeBudget,
+                    ConnectCallback = (context, cancellation) => Guid.TryParse(OwnedOpenVpnAdapter, out var device)
+                        ? TunTrafficProbe.ConnectViaTunnel(device, context, cancellation)
+                        : ValueTask.FromException<Stream>(new IOException("OpenVPN adapter unavailable"))
+                }
                 : new SocketsHttpHandler { Proxy = new WebProxy($"http://127.0.0.1:{httpPort}"), UseProxy = true, AllowAutoRedirect = false, ConnectTimeout = probeBudget };
             // Default platform TLS validation stays enabled; there is no direct retry.
             using var client = new HttpClient(handler);

@@ -81,6 +81,31 @@ public sealed partial class Runtime
         }
         if(block!=""||!doc.Split('\n').Any(x=>x.Trim()=="remote-cert-tls server"))throw new SafeError("INVALID_IMPORT");
     }
+    // Windows can report the DCO link up before duplicate address detection
+    // and DNS configuration finish. Only consider the selected interface.
+    static async Task WaitForOpenVpnNetwork(Guid device, OpenVpnManagement session, ServiceEngine engine,
+        CancellationToken cancellation)
+    {
+        var clock = Stopwatch.StartNew();
+        while (clock.Elapsed < TimeSpan.FromSeconds(12))
+        {
+            cancellation.ThrowIfCancellationRequested();
+            if (engine.HasExited || session.State != "CONNECTED")
+                throw new SafeError("OVPN_HANDSHAKE_FAILED");
+
+            var properties = TunTrafficProbe.FindTunnel(device);
+            if (properties != null && properties.UnicastAddresses.Any(address =>
+                    TunTrafficProbe.PreferredTunnelAddress(address) &&
+                    (session.TunnelAddress == null || address.Address.Equals(session.TunnelAddress))) &&
+                properties.DnsAddresses.Any(address => !IPAddress.IsLoopback(address) &&
+                    !address.Equals(IPAddress.Any) && !address.Equals(IPAddress.IPv6Any)))
+                return;
+
+            await Task.Delay(200, cancellation);
+        }
+        throw new SafeError("OVPN_NETWORK_NOT_READY");
+    }
+
     async Task<AgentReply> ConnectOpenVpn(Profile profile, CancellationToken ct)
     {
         CheckDocument(profile.OvpnConfig);
@@ -125,6 +150,7 @@ public sealed partial class Runtime
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
             deadline.CancelAfter(TimeSpan.FromSeconds(39));
             await management.WaitFor("CONNECTED", () => openvpn is { HasExited: false }, TimeSpan.FromSeconds(39), deadline.Token);
+            await WaitForOpenVpnNetwork(device, management, openvpn, ct);
             // The engine has parsed the document; the copy on disk is no longer needed.
             ephemeral.Dispose(); ephemeral = null;
             openvpn.Watch(()=>OnCoreExit(null,EventArgs.Empty));

@@ -8,19 +8,38 @@ namespace Rovunet.Platform;
 
 public static class TunTrafficProbe
 {
-    static async ValueTask<Stream> Connect(SocketsHttpConnectionContext context, CancellationToken stop)
-    {
-        var adapter = NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(n =>
-            n.OperationalStatus == OperationalStatus.Up && Guid.TryParse(n.Id, out var id) && id == TunPlan29.AdapterGuid);
-        if (adapter == null) throw new IOException("TUN unavailable");
+    public static IPInterfaceProperties? FindTunnel(Guid device) =>
+        NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(adapter =>
+            adapter.OperationalStatus == OperationalStatus.Up && Guid.TryParse(adapter.Id, out var id) && id == device)
+        ?.GetIPProperties();
 
-        var properties = adapter.GetIPProperties();
+    public static bool PreferredTunnelAddress(UnicastIPAddressInformation address)
+    {
+        var ip = address.Address;
+        if (address.DuplicateAddressDetectionState != DuplicateAddressDetectionState.Preferred || IPAddress.IsLoopback(ip))
+            return false;
+        if (ip.AddressFamily == AddressFamily.InterNetwork)
+        {
+            var bytes = ip.GetAddressBytes();
+            return bytes[0] != 0 && !(bytes[0] == 169 && bytes[1] == 254);
+        }
+        return ip.AddressFamily == AddressFamily.InterNetworkV6 && !ip.IsIPv6LinkLocal &&
+            !ip.IsIPv6Multicast && !ip.Equals(IPAddress.IPv6Any);
+    }
+
+    public static async ValueTask<Stream> ConnectViaTunnel(Guid device, SocketsHttpConnectionContext context, CancellationToken stop)
+    {
+        var properties = FindTunnel(device) ?? throw new IOException("TUN unavailable");
         var addresses = await Dns.GetHostAddressesAsync(context.DnsEndPoint.Host, stop).ConfigureAwait(false);
         foreach (var ip in addresses)
         {
             bool v4 = ip.AddressFamily == AddressFamily.InterNetwork;
-            var source = IPAddress.Parse(v4 ? TunPlan29.Gateway4 : TunPlan29.Gateway6);
-            if (!properties.UnicastAddresses.Any(u => u.Address.Equals(source))) continue;
+            var source = device == TunPlan29.AdapterGuid
+                ? properties.UnicastAddresses.FirstOrDefault(u =>
+                    u.Address.Equals(IPAddress.Parse(v4 ? TunPlan29.Gateway4 : TunPlan29.Gateway6)))?.Address
+                : properties.UnicastAddresses.FirstOrDefault(u => u.Address.AddressFamily == ip.AddressFamily &&
+                    PreferredTunnelAddress(u))?.Address;
+            if (source == null) continue;
 
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop);
             timeout.CancelAfter(TimeSpan.FromSeconds(4));
@@ -49,7 +68,7 @@ public static class TunTrafficProbe
         try { targets = HttpsProbePolicy.Targets(url, fallbacks); }
         catch (SafeError error) { reply.Error = error.Code; return reply; }
 
-        using var handler = new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false, ConnectCallback = Connect };
+        using var handler = new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false, ConnectCallback = (context, token) => ConnectViaTunnel(TunPlan29.AdapterGuid, context, token) };
         using var client = new HttpClient(handler);
         var total = Stopwatch.StartNew();
         for (int i = 0; i < targets.Length; i++)
