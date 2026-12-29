@@ -97,12 +97,6 @@ public sealed partial class Runtime
         var clock = Stopwatch.StartNew();
         try
         {
-            using var startup=CancellationTokenSource.CreateLinkedTokenSource(ct);
-            startup.CancelAfter(TimeSpan.FromSeconds(20));
-            vpnPipe=new(".",@"openvpn\service",System.IO.Pipes.PipeDirection.InOut,System.IO.Pipes.PipeOptions.Asynchronous,System.Security.Principal.TokenImpersonationLevel.Impersonation);
-            await vpnPipe.ConnectAsync(5000,startup.Token);
-            PipePeer28.RequireServer(vpnPipe.SafePipeHandle,pid);
-            vpnPipe.ReadMode=System.IO.Pipes.PipeTransmissionMode.Message;
             // Restrict the exception to the one disconnected DCO device selected for this session.
             var eligible=System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()
                 .Where(a=>a.Description=="OpenVPN Data Channel Offload" && a.OperationalStatus==System.Net.NetworkInformation.OperationalStatus.Down).ToArray();
@@ -110,6 +104,13 @@ public sealed partial class Runtime
             OwnedOpenVpnAdapter=eligible[0].Id;
             ephemeral=new EphemeralConfig(profile.OvpnConfig.Trim()+"\nwindows-driver ovpn-dco\ndev-node "+device.ToString("B").ToUpperInvariant()+"\nauth-nocache\nconnect-timeout 25\nconnect-retry-max 1\nblock-outside-dns\nmanagement-signal\nremap-usr1 SIGTERM\n");
             var options=$"--config \"{Path.GetFileName(ephemeral.Path)}\" --management 127.0.0.1 {port} stdin --management-query-passwords --management-hold";
+            // Do disk work before connecting: the service has a short startup-data deadline.
+            using var startup=CancellationTokenSource.CreateLinkedTokenSource(ct);
+            startup.CancelAfter(TimeSpan.FromSeconds(20));
+            vpnPipe=new(".",@"openvpn\service",System.IO.Pipes.PipeDirection.InOut,System.IO.Pipes.PipeOptions.Asynchronous,System.Security.Principal.TokenImpersonationLevel.Impersonation);
+            await vpnPipe.ConnectAsync(5000,startup.Token);
+            PipePeer28.RequireServer(vpnPipe.SafePipeHandle,pid);
+            vpnPipe.ReadMode=System.IO.Pipes.PipeTransmissionMode.Message;
             var message=System.Text.Encoding.Unicode.GetBytes($"{Path.GetDirectoryName(ephemeral.Path)}\0{options}\0{password}\n\0");
             try{await vpnPipe.WriteAsync(message,startup.Token);}finally{CryptographicOperations.ZeroMemory(message);}
             var answer=new byte[4096];

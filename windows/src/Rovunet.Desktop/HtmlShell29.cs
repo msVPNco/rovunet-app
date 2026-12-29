@@ -118,7 +118,7 @@ public sealed partial class MainWindow
             }
             if(closing||html29==null||environment==null)return;
             stage="navigation";Trace("loading");
-            using var startup=new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            using var startup=new CancellationTokenSource(TimeSpan.FromSeconds(90));
             var core=html29.CoreWebView2;
             core.ProcessFailed+=(_,failure)=>{
                 if(!closing && failure.ProcessFailedKind is CoreWebView2ProcessFailedKind.BrowserProcessExited
@@ -137,13 +137,18 @@ public sealed partial class MainWindow
             core.WebResourceRequested+=(_,e)=>{if(!Uri.TryCreate(e.Request.Uri,UriKind.Absolute,out var uri)||uri.Scheme!="https"||uri.Host!="rovunet.local")e.Response=environment.CreateWebResourceResponse(null,403,"Forbidden","");};
             core.WebMessageReceived+=HtmlMessage29;
             var loaded=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            ulong document=0;
+            bool retrying=false;
+            core.NavigationStarting+=(_,e)=>{if(!e.Cancel){document=e.NavigationId;retrying=false;}};
             core.NavigationCompleted+=(_,e)=>{
+                if(retrying||e.NavigationId!=document)return;
                 if(closing||htmlFailed22)return;
                 if(e.IsSuccess){
                     htmlHost29.Children.Remove(loading);html29.Visibility=Visibility.Visible;
                     htmlReady29=true;native.Opacity=0;native.IsHitTestVisible=false;native.Visibility=Visibility.Collapsed;
                     MarqueeLine.RefreshAll(native);htmlLastModel29="";QueueHtml29();loaded.TrySetResult(true);
                 }else if(e.WebErrorStatus!=CoreWebView2WebErrorStatus.OperationCanceled){
+                    Trace("failed-"+e.WebErrorStatus);
                     loaded.TrySetResult(false);HtmlFailed29();
                 }
             };
@@ -160,6 +165,7 @@ public sealed partial class MainWindow
             catch(OperationCanceledException) when(!closing && !fixtureMode && !htmlFailed22 && !loaded.Task.IsCompleted){
                 // Retry only the packaged document, preserving the existing origin filters.
                 Trace("retry-local-page");
+                retrying=true;
                 core.Stop();
                 core.Navigate(HtmlOrigin29+"/index.html");
                 ready=await loaded.Task.WaitAsync(TimeSpan.FromSeconds(30));
