@@ -11,6 +11,33 @@ public sealed partial class Runtime
 {
     // OpenVPN 2.7 uses the signed Interactive Service and ovpn-dco/TAP, not Wintun.
     System.IO.Pipes.NamedPipeClientStream? vpnPipe;
+    // The service DACL grants SYNCHRONIZE and TERMINATE, not the access mask
+    // requested by System.Diagnostics.Process.HasExited on a filtered token.
+    sealed class ServiceEngine : IDisposable {
+        [System.Runtime.InteropServices.DllImport("kernel32.dll",SetLastError=true)]
+        static extern Microsoft.Win32.SafeHandles.SafeWaitHandle OpenProcess(uint rights,bool inherit,int id);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll",SetLastError=true)]
+        static extern bool TerminateProcess(Microsoft.Win32.SafeHandles.SafeWaitHandle handle,int code);
+        readonly EventWaitHandle exit=new(false,EventResetMode.ManualReset);
+        RegisteredWaitHandle? watcher;
+        public ServiceEngine(int id,string expected){
+            var handle=OpenProcess(0x00100001,false,id);
+            if(handle.IsInvalid){handle.Dispose();exit.Dispose();throw new SafeError("OVPN_HANDSHAKE_FAILED");}
+            exit.SafeWaitHandle=handle;
+            try{
+                using var process=Process.GetProcessById(id);
+                if(!expected.Equals(process.MainModule?.FileName,StringComparison.OrdinalIgnoreCase)||HasExited)
+                    throw new SafeError("ENGINE_HASH_MISMATCH");
+            }catch{exit.Dispose();throw;}
+        }
+        public bool HasExited=>exit.WaitOne(0);
+        public bool WaitForExit(int ms)=>exit.WaitOne(ms);
+        public void Kill(){if(!HasExited&&!TerminateProcess(exit.SafeWaitHandle,1))throw new SafeError("RECOVERY_REQUIRED");}
+        public void Watch(Action notify)=>watcher=ThreadPool.RegisterWaitForSingleObject(exit,(_,_)=>notify(),null,Timeout.Infinite,true);
+        public void Unwatch(){watcher?.Unregister(null);watcher=null;}
+        public void Dispose(){Unwatch();exit.Dispose();}
+    }
+    internal volatile string? OwnedOpenVpnAdapter;
     const string EngineHash="45C1E0DC48EF98FB6B13B5907F32BC8CECFB58F774218F3232D4AB272E66468C";
     const string ServiceHash="653B5BB9DB72B110EE5BF3B34D39FF99B6D95112A4E6EE403B37238A90355F3E";
     [System.Runtime.InteropServices.DllImport("advapi32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
@@ -76,7 +103,12 @@ public sealed partial class Runtime
             await vpnPipe.ConnectAsync(5000,startup.Token);
             PipePeer28.RequireServer(vpnPipe.SafePipeHandle,pid);
             vpnPipe.ReadMode=System.IO.Pipes.PipeTransmissionMode.Message;
-            ephemeral=new EphemeralConfig(profile.OvpnConfig.Trim()+"\nauth-nocache\nconnect-timeout 25\nconnect-retry-max 1\nblock-outside-dns\nmanagement-signal\nremap-usr1 SIGTERM\n");
+            // Restrict the exception to the one disconnected DCO device selected for this session.
+            var eligible=System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()
+                .Where(a=>a.Description=="OpenVPN Data Channel Offload" && a.OperationalStatus==System.Net.NetworkInformation.OperationalStatus.Down).ToArray();
+            if(eligible.Length!=1||!Guid.TryParse(eligible[0].Id,out var device))throw new SafeError("OVPN_ENGINE_MISSING");
+            OwnedOpenVpnAdapter=eligible[0].Id;
+            ephemeral=new EphemeralConfig(profile.OvpnConfig.Trim()+"\nwindows-driver ovpn-dco\ndev-node "+device.ToString("B").ToUpperInvariant()+"\nauth-nocache\nconnect-timeout 25\nconnect-retry-max 1\nblock-outside-dns\nmanagement-signal\nremap-usr1 SIGTERM\n");
             var options=$"--config \"{Path.GetFileName(ephemeral.Path)}\" --management 127.0.0.1 {port} stdin --management-query-passwords --management-hold";
             var message=System.Text.Encoding.Unicode.GetBytes($"{Path.GetDirectoryName(ephemeral.Path)}\0{options}\0{password}\n\0");
             try{await vpnPipe.WriteAsync(message,startup.Token);}finally{CryptographicOperations.ZeroMemory(message);}
@@ -85,9 +117,7 @@ public sealed partial class Runtime
             var fields=System.Text.Encoding.Unicode.GetString(answer,0,length).Split('\n');
             if(fields.Length<3||fields[0]!="0x00000000"||!fields[1].StartsWith("0x")||!int.TryParse(fields[1].AsSpan(2),System.Globalization.NumberStyles.HexNumber,null,out int child))
                 throw new SafeError("OVPN_HANDSHAKE_FAILED");
-            var engine=Process.GetProcessById(child);
-            if(!exe.Equals(engine.MainModule?.FileName,StringComparison.OrdinalIgnoreCase)){engine.Dispose();throw new SafeError("ENGINE_HASH_MISMATCH");}
-            openvpn=engine;
+            openvpn=new ServiceEngine(child,exe);
             // The Interactive Service grants query/terminate, not job assignment.
             // A lost management socket signals termination via remap-usr1.
             management = await OpenVpnManagement.Attach(port, password, ct);
@@ -96,7 +126,7 @@ public sealed partial class Runtime
             await management.WaitFor("CONNECTED", () => openvpn is { HasExited: false }, TimeSpan.FromSeconds(39), deadline.Token);
             // The engine has parsed the document; the copy on disk is no longer needed.
             ephemeral.Dispose(); ephemeral = null;
-            openvpn.EnableRaisingEvents = true; openvpn.Exited += OnCoreExit;
+            openvpn.Watch(()=>OnCoreExit(null,EventArgs.Empty));
             if (openvpn.HasExited) throw new SafeError("CORE_EXITED");
             return new() { State = "connected", TunActive = true, TunnelEstablished = true, ElapsedMs = clock.ElapsedMilliseconds };
         }

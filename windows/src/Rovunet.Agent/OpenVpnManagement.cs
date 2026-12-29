@@ -17,6 +17,8 @@ sealed class OpenVpnManagement : IDisposable
     readonly StreamWriter writer;
     readonly CancellationTokenSource stop = new();
     readonly Task pump;
+    readonly TaskCompletionSource<bool> held=new(TaskCreationOptions.RunContinuationsAsynchronously);
+    readonly SemaphoreSlim acknowledgements=new(0);
     long uploaded, downloaded;
     string state = "", detail = "", error = "";
 
@@ -47,8 +49,11 @@ sealed class OpenVpnManagement : IDisposable
                 await client.ConnectAsync(IPAddress.Loopback, port, ct);
                 var management = new OpenVpnManagement(client);
                 await management.writer.WriteLineAsync(password.AsMemory(), ct);
+                await management.held.Task.WaitAsync(TimeSpan.FromSeconds(6),ct);
                 await management.writer.WriteLineAsync("state on".AsMemory(), ct);
+                if(!await management.acknowledgements.WaitAsync(4000,ct))throw new SafeError("OVPN_TIMEOUT");
                 await management.writer.WriteLineAsync("bytecount 1".AsMemory(), ct);
+                if(!await management.acknowledgements.WaitAsync(4000,ct))throw new SafeError("OVPN_TIMEOUT");
                 await management.writer.WriteLineAsync("hold release".AsMemory(), ct);
                 return management;
             }
@@ -78,6 +83,8 @@ sealed class OpenVpnManagement : IDisposable
 
     void Parse(string line)
     {
+        if(line.Contains(">HOLD:",StringComparison.Ordinal))held.TrySetResult(true);
+        if(held.Task.IsCompleted && line.StartsWith("SUCCESS:",StringComparison.Ordinal))acknowledgements.Release();
         if (line.StartsWith(">STATE:", StringComparison.Ordinal))
         {
             var parts = line[7..].Split(',');

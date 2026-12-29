@@ -14,7 +14,7 @@ public sealed partial class Runtime(bool probeOnly = false) : IDisposable
     int statsPort;TrafficSnapshot? lastTraffic;
     CancellationTokenSource? slipLogs;
     string naiveFailure="NAIVE_START_FAILED";
-    Process? core, transport, naive, slip, openvpn; OpenVpnManagement? management; EphemeralConfig? ephemeral; ProcessJob? job; int httpPort, socksPort; bool verified; TimeSpan probeBudget = TimeSpan.FromSeconds(15);
+    Process? core, transport, naive, slip; ServiceEngine? openvpn; OpenVpnManagement? management; EphemeralConfig? ephemeral; ProcessJob? job; int httpPort, socksPort; bool verified; TimeSpan probeBudget = TimeSpan.FromSeconds(15);
     public event Action? UnexpectedExit;
     void OnCoreExit(object? sender, EventArgs args) => UnexpectedExit?.Invoke();
     public const string EngineSha256 = "d5b558191cccb1e92a5772b68b8cab67717b26f634b0f15153215f65ae982a7e";
@@ -324,7 +324,7 @@ public sealed partial class Runtime(bool probeOnly = false) : IDisposable
         if (transport != null) transport.Exited -= OnCoreExit;
         if (naive != null) naive.Exited -= OnCoreExit;
         if (slip != null) slip.Exited -= OnCoreExit;
-        if (openvpn != null) openvpn.Exited -= OnCoreExit;
+        openvpn?.Unwatch();
         try { if (core != null && !core.HasExited) { core.Kill(true); core.WaitForExit(3000); } }
         finally {
             if (transport != null)
@@ -336,7 +336,7 @@ public sealed partial class Runtime(bool probeOnly = false) : IDisposable
             if (slip != null) { try { if (!slip.HasExited) { slip.Kill(true); slip.WaitForExit(2000); } } catch { } slip.Dispose(); slip = null; }
             if (openvpn != null) { try { if (!openvpn.WaitForExit(5000)) { openvpn.Kill(); openvpn.WaitForExit(2000); } } catch { } openvpn.Dispose(); openvpn = null; }
             management?.Dispose(); management = null;
-            vpnPipe?.Dispose(); vpnPipe = null;
+            vpnPipe?.Dispose(); vpnPipe = null; OwnedOpenVpnAdapter=null;
             slipLogs?.Dispose(); slipLogs=null; ephemeral?.Dispose(); ephemeral = null;
             StopChain25();StopTor25();
             job?.Dispose(); job = null; freeStateLease08?.Dispose();freeStateLease08=null; core?.Dispose(); core = null; httpPort = socksPort = 0; verified = false; probeBudget = TimeSpan.FromSeconds(15); }

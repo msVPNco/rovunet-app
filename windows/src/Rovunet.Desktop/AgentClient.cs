@@ -62,7 +62,17 @@ public sealed class AgentClient(bool probeOnly = false) : IAsyncDisposable
         if (agent != null)
         {
             bool exited = false;
-            try { using var t = new CancellationTokenSource(TimeSpan.FromSeconds(15)); await agent.WaitForExitAsync(t.Token); exited = true; }
+            try {
+                using var t = new CancellationTokenSource(TimeSpan.FromSeconds(probeOnly?3:15));
+                try { await agent.WaitForExitAsync(t.Token).ConfigureAwait(false); }
+                catch(OperationCanceledException) when(probeOnly) {
+                    // This exact child cannot own a system proxy or an OpenVPN session.
+                    // Its private job tears down test engines when the child exits.
+                    if(!agent.HasExited)agent.Kill();
+                    await agent.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(3)).ConfigureAwait(false);
+                }
+                exited = true;
+            }
             catch { /* Never kill an Agent before its proxy recovery. Report incomplete cleanup. */ }
             finally { agent.Dispose(); agent = null; }
             if (!exited) throw new SafeError("RECOVERY_REQUIRED");

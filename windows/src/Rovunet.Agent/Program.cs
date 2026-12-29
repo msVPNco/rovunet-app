@@ -32,9 +32,12 @@ try
     using var pipe = new NamedPipeServerStream(args[1], PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
     using var runtime = new Runtime(probeOnly);
     runtime.UnexpectedExit += () => lifetime.Cancel();
-    string networkEpoch=NetworkEnvironment30.Read();
+    var initialNetwork=NetworkEnvironment30.Capture();
     void NetworkChanged(){
-        try{if(NetworkEnvironment30.Read()!=networkEpoch)lifetime.Cancel();}
+        try{
+            var owned=runtime.OwnedOpenVpnAdapter;
+            if(NetworkEnvironment30.Fingerprint(NetworkEnvironment30.Capture(),owned)!=NetworkEnvironment30.Fingerprint(initialNetwork,owned))lifetime.Cancel();
+        }
         catch{lifetime.Cancel();} // An unreadable physical network fails closed.
     }
     NetworkAddressChangedEventHandler network = (_, _) => NetworkChanged();
