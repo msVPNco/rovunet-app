@@ -1,4 +1,4 @@
-"""Use an isolated Go overlay for OpenVPN. No writes to the shared engine source."""
+"""Use an isolated Go overlay for OpenVPN. Leave the shared engine sources unchanged."""
 import argparse
 import json
 import subprocess
@@ -20,7 +20,11 @@ subprocess.run(git + ["diff", "--exit-code", "--quiet", pin, "--", "transport/op
 
 with tempfile.TemporaryDirectory() as temp:
     root = Path(temp)
-    files = {str(source / "cmd/rovunet-openvpn" / f.name): str(f) for f in native.glob("*.go")}
+    # The Go overlay supplies files, but vet and the test binary chdir to
+    # a real package directory on a clean runner.
+    package = source / "cmd/rovunet-openvpn"
+    package.mkdir(parents=True, exist_ok=True)
+    files = {str(package / f.name): str(f) for f in native.glob("*.go")}
     files[str(source / "adapter/outbound/rovunet_openvpn.go")] = str(native / "overlay/start.go")
     for f in (native / "overlay").glob("identity*.go"):
         files[str(source / "transport/openvpn" / ("rovunet_" + f.name))] = str(f)
