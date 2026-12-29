@@ -23,6 +23,8 @@ public sealed class TunRequest29
     public bool BypassLan{get;set;}=true;
     /// <summary>Pin the TUN adapter's DNS to the tunnel resolver.</summary>
     public bool DnsProtection{get;set;}=true;
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Ipv4DnsOnly{get;set;}
     /// <summary>Allow-list of executable names that use the tunnel; empty means all traffic.</summary>
     public string[] SplitApps{get;set;}=[];
     public override string ToString()=>"NetworkBrokerRequest(redacted)";
@@ -75,6 +77,8 @@ public static class TunPlan29
     public static IPAddress[] ValidateLab(TunRequest29 request)=>ValidateInternal(request,true);
     static IPAddress[] ValidateInternal(TunRequest29 request,bool lab)
     {
+        if(request.Ipv4DnsOnly&&(lab||request.Action!="start"||!request.DnsProtection||request.SplitApps?.Length!=0))
+            throw new SafeError("BROKER_REQUEST_REJECTED");
         // v4 is reserved for NetworkLab. v5 is the installed broker with explicit MTU and pinned peers.
         if(lab ? request.Version is 3 or 5||request.FreeEnginePid!=0||request.ExtraEnginePid!=0||request.SplitApps?.Length!=0||!request.DnsProtection||!request.BypassLan : request.Version==4)
             throw new SafeError("BROKER_REQUEST_REJECTED");
@@ -107,7 +111,9 @@ public static class TunPlan29
     // unavailable". Status ignores the session, so a throwaway one satisfies the
     // contract without claiming ownership of a tunnel.
     public static TunRequest29 Probe()=>new(){Action="status",Session=Guid.NewGuid()};
-    public static string Config(int socksPort,bool enableUdp=false,string[]? splitApps=null,bool dnsProtection=true,int mtu=0)
+    public static bool PreferIpv4(bool v4a,bool v6a,bool v4b,bool v6b)=>(v4a||v4b)&&!v6a&&!v6b;
+
+    public static string Config(int socksPort,bool enableUdp=false,string[]? splitApps=null,bool dnsProtection=true,int mtu=0,bool ipv4DnsOnly=false)
     {
         splitApps??=[];
         if(socksPort is <1024 or >65535)throw new SafeError("BROKER_REQUEST_REJECTED");
@@ -158,6 +164,10 @@ public static class TunPlan29
             ["outbounds"]=outbounds,
             ["routing"]=new JsonObject{["domainStrategy"]="AsIs",["rules"]=rules}
         };
+        // Preserve both adapter families, resolver IPs and tunnel routes. Only the
+        // protected resolver's answer policy changes for this single session.
+        if(ipv4DnsOnly&&dnsProtection&&splitApps.Length==0)
+            config["dns"]!["queryStrategy"]="UseIPv4";
         return config.ToJsonString();
     }
 }

@@ -604,6 +604,19 @@ Test("ssh-pin-scope-uses-real-endpoint",()=>{var p=Importer.Single(ManualProfile
 Test("https-probe-alternatives-stay-https-and-deduplicate",()=>{var targets=HttpsProbePolicy.Targets("https://example.com/",true);Check(targets.Length==3&&targets[0]=="https://example.com/"&&targets.All(t=>new Uri(t).Scheme=="https"));Check(targets.Contains("https://github.com/"));Check(HttpsProbePolicy.Targets("https://example.com/",false).Length==1);});
 Test("https-probe-rejects-credentials-and-plain-http",()=>{Reject(()=>HttpsProbePolicy.Targets("http://example.com/",true),"HTTPS_REQUIRED");Reject(()=>HttpsProbePolicy.Targets("https://fixture:fixture@example.com/",true),"HTTPS_REQUIRED");});
 Test("probe-uncertain-does-not-weaken-changed-key-or-auth",()=>Check(HttpsProbePolicy.Unconfirmed("PROBE_TIMEOUT")&&HttpsProbePolicy.Unconfirmed("SSH_TRUST_REQUIRED")&&!HttpsProbePolicy.Unconfirmed("SSH_KEY_CHANGED")&&!HttpsProbePolicy.Unconfirmed("SSH_AUTH_FAILED")&&!HttpsProbePolicy.Unconfirmed("CORE_START_FAILED")));
+Test("tun28-ipv4-only-requires-working-v4-and-both-v6-failures",()=>{
+    for(int bits=0;bits<16;bits++)
+        Check(TunPlan29.PreferIpv4((bits&1)!=0,(bits&2)!=0,(bits&4)!=0,(bits&8)!=0)==(bits is 1 or 4 or 5));
+});
+Test("tun28-family-choice-only-changes-protected-full-tunnel-dns",()=>{
+    var normal=JsonNode.Parse(TunPlan29.Config(10808))!;
+    var fallback=JsonNode.Parse(TunPlan29.Config(10808,ipv4DnsOnly:true))!;
+    Check(fallback["dns"]!["queryStrategy"]!.GetValue<string>()=="UseIPv4");
+    fallback["dns"]!.AsObject().Remove("queryStrategy");
+    Check(JsonNode.DeepEquals(normal,fallback));
+    Check(TunPlan29.Config(10808,dnsProtection:false,ipv4DnsOnly:true)==TunPlan29.Config(10808,dnsProtection:false));
+    Check(TunPlan29.Config(10808,splitApps:["app.exe"],ipv4DnsOnly:true)==TunPlan29.Config(10808,splitApps:["app.exe"]));
+});
 Test("tun25-encrypted-first-lookup-leaves-fallback-budget",()=>{
     Check(HttpsProbePolicy.TunAttemptBudget(18000,4,true)==9000);
     Check(HttpsProbePolicy.TunAttemptBudget(9000,3,false)==3000);

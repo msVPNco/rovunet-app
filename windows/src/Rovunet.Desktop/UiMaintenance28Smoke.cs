@@ -54,7 +54,7 @@ public sealed partial class MainWindow
             checks["mahsa_non_json_rejected"]=Reject(()=>MahsaFeed28.Decode(Encrypt("not JSON")),"MAHSA_DECODE_FAILED");
             checks["mahsa_duplicate_critical_json_key_rejected"]=Reject(()=>MahsaFeed28.Decode(Encrypt("{\"mci\":[],\"mci\":[],\"mtn\":[]}")),"MAHSA_DECODE_FAILED");
             checks["mahsa_empty_feed_rejected"]=Reject(()=>MahsaFeed28.Decode(Encrypt("{\"mci\":[],\"mtn\":[]}")),"NO_SUPPORTED_IMPORT");
-            checks["public_presets_only_mahsa_and_anonymous"]=PublicFeed.Presets.Select(p=>p.Key).SequenceEqual(new[]{"mahsa","anonymous"});
+            checks["public_presets_only_mahsa_and_anonymous"]=PublicFeed.Presets.Select(p=>p.Key).SequenceEqual(RovunetFreeCatalog.Enabled?new[]{"mahsa","anonymous","rovunet"}:new[]{"mahsa","anonymous"});
 
             string oldUrl="https://raw.githubusercontent.com/hiddify/hiddify-app/refs/heads/main/test.configs/mahsa",source=Importer.Fingerprint(oldUrl);
             var kept=P(a,source);string keptId=kept.Id;var old=P(removed,source);var manual=P("socks5://127.0.0.1:12#Manual");var unrelated=P("socks5://127.0.0.1:13#Other","other");
@@ -70,7 +70,11 @@ public sealed partial class MainWindow
             foreach(string failure in new[]{"network","decode","empty","invalid-config","mixed-invalid-config","mixed-tls","native-validation","cancel","save"}){
                 storeSaveFixture28=failure=="save"?()=>throw new SafeError("PRIVATE_STORE_FAILED"):null;
                 subscriptionFetchFixture28=(uri,stop,port)=>failure is "network" or "cancel"?Task.FromException<SubscriptionClient.Payload>(new SafeError(failure=="cancel"?"CANCELLED":"FETCH_FAILED")):Task.FromResult(new SubscriptionClient.Payload(failure switch{"decode"=>"invalid base64","empty"=>Encrypt("{\"mci\":[],\"mtn\":[]}"),"invalid-config"=>Cipher("unsupported://bad","unsupported://also-bad"),"mixed-invalid-config"=>Cipher(a,"unsupported://bad"),"mixed-tls"=>Cipher(a,"trojan://fixture@server.example.invalid:443?allowInsecure=1#Unsafe"),"native-validation"=>Cipher("rovunet://broken",a),_=>Cipher(b,"socks5://127.0.0.1:14#Replacement")},null,""));
-                await UpdateCollection20(source);checks["failed_"+failure+"_keeps_complete_old_subscription"]=Snapshot()==baseline;checks["failed_"+failure+"_notice_has_current_validation_colour"]=notice.Foreground==(failure=="cancel"?Muted:failure is "mixed-invalid-config" or "mixed-tls" or "native-validation"?Amber:Red);storeSaveFixture28=null;
+                await UpdateCollection20(source);
+                if(failure is "mixed-invalid-config" or "mixed-tls" or "native-validation"){
+                    checks[failure+"_only_valid_snapshot_rows"]=data.Profiles.Where(p=>p.SourceId==source).Select(p=>p.Raw).SequenceEqual(new[]{a})&&data.Profiles.Contains(manual)&&data.Profiles.Contains(unrelated);
+                    baseline=Snapshot();
+                }else checks["failed_"+failure+"_keeps_complete_old_subscription"]=Snapshot()==baseline;checks["failed_"+failure+"_notice_has_current_validation_colour"]=notice.Foreground==(failure=="cancel"?Muted:failure is "mixed-invalid-config" or "mixed-tls" or "native-validation"?Amber:Red);storeSaveFixture28=null;
                 if(failure=="mixed-tls")checks["partial_mahsa_validation_shows_the_rejection_reason"]=notice.Text.Contains(L.Text("TLS_UNVERIFIED"));
             }
             int removedSourceRequests=0;data.Subscriptions.Add(new(){Id="removed-source",Url="https://raw.githubusercontent.com/patterniha/Free-Configs/refs/heads/main/configs.txt",Name="Old stored source"});
@@ -105,7 +109,7 @@ public sealed partial class MainWindow
                 if(new FileInfo(samplePath).Length>Importer.MaxBytes)throw new SafeError("IMPORT_TOO_LARGE");var links=MahsaFeed28.Decode(File.ReadAllText(samplePath));var preview=PublicFeed.Preview(string.Join('\n',links),true);
                 checks["owner_sample_decodes_and_has_usable_profiles"]=links.Length>0&&preview.Profiles.Count>0;
                 bool canApply=true;try{PublicFeed.ValidateForApply(PublicFeed.MahsaUrl,preview);}catch(SafeError e)when(e.Code=="MAHSA_VALIDATION_FAILED"){canApply=false;}
-                checks["owner_sample_partial_validation_never_replaces_saved_collection"]=canApply==!preview.Skipped.Values.Any(count=>count>0);
+                checks["owner_sample_accepts_compatible_snapshot"]=canApply&&preview.Profiles.Count>0;
                 File.WriteAllText(Path.Combine(folder,"owner-sample-redacted.json"),JsonSerializer.Serialize(new{decoded=links.Length,accepted=preview.Profiles.Count,skipped=preview.Skipped,automaticReplacementAllowed=canApply,containsRawLinks=false,connectionTested=false}));
             }
         }catch(Exception ex){checks["exception_"+ex.GetType().Name]=false;error=ex is SafeError safe?safe.Code:ex.GetType().Name;File.WriteAllText(report+".error",ex.ToString());}

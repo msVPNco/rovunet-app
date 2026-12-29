@@ -60,6 +60,15 @@ public sealed partial class MainWindow
             Http((request,_)=>Task.FromResult(Response(request.RequestUri!.AbsoluteUri==PublicFeed.MahsaUrl?HttpStatusCode.BadGateway:HttpStatusCode.OK,cipher)));await UpdateCollection20(source);
             checks["successful_api_update_replaces_only_mahsa"]=data.Profiles.Count(p=>p.SourceId==source)==2&&!data.Profiles.Any(p=>p.Raw==old)&&data.Profiles.Contains(manual)&&data.Profiles.Contains(other)&&data.Subscriptions.Count==2&&data.Subscriptions.Single(s=>s.Id==source).Name=="Owner Mahsa";
             checks["legacy_hiddify_address_is_never_requested"]=requested.SequenceEqual(new[]{PublicFeed.MahsaUrl,PublicFeed.MahsaApi32});
+            var alias=Importer.Single(old);alias.SourceId="legacy-alias";alias.CollectionId="sub:legacy-alias";
+            data.Profiles.Add(alias);data.Subscriptions.Add(new(){Id=alias.SourceId,Url="https://github.com/mahsanet/MahsaFreeConfig/blob/main/app/sub.txt",Name="Legacy"});
+            data.SelectedId=alias.Id;data.PinnedProfileIds.Add(alias.Id);
+            Http((_,_)=>Task.FromResult(Response(HttpStatusCode.OK,Cipher(second,"future-protocol://ignored"))));
+            await UpdateCollection20(source);
+            checks["partial_refresh_retires_stale_rows_and_aliases"]=data.Subscriptions.Count==2&&data.Profiles.Count==3&&data.Profiles.Single(p=>p.SourceId==source).Raw==second&&data.SelectedId==""&&!data.PinnedProfileIds.Contains(alias.Id)&&data.Profiles.Contains(manual)&&data.Profiles.Contains(other);
+            await UpdateCollection20(source);
+            checks["second_refresh_does_not_accumulate"]=data.Profiles.Count==3&&data.Profiles.Single(p=>p.SourceId==source).Raw==second;
+            Http((_,_)=>Task.FromResult(Response(HttpStatusCode.OK,Cipher(first,"future-protocol://ignored"))));
             before=Snapshot();beforeSaves=saves;storeSaveFixture28=()=>throw new SafeError("PRIVATE_STORE_FAILED");await UpdateCollection20(source);
             checks["save_failure_rolls_back_semantic_data"]=Snapshot()==before;storeSaveFixture28=()=>saves++;
             await StartHtml29();Activate();html29!.Focus();

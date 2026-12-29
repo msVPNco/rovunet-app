@@ -427,7 +427,11 @@ public sealed partial class MainWindow : Window
                     FreeCatalogCheckpoint.RequireFresh(data.OfficialFreeCheckpoint,previewFreeCheckpoint);
                     existing??=data.Subscriptions.FirstOrDefault(x=>ManagedSource28(x)?.Key=="rovunet");
                 }
-                if(existing!=null&&!PublicFeed.IsPartial(previewBatch28)){
+                if(PublicFeed.Resolve(uri.AbsoluteUri) is {} preset)
+                    existing??=data.Subscriptions.FirstOrDefault(x=>ManagedSource28(x)?.Key==preset.Key);
+                if(!official||previewBatch28.Total!=0)PublicFeed.ValidateForApply(uri.AbsoluteUri,previewBatch28);
+                if(existing!=null){
+                    if(!PublicFeed.IsKnown(uri.AbsoluteUri)&&PublicFeed.IsPartial(previewBatch28))throw new SafeError("INVALID_IMPORT");
                     await PrepareManagedReplacement(existing,previewBatch28.Profiles,official);
                     if(!data.Subscriptions.Contains(existing))throw new SafeError("CANCELLED");
                 }

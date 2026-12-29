@@ -74,15 +74,19 @@ public sealed partial class MainWindow
             foreach(string mode in new[]{"manual","failover","smart"})foreach(bool failed in new[]{false,true})foreach(long? current in new long?[]{null,0,1000,long.MaxValue})foreach(long candidate in new[]{0L,500,501,long.MaxValue}){
                 bool expected=mode!="manual"&&candidate>0&&(failed||mode=="smart"&&current>0&&candidate<=current.Value/2);checks[$"policy_{mode}_{failed}_{current}_{candidate}"]=RouteSelection28.ShouldReplace(mode,failed,current,candidate)==expected;
             }
-            // Public sources tolerate unknown rows without destructive replacement.
+            // Compatible rows replace only the refreshed public collection.
             SetState(new());activeProfile=null;connectionAttempt28=null;routingProbeFixture28=null;
             string mahsa=PublicFeed.MahsaUrl;var old=Importer.Single("socks5://127.0.0.1:19201#Old");old.SourceId="mahsa-fixture";old.ItemId=Importer.Fingerprint(old.Raw);old.CollectionId="sub:mahsa-fixture";old.CollectionName="Saved Mahsa";
             var manual=Importer.Single("socks5://127.0.0.1:19202#Manual");data.Profiles=[old,manual];data.Subscriptions=[new(){Id=old.SourceId,Url=mahsa,Name="Saved Mahsa",PublicSource="mahsa"}];data.SelectedId=old.Id;
-            string baseline=JsonSerializer.Serialize(new[]{old,manual});string fresh="socks5://127.0.0.1:19203#Fresh";
+            string baseline=JsonSerializer.Serialize(manual);string fresh="socks5://127.0.0.1:19203#Fresh";
             var partial=PublicFeed.Preview(fresh+"\nfuturevpn://example.invalid/unsupported\nrovunet://bad-envelope",true);
             checks["future_native_and_standard_rows_do_not_break_usable_feed"]=partial.Profiles.Count==1&&partial.Skipped.Values.Sum()==2;
             int added=CommitPublicBatch28(new Uri(mahsa),partial,"ignored",old.SourceId);
-            checks["partial_update_adds_valid_and_preserves_previous_bytes"]=added==1&&data.Profiles.Count==3&&JsonSerializer.Serialize(data.Profiles.Take(2))==baseline&&data.SelectedId==old.Id;
+            checks["partial_snapshot_retires_old_preserves_manual"]=added==1&&data.Profiles.Count==2&&data.Profiles.Single(p=>p.SourceId==old.SourceId).Raw==fresh&&JsonSerializer.Serialize(manual)==baseline&&data.Profiles.Contains(manual)&&data.SelectedId=="";
+            bool emptyRejected=false;
+            try{CommitPublicBatch28(new Uri(mahsa),PublicFeed.Preview("unsupported://bad",true),"",old.SourceId);}
+            catch(SafeError e){emptyRejected=e.Code=="NO_SUPPORTED_IMPORT";}
+            checks["zero_usable_keeps_last_snapshot"]=emptyRejected&&data.Profiles.Count==2&&data.Profiles.Any(p=>p.Raw==fresh);
             string full=JsonSerializer.Serialize(data.Profiles);var another=PublicFeed.Preview("socks5://127.0.0.1:19204#Another\nnewtransport://fixture",true);storeSaveFixture28=()=>throw new IOException("synthetic save failure");bool rejected=false;try{CommitPublicBatch28(new Uri(mahsa),another,"",old.SourceId);}catch(IOException){rejected=true;}checks["partial_save_failure_rolls_back"]=rejected&&JsonSerializer.Serialize(data.Profiles)==full;storeSaveFixture28=()=>{};
             var sameManual=PublicFeed.Preview(manual.Raw+"\nnewtransport://fixture",true);CommitPublicBatch28(new Uri(mahsa),sameManual,"",old.SourceId);checks["manual_identity_not_taken_over"]=data.Profiles.Contains(manual)&&manual.SourceId==""&&data.Profiles.Select(p=>p.Id).Distinct().Count()==data.Profiles.Count;
             var clean=PublicFeed.Preview(fresh,true);CommitPublicBatch28(new Uri(mahsa),clean,"Saved Mahsa",old.SourceId);checks["fully_valid_refresh_replaces_only_its_collection"]=data.Profiles.Count==2&&data.Profiles.Contains(manual)&&data.Profiles.Any(p=>p.SourceId==old.SourceId&&p.Raw==fresh);

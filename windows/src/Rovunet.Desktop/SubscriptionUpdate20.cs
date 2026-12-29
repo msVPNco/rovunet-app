@@ -243,9 +243,10 @@ public sealed partial class MainWindow
             stop.ThrowIfCancellationRequested();
             if(!data.Subscriptions.Contains(sub))throw new SafeError("CANCELLED");
             if(!publicFeed&&PublicFeed.IsPartial(batch))throw new SafeError("INVALID_IMPORT");
-            if(!PublicFeed.IsPartial(batch)){
+            {
                 var official=ManagedSource28(sub)?.Key=="rovunet";
                 if(official)FreeCatalogCheckpoint.RequireFresh(data.OfficialFreeCheckpoint,payload.OfficialFreeCheckpoint);
+                if(!official||batch.Total!=0)PublicFeed.ValidateForApply(uri.AbsoluteUri,batch);
                 if(batch.Profiles.Count>0||official&&batch.Total==0)
                     await PrepareManagedReplacement(sub,batch.Profiles,official);
                 if(!data.Subscriptions.Contains(sub))throw new SafeError("CANCELLED");
@@ -261,7 +262,6 @@ public sealed partial class MainWindow
                 subscriptionOutcomes30[source]=new("PUBLIC_PARTIAL_ADDED",DateTimeOffset.UtcNow,added,batch.Skipped.Values.Sum());
                 Notify(string.Format(L.Text("PUBLIC_PARTIAL_ADDED"),added,batch.Skipped.Values.Sum())+" · "+ImportSummary(batch),Amber);
             }else{
-                PublicFeed.ValidateForApply(uri.AbsoluteUri,batch);
                 CommitSubscription20(uri,batch.Profiles,sub.Name,sub.Id,payload.OfficialFreeCheckpoint,rebuild:false);
                 rebuild=true;
                 subscriptionOutcomes30[source]=new("SUBSCRIPTION_UPDATED",DateTimeOffset.UtcNow);

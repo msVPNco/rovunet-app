@@ -10,7 +10,17 @@ public sealed partial class MainWindow
     {
         if(string.IsNullOrWhiteSpace(source))throw new SafeError("INVALID_IMPORT");
         var owners=new HashSet<string>(StringComparer.Ordinal){source};
-        if(!official)return owners;
+        if(!official){
+            // Only verified built-in aliases may be coalesced. A matching title
+            // or copied link in a manual collection never establishes ownership.
+            var saved=data.Subscriptions.FirstOrDefault(s=>s.Id==source);
+            if(saved!=null&&PublicFeed.Resolve(saved.Url) is {Key:"mahsa" or "anonymous"} preset
+                &&ManagedSource28(saved)?.Key==preset.Key)
+                foreach(var sub in data.Subscriptions)
+                    if(sub.Id.Length!=0&&PublicFeed.Resolve(sub.Url)?.Key==preset.Key&&ManagedSource28(sub)?.Key==preset.Key)
+                        owners.Add(sub.Id);
+            return owners;
+        }
         // Never coalesce by display name, country, host or identical link.
         // Old and current official URLs both resolve through the pinned source.
         foreach(var s in data.Subscriptions)

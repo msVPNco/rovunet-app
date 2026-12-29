@@ -50,12 +50,10 @@ public static class PublicFeed
 
     public static string NameFor(string url) => Resolve(url)?.DisplayName??"";
 
-    // The owner requires complete Mahsa validation before replacing its saved
-    // collection. A compatible preview may report independent rejected rows,
-    // but those rows must never silently turn into a destructive partial update.
     public static void ValidateForApply(string url,CompatibleImport batch)
     {
-        if(Resolve(url)?.Key=="mahsa"&&batch.Skipped.Values.Any(count=>count>0))throw new SafeError("MAHSA_VALIDATION_FAILED");
+        if(Resolve(url)?.Key=="rovunet"&&IsPartial(batch))throw new SafeError("INVALID_IMPORT");
+        if(batch.Profiles.Count==0)throw new SafeError("NO_SUPPORTED_IMPORT");
     }
 
     public static async Task<SubscriptionClient.Payload> Fetch(string url, CancellationToken cancellation = default, int proxyPort = 0, FreeCatalogCheckpoint? previous = null)

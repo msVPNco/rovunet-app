@@ -51,6 +51,32 @@ public sealed class SmartTun26
         return r;
     }
 
+    bool ipv4DnsOnly;
+    // A SOCKS CONNECT success alone is not a working IPv6 connection. Check
+    // real TLS via this profile, before Windows routes change. No OS resolver,
+    // cookies, redirects or direct fallback. A failed check cannot veto Start.
+    static async Task<bool> PreferIpv4(int port,CancellationToken stop)
+    {
+        using var limit=CancellationTokenSource.CreateLinkedTokenSource(stop);
+        limit.CancelAfter(TimeSpan.FromSeconds(4));
+        using var http=new HttpClient(new SocketsHttpHandler{
+            UseProxy=true,Proxy=new WebProxy("socks5://127.0.0.1:"+port),
+            AllowAutoRedirect=false,UseCookies=false});
+        async Task<bool> Reach(string address)
+        {
+            try{
+                using var msg=new HttpRequestMessage(HttpMethod.Head,"https://"+address+"/dns-query");
+                using var response=await http.SendAsync(msg,HttpCompletionOption.ResponseHeadersRead,limit.Token).ConfigureAwait(false);
+                // Even HTTP 405 requires a validated TLS connection.
+                return true;
+            }catch(Exception e)when(e is HttpRequestException or OperationCanceledException or IOException){return false;}
+        }
+        var results=await Task.WhenAll(Reach("1.1.1.1"),Reach("[2606:4700:4700::1111]"),
+            Reach("8.8.8.8"),Reach("[2001:4860:4860::8888]")).ConfigureAwait(false);
+        stop.ThrowIfCancellationRequested();
+        return TunPlan29.PreferIpv4(results[0],results[1],results[2],results[3]);
+    }
+
     static (int V4,int V6) Actual(){
         var nic=NetworkInterface.GetAllNetworkInterfaces().SingleOrDefault(n=>n.OperationalStatus==OperationalStatus.Up&&
             Guid.TryParse(n.Id,out var id)&&id==TunPlan29.AdapterGuid);
@@ -64,7 +90,12 @@ public sealed class SmartTun26
         bool full=settings.SplitTunnelApps.Count==0;
         bool adaptive=full&&!settings.TunKillSwitch&&settings.DnsLeakProtection&&upstream.FreeEnginePid==0&&peers.Length>0;
         var target=settings.LatencyUrl;var fallback=settings.ProbeFallbacks;bool udp=settings.TunUdp;
-        if(full)Before=await CheckSocks(upstream.SocksPort,target,fallback,stop).ConfigureAwait(false);
+        if(full){
+            var before=CheckSocks(upstream.SocksPort,target,fallback,stop);
+            var family=settings.DnsLeakProtection?PreferIpv4(upstream.SocksPort,stop):Task.FromResult(false);
+            await Task.WhenAll(before,family).ConfigureAwait(false);
+            Before=await before;ipv4DnsOnly=await family;
+        }
         bool donation=!string.IsNullOrEmpty(profile.FreeDonation);
         // Keep manual paths independent of historic ping. For a managed Free
         // path with default checks, don't capture Windows if both fresh checks fail.
@@ -86,7 +117,7 @@ public sealed class SmartTun26
             stop.ThrowIfCancellationRequested();
             int mtu=choices[i];
             var session=await NetworkTunClient.Start(upstream.SocksPort,peers,settings.TunKillSwitch,udp,stop,
-                settings.SplitTunnelApps,settings.BypassLan,settings.DnsLeakProtection,upstream.ExtraEnginePid,upstream.FreeEnginePid,mtu).ConfigureAwait(false);
+                settings.SplitTunnelApps,settings.BypassLan,settings.DnsLeakProtection,upstream.ExtraEnginePid,upstream.FreeEnginePid,mtu,ipv4DnsOnly).ConfigureAwait(false);
             bool retain=false;
             try{
                 if(!session.IsActive)throw new SafeError("TUN_START_FAILED");
@@ -125,7 +156,7 @@ public sealed class SmartTun26
     {
         try{
             PrivateStore.Save("last-tun-check.dpapi",new{
-                utc=DateTimeOffset.UtcNow,phase,Remembered,Chosen,Saved,
+                utc=DateTimeOffset.UtcNow,phase,Remembered,Chosen,Saved,ipv4DnsOnly,
                 socks=Before==null?null:new{Before.Verified,Before.ProbeHttpStatus,Before.ProbeTargetsTried,Before.ProbeRoundElapsedMs,Before.ProbeFallbackUsed,Before.Error},
                 trials=Trials.ToArray()
             });
