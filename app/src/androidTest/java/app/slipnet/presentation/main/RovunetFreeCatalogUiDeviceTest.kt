@@ -1,8 +1,11 @@
 package app.slipnet.presentation.main
 
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.isDisplayed
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -19,6 +22,7 @@ import org.junit.Test
 class RovunetFreeCatalogUiDeviceTest {
     @get:Rule val compose = createComposeRule()
 
+    @OptIn(ExperimentalTestApi::class)
     @Test fun dedicatedCardOpensTrustedCatalogSetup() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val db = Room.inMemoryDatabaseBuilder(context, SlipNetDatabase::class.java).build()
@@ -28,14 +32,15 @@ class RovunetFreeCatalogUiDeviceTest {
                 FreeConnectionsSheet(repo, onTor = {}, onImport = {}, onDismiss = {})
             } }
             val card = compose.onNodeWithTag("free-rovunet")
-            compose.waitUntil(12_000) { card.isDisplayed() }
+            compose.waitUntilExactlyOneExists(hasTestTag("free-rovunet"), 12_000)
             card.performScrollTo().assertIsDisplayed().performClick()
-            val manual = compose.onNodeWithTag("rovunet-free-manual")
-            compose.waitUntil(12_000) { manual.isDisplayed() }
-            compose.onNodeWithTag("rovunet-free-quick").assertIsDisplayed()
-            manual.performScrollTo().assertIsDisplayed().performClick()
+            val manual = hasTestTag("rovunet-free-manual") and hasAnyAncestor(isDialog())
+            compose.waitUntilExactlyOneExists(manual, 12_000)
+            compose.onNode(hasTestTag("rovunet-free-quick") and hasAnyAncestor(isDialog()))
+                .performScrollTo().assertIsDisplayed()
+            compose.onNode(manual).performScrollTo().assertIsDisplayed().performClick()
             compose.waitForIdle()
-            val fields = compose.onAllNodes(hasSetTextAction())
+            val fields = compose.onAllNodes(hasSetTextAction() and hasAnyAncestor(isDialog()))
             compose.waitUntil(12_000) { fields.fetchSemanticsNodes().size >= 2 }
             fields[0].assertIsDisplayed()
             fields[1].assertIsDisplayed()

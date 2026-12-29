@@ -26,10 +26,6 @@ internal fun FreeConnectionsSheet(repository: SubscriptionRepository, onTor: () 
     var showPublic by remember { mutableStateOf(false) }
     var showRovunet by remember { mutableStateOf(false) }
     var provider by remember { mutableStateOf<PublicProviders.Provider?>(null) }
-    if (showRovunet) {
-        RovunetFreeDialog(repository, onDismiss = { showRovunet = false }, onImported = onDismiss)
-        return
-    }
     ModalBottomSheet(onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -49,6 +45,8 @@ internal fun FreeConnectionsSheet(repository: SubscriptionRepository, onTor: () 
             Spacer(Modifier.height(18.dp))
         }
     }
+    // Keep the sheet window and its scroll position while the dialog takes focus.
+    if (showRovunet) RovunetFreeDialog(repository, onDismiss = { showRovunet = false }, onImported = onDismiss)
     if (showPublic) PublicSourceDialog(repository, provider = provider, onDismiss = { showPublic = false }, onImported = onDismiss)
 }
 

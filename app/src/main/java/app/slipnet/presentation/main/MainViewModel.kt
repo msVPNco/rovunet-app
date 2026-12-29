@@ -504,9 +504,10 @@ class MainViewModel @Inject constructor(
     }
 
     fun dismissFirstLaunchAbout() {
-        _uiState.value = _uiState.value.copy(showFirstLaunchAbout = false)
         viewModelScope.launch {
+            // Finish persisting before the dialog disappears and the window can be recreated.
             preferencesDataStore.setFirstLaunchDone()
+            _uiState.value = _uiState.value.copy(showFirstLaunchAbout = false)
         }
     }
 

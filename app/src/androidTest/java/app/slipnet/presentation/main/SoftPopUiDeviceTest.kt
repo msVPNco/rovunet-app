@@ -15,6 +15,7 @@ import app.slipnet.presentation.MainActivity
 import com.google.gson.Gson
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -39,6 +40,7 @@ class SoftPopUiDeviceTest {
         }
     }
 
+    @OptIn(ExperimentalTestApi::class)
     @Test fun realHomeKeepsComfortableHeaderAcrossRtlAndThemes() = runBlocking {
         val inst = InstrumentationRegistry.getInstrumentation()
         val context = inst.targetContext
@@ -62,10 +64,12 @@ class SoftPopUiDeviceTest {
                 ActivityScenario.launch(MainActivity::class.java).use { screen ->
                     var start = ""
                     screen.onActivity { start = it.getString(app.slipnet.R.string.rv_get_started_983f31) }
-                    compose.waitUntil(15000) { compose.onAllNodesWithText(start).fetchSemanticsNodes().isNotEmpty() }
-                    compose.onNodeWithText(start).assertIsDisplayed().performClick()
+                    val getStarted = hasText(start) and hasAnyAncestor(isDialog())
+                    compose.waitUntilExactlyOneExists(getStarted, 15_000)
+                    compose.onNode(getStarted).assertIsDisplayed().performClick()
+                    assertEquals("Get Started must persist onboarding before leaving the activity", true,
+                        withTimeoutOrNull(15_000) { prefs.firstLaunchDone.first { it } })
                     compose.waitUntil(15000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
-                    kotlinx.coroutines.withTimeout(15000) { prefs.firstLaunchDone.first { it } }
                 }
                 inst.waitForIdleSync()
             }
