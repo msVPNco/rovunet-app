@@ -71,12 +71,12 @@ public sealed partial class Runtime
         try
         {
             using var startup=CancellationTokenSource.CreateLinkedTokenSource(ct);
-            startup.CancelAfter(TimeSpan.FromSeconds(12));
+            startup.CancelAfter(TimeSpan.FromSeconds(20));
             vpnPipe=new(".",@"openvpn\service",System.IO.Pipes.PipeDirection.InOut,System.IO.Pipes.PipeOptions.Asynchronous,System.Security.Principal.TokenImpersonationLevel.Impersonation);
             await vpnPipe.ConnectAsync(5000,startup.Token);
             PipePeer28.RequireServer(vpnPipe.SafePipeHandle,pid);
             vpnPipe.ReadMode=System.IO.Pipes.PipeTransmissionMode.Message;
-            ephemeral=new EphemeralConfig(profile.OvpnConfig.Trim()+"\nauth-nocache\nconnect-timeout 25\nconnect-retry-max 1\nblock-outside-dns\n");
+            ephemeral=new EphemeralConfig(profile.OvpnConfig.Trim()+"\nauth-nocache\nconnect-timeout 25\nconnect-retry-max 1\nblock-outside-dns\nmanagement-signal\nremap-usr1 SIGTERM\n");
             var options=$"--config \"{Path.GetFileName(ephemeral.Path)}\" --management 127.0.0.1 {port} stdin --management-query-passwords --management-hold";
             var message=System.Text.Encoding.Unicode.GetBytes($"{Path.GetDirectoryName(ephemeral.Path)}\0{options}\0{password}\n\0");
             try{await vpnPipe.WriteAsync(message,startup.Token);}finally{CryptographicOperations.ZeroMemory(message);}
@@ -88,12 +88,12 @@ public sealed partial class Runtime
             var engine=Process.GetProcessById(child);
             if(!exe.Equals(engine.MainModule?.FileName,StringComparison.OrdinalIgnoreCase)){engine.Dispose();throw new SafeError("ENGINE_HASH_MISMATCH");}
             openvpn=engine;
-            job=new ProcessJob();
-            job.Assign(openvpn);
+            // The Interactive Service grants query/terminate, not job assignment.
+            // A lost management socket signals termination via remap-usr1.
             management = await OpenVpnManagement.Attach(port, password, ct);
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            deadline.CancelAfter(TimeSpan.FromSeconds(50));
-            await management.WaitFor("CONNECTED", () => openvpn is { HasExited: false }, TimeSpan.FromSeconds(50), deadline.Token);
+            deadline.CancelAfter(TimeSpan.FromSeconds(39));
+            await management.WaitFor("CONNECTED", () => openvpn is { HasExited: false }, TimeSpan.FromSeconds(39), deadline.Token);
             // The engine has parsed the document; the copy on disk is no longer needed.
             ephemeral.Dispose(); ephemeral = null;
             openvpn.EnableRaisingEvents = true; openvpn.Exited += OnCoreExit;

@@ -334,7 +334,7 @@ public sealed partial class Runtime(bool probeOnly = false) : IDisposable
             }
             if (naive != null) { try { if (!naive.HasExited) { naive.Kill(true); naive.WaitForExit(2000); } } catch { } naive.Dispose(); naive = null; }
             if (slip != null) { try { if (!slip.HasExited) { slip.Kill(true); slip.WaitForExit(2000); } } catch { } slip.Dispose(); slip = null; }
-            if (openvpn != null) { try { if (!openvpn.WaitForExit(5000)) { openvpn.Kill(true); openvpn.WaitForExit(2000); } } catch { } openvpn.Dispose(); openvpn = null; }
+            if (openvpn != null) { try { if (!openvpn.WaitForExit(5000)) { openvpn.Kill(); openvpn.WaitForExit(2000); } } catch { } openvpn.Dispose(); openvpn = null; }
             management?.Dispose(); management = null;
             vpnPipe?.Dispose(); vpnPipe = null;
             slipLogs?.Dispose(); slipLogs=null; ephemeral?.Dispose(); ephemeral = null;
