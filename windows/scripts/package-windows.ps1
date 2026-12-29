@@ -13,7 +13,8 @@ param(
   # are read from the owner's local secrets file at build time and never enter
   # the repository or the source archive.
   [switch]$PublicFree,
-  [string]$FreeSecretsPath = $env:ROVUNET_FREE_CLIENT_TRUST_PATH
+  [string]$FreeSecretsPath = $env:ROVUNET_FREE_CLIENT_TRUST_PATH,
+  [string]$OpenVpnMsi
 )
 $ErrorActionPreference = 'Stop'
 $sourceRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
@@ -228,7 +229,19 @@ try {
   Copy-Item -LiteralPath 'LICENSE','NOTICE.md' -Destination $stage
   Set-Content -LiteralPath (Join-Path $stage 'review-install.marker') -Value 'Rovunet-Windows' -NoNewline
   Copy-Item -LiteralPath (Join-Path $outputRoot 'SOURCE-SHA256.json') -Destination $stage
-  $provenance = @{ version=$packageVersion; platform='windows-x64'; source_fingerprint=$commit; source_origin='Local review, SHA256 tree prefix'; source_baseline='0.2.5-preview.20 installed source manifest'; upstream_release='windows-v0.2.5-preview.20'; free_engine_release='CluvexStudio/Aether/v2.5.0'; free_engine_archive_sha256='5e1200abf0c4ad0ed26677d4af8622b08aa4adb8005abd9bd28ed1e03102ed0e'; html_sdk='Microsoft.Web.WebView2/1.0.4314.35'; webview_bootstrapper_sha256='cf2f2445fef0c5c14e372045f84998771eeb8bb01d59be4afd00692fa160082e'; udp_handshake_quick_test_accepted=$false; udp_handshake_scope='authenticated loopback peers and separate quick measurements; not all provider paths or TUN acceptance'; handshake_sha256='6bbc096a48a349de766d8ac5d84877d3981fe919649ca0b832acff33889b1b1a'; source_manifest_sha256=(Get-FileHash (Join-Path $outputRoot 'SOURCE-SHA256.json')).Hash.ToLowerInvariant(); signed=$false; published=$false; rebuilt_native_engines=@(); trust_sha256=$trustPin.sha256; trust_source=$trustPin.source; baseline_rebuilt_native_engines=@('rovunet-handshake.exe'); handshake_baseline_version='0.1.4-preview.4/HANDSHAKE30'; mihomo_backport='6780eeeb27c7eda5e79a6310a4f7f91ba7cb725d'; tor_manifest_sha256='46ba15e787d7734923a6eb764268d9c4933e173d008e6bb43bfe1d3cb6ffe414'; amnezia_source_pin='3f27ef39f8c96bbfbc8b0b9bb10f5c9ef60149d8'; reused_pinned_engines=@('rovunet-trust.exe','rovunet-handshake.exe','rovunet-awg.exe','rovunet-extra.exe','rovunet-transports.exe','xray.exe','naive.exe','slipstream-client.exe'); native_engine_baseline_version='0.1.2-preview.5/review4'; native_engine_baseline_go_version='go1.27.3 windows/amd64'; sdk=(& $Dotnet --version); compiler_sha256=(Get-FileHash $MakeNsis).Hash }
+  $openVpnUrl = 'https://swupdate.openvpn.org/community/releases/OpenVPN-2.7.10-I001-amd64.msi'
+  $openVpnHash = '77B20C83628280422CA04D8979FF61E5871592283231B258EEC63AFD1E8F3BC3'
+  $openVpnInput = Join-Path $outputRoot 'OpenVPN-2.7.10-I001-amd64.msi'
+  if ($OpenVpnMsi) {
+    Copy-Item -LiteralPath ([IO.Path]::GetFullPath($OpenVpnMsi)) -Destination $openVpnInput
+  } else {
+    Invoke-WebRequest -Uri $openVpnUrl -OutFile $openVpnInput
+  }
+  if ((Get-FileHash -LiteralPath $openVpnInput).Hash -cne $openVpnHash -or
+      (Get-AuthenticodeSignature -LiteralPath $openVpnInput).Status -ne 'Valid') {
+    throw 'The packaged OpenVPN MSI failed the SHA-256 or Authenticode check.'
+  }
+  $provenance = @{ openvpn_installer = @{ url=$openVpnUrl; sha256=$openVpnHash.ToLowerInvariant(); source="https://openvpn.net/community/" }; version=$packageVersion; platform='windows-x64'; source_fingerprint=$commit; source_origin='Local review, SHA256 tree prefix'; source_baseline='0.2.5-preview.20 installed source manifest'; upstream_release='windows-v0.2.5-preview.20'; free_engine_release='CluvexStudio/Aether/v2.5.0'; free_engine_archive_sha256='5e1200abf0c4ad0ed26677d4af8622b08aa4adb8005abd9bd28ed1e03102ed0e'; html_sdk='Microsoft.Web.WebView2/1.0.4314.35'; webview_bootstrapper_sha256='cf2f2445fef0c5c14e372045f84998771eeb8bb01d59be4afd00692fa160082e'; udp_handshake_quick_test_accepted=$false; udp_handshake_scope='authenticated loopback peers and separate quick measurements; not all provider paths or TUN acceptance'; handshake_sha256='6bbc096a48a349de766d8ac5d84877d3981fe919649ca0b832acff33889b1b1a'; source_manifest_sha256=(Get-FileHash (Join-Path $outputRoot 'SOURCE-SHA256.json')).Hash.ToLowerInvariant(); signed=$false; published=$false; rebuilt_native_engines=@(); trust_sha256=$trustPin.sha256; trust_source=$trustPin.source; baseline_rebuilt_native_engines=@('rovunet-handshake.exe'); handshake_baseline_version='0.1.4-preview.4/HANDSHAKE30'; mihomo_backport='6780eeeb27c7eda5e79a6310a4f7f91ba7cb725d'; tor_manifest_sha256='46ba15e787d7734923a6eb764268d9c4933e173d008e6bb43bfe1d3cb6ffe414'; amnezia_source_pin='3f27ef39f8c96bbfbc8b0b9bb10f5c9ef60149d8'; reused_pinned_engines=@('rovunet-trust.exe','rovunet-handshake.exe','rovunet-awg.exe','rovunet-extra.exe','rovunet-transports.exe','xray.exe','naive.exe','slipstream-client.exe'); native_engine_baseline_version='0.1.2-preview.5/review4'; native_engine_baseline_go_version='go1.27.3 windows/amd64'; sdk=(& $Dotnet --version); compiler_sha256=(Get-FileHash $MakeNsis).Hash }
   $provenance | ConvertTo-Json | Set-Content (Join-Path $stage 'BUILD-PROVENANCE.json')
   $manifest = Join-Path $outputRoot 'delete-manifest.nsh'
   $lines = @(Get-ChildItem -LiteralPath $stage -File -Recurse | Where-Object { $_.FullName -notin @((Join-Path $stage 'Rovunet.exe'), (Join-Path $stage 'review-install.marker')) } | ForEach-Object {
@@ -267,7 +280,7 @@ try {
   [IO.File]::WriteAllText("$bundle.json",($entries|ConvertTo-Json -Compress))
   & $MakeNsis /V2 /DINDEXED_PAYLOAD "/DREVIEW_VERSION=$packageVersion" "/DSTAGING=$stage" "/DOUTPUT=$backend" "/DDELETE_MANIFEST=$manifest" "/DPREFLIGHT_MANIFEST=$preflight" 'installer/ReviewBackend.nsi'
   if ($LASTEXITCODE -ne 0) { throw 'NSIS failed.' }
-  & $Dotnet publish installer/Rovunet.Setup -c Release -r win-x64 --self-contained true --no-restore -m:1 -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true "-p:SourceRevisionId=$revision" "-p:BackendPath=$backend" "-p:BundlePath=$bundle" -o (Join-Path $outputRoot 'setup')
+  & $Dotnet publish installer/Rovunet.Setup -c Release -r win-x64 --self-contained true --no-restore -m:1 -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true "-p:SourceRevisionId=$revision" "-p:BackendPath=$backend" "-p:BundlePath=$bundle" "-p:OpenVpnMsi=$openVpnInput" -o (Join-Path $outputRoot 'setup')
   if ($LASTEXITCODE -ne 0) { throw 'Setup publish failed.' }
   Get-FileHash -LiteralPath (Join-Path $outputRoot 'setup/Rovunet.Setup.exe') | Select-Object Algorithm,Hash | ConvertTo-Json | Set-Content (Join-Path $outputRoot 'setup-sha256.json')
   foreach($file in $sourceManifest){if((Get-FileHash -LiteralPath (Join-Path $sourceRoot $file.path)).Hash.ToLowerInvariant() -ne $file.sha256){throw ('Source changed after snapshot: '+$file.path)}}

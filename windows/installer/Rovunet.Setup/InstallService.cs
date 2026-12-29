@@ -57,21 +57,46 @@ internal static class InstallService
         }
     }
     internal static bool MachinePath(string path)=>new[]{Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86)}.Where(p=>!string.IsNullOrEmpty(p)).Any(p=>path.StartsWith(p.TrimEnd('\\')+"\\",StringComparison.OrdinalIgnoreCase));
-    public static async Task Install(string destination,bool desktop)
+    internal static string CreateStagingDirectory(string prefix)
+    {
+        string parent = Elevated ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp") : Path.GetTempPath();
+        string path = Path.Combine(parent, prefix + Guid.NewGuid().ToString("N"));
+        if (!Elevated)
+        {
+            Directory.CreateDirectory(path);
+            return path;
+        }
+
+        if ((File.GetAttributes(parent) & FileAttributes.ReparsePoint) != 0)
+            throw new InstallProblem("invalidPath");
+        var security = new DirectorySecurity();
+        security.SetAccessRuleProtection(true, false);
+        var administrators = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
+        security.SetOwner(administrators);
+        var system = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
+        foreach (var sid in new[] { administrators, system })
+            security.AddAccessRule(new FileSystemAccessRule(sid, FileSystemRights.FullControl,
+                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+        new DirectoryInfo(path).Create(security);
+        return path;
+    }
+    public static async Task Install(string destination,bool desktop,bool openVpn=false)
     {
         destination=InstallTransaction.ValidateTarget(destination);_=InstallTransaction.IsUpgrade(destination);
-        if(MachinePath(destination)&&!Elevated)
+        if((MachinePath(destination)||openVpn)&&!Elevated)
         {
-            try{using var process=Process.Start(new ProcessStartInfo(Environment.ProcessPath!){UseShellExecute=true,Verb="runas",ArgumentList={"--install-elevated",destination,desktop?"1":"0",Testing?"1":"0"}})??throw new InstallProblem("failed");await process.WaitForExitAsync();if(process.ExitCode!=0)throw new InstallProblem(process.ExitCode switch{41=>"appRunning",43=>"unknownFolder",45=>"invalidPath",46=>"rollbackFailed",47=>"desktopExit",48=>"networkServiceStop",>=65537 and <=131071=>"networkServiceStop",_=>"failed"},process.ExitCode is >=65537 and <=131071 ? process.ExitCode-65536 : 0);}
+            try{using var process=Process.Start(new ProcessStartInfo(Environment.ProcessPath!){UseShellExecute=true,Verb="runas",ArgumentList={openVpn?"--install-elevated-with-openvpn":"--install-elevated",destination,desktop?"1":"0",Testing?"1":"0"}})??throw new InstallProblem("failed");await process.WaitForExitAsync();if(process.ExitCode!=0)throw new InstallProblem(process.ExitCode switch{41=>"appRunning",43=>"unknownFolder",45=>"invalidPath",46=>"rollbackFailed",47=>"desktopExit",48=>"networkServiceStop",49=>"openVpnFailed",50=>"openVpnRestart",51=>"openVpnConflict",>=65537 and <=131071=>"networkServiceStop",_=>"failed"},process.ExitCode is >=65537 and <=131071 ? process.ExitCode-65536 : 0);}
             catch(System.ComponentModel.Win32Exception e) when(e.NativeErrorCode==1223){throw new InstallProblem("uacCancelled");}return;
         }
-        await InstallLocal(destination,desktop);
+        await InstallLocal(destination,desktop,openVpn);
     }
-    internal static async Task InstallLocal(string destination,bool desktop)
+    internal static async Task InstallLocal(string destination,bool desktop,bool openVpn=false)
     {
-        destination=InstallTransaction.ValidateTarget(destination);await ClosePrevious.Run(destination);
-        destination=InstallTransaction.ValidateTarget(destination);string stagingRoot=Elevated?Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"Temp"):Path.GetTempPath();string staging=Path.Combine(stagingRoot,"Rovunet-setup-"+Guid.NewGuid().ToString("N"));
-        if(Elevated){if((File.GetAttributes(stagingRoot)&FileAttributes.ReparsePoint)!=0)throw new InstallProblem("invalidPath");var security=new DirectorySecurity();security.SetAccessRuleProtection(true,false);security.SetOwner(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid,null));foreach(var sid in new[]{WellKnownSidType.BuiltinAdministratorsSid,WellKnownSidType.LocalSystemSid})security.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(sid,null),FileSystemRights.FullControl,InheritanceFlags.ContainerInherit|InheritanceFlags.ObjectInherit,PropagationFlags.None,AccessControlType.Allow));new DirectoryInfo(staging).Create(security);}else Directory.CreateDirectory(staging);
+        destination=InstallTransaction.ValidateTarget(destination);
+        _=InstallTransaction.IsUpgrade(destination);
+        if(openVpn)await OpenVpnPrerequisite.Ensure();
+        await ClosePrevious.Run(destination);
+        destination=InstallTransaction.ValidateTarget(destination);string staging=CreateStagingDirectory("Rovunet-setup-");string stagingRoot=Path.GetDirectoryName(staging)!;
         string backend=Path.Combine(staging,"backend.exe"),payload=Path.Combine(staging,"payload");
         try
         {

@@ -15,12 +15,12 @@ public partial class App : Application
         // Windows 10 1809 (build 17763) is the floor for the bundled .NET 10 runtime.
         if (!OperatingSystem.IsWindowsVersionAtLeast(10,0,17763) || !Environment.Is64BitProcess) { Shutdown(30);return; }
         // Elevated helper only installs the embedded payload; never loads or launches user profiles.
-        if(e.Args is ["--install-elevated",var target,var desktop,var test])
+        if(e.Args is [var installMode,var target,var desktop,var test] && installMode is "--install-elevated" or "--install-elevated-with-openvpn")
         {
             if(!InstallService.Elevated || desktop is not("0" or "1") || test is not("0" or "1")){Shutdown(44);return;}
             InstallService.Testing=test=="1";
-            try{await InstallService.InstallLocal(target,desktop=="1");Shutdown();}
-            catch(InstallProblem p){Shutdown(p.Code=="desktopExit"?47:p.Code=="networkServiceStop"?(p.NativeError is >0 and <=65535?65536+p.NativeError:48):p.Code=="appRunning"?41:p.Code=="unknownFolder"?43:p.Code=="invalidPath"?45:p.Code=="rollbackFailed"?46:42);}catch{Shutdown(42);}return;
+            try{await InstallService.InstallLocal(target,desktop=="1",installMode=="--install-elevated-with-openvpn");Shutdown();}
+            catch(InstallProblem p){Shutdown(p.Code=="openVpnFailed"?49:p.Code=="openVpnRestart"?50:p.Code=="openVpnConflict"?51:p.Code=="desktopExit"?47:p.Code=="networkServiceStop"?(p.NativeError is >0 and <=65535?65536+p.NativeError:48):p.Code=="appRunning"?41:p.Code=="unknownFolder"?43:p.Code=="invalidPath"?45:p.Code=="rollbackFailed"?46:42);}catch{Shutdown(42);}return;
         }
         if (e.Args is ["--exercise",var report]) { InstallService.Testing=true;Shutdown(await SetupExercise.Run(report));return; }
         if (e.Args is ["--runtime-exercise",var runtimeReport]) { Shutdown(await WebViewRuntime29.Exercise(runtimeReport));return; }
@@ -58,7 +58,7 @@ public sealed class SetupWindow : Window
     internal CheckBox LaunchChoice {get;}
     public TaskCompletionSource<bool> Installation { get; } = new();
     internal bool Completed { get;private set; }
-    public SetupWindow(string language,bool dark,bool fixture=false,string? chosenPath=null,bool desktop=true,bool launch=true,bool closeAppWhenLastWindow=true)
+    public SetupWindow(string language,bool dark,bool fixture=false,string? chosenPath=null,bool desktop=true,bool launch=true,bool closeAppWhenLastWindow=true,bool? installOpenVpn=null)
     {
         var assembly=Assembly.GetExecutingAssembly();using var stream=assembly.GetManifestResourceStream(assembly.GetManifestResourceNames().Single(n=>n.EndsWith($".Locales.{language}.json")))!;var strings=JsonSerializer.Deserialize<Dictionary<string,string>>(stream)!;string T(string key)=>strings[key];
         Brush ColorBrush(string value)=>new SolidColorBrush((Color)ColorConverter.ConvertFromString(value));
@@ -100,12 +100,26 @@ public sealed class SetupWindow : Window
         var options=new StackPanel();
         var desktopChoice=DesktopChoice=new CheckBox{Foreground=ink,Content=T("shortcut"),IsChecked=desktop,Tag="DESKTOP_SHORTCUT",MinHeight=44};
         var launchChoice=LaunchChoice=new CheckBox{Foreground=ink,Content=T("launch"),IsChecked=launch&&!InstallService.Elevated,IsEnabled=!InstallService.Elevated,ToolTip=InstallService.Elevated?T("launchUser"):null,MinHeight=44};
+        var vpnStatus = fixture ? OpenVpnPrerequisite.State.Unbundled : OpenVpnPrerequisite.Status();
+        var vpnChoice = new CheckBox {
+            Foreground=ink, Tag="OPENVPN_PREREQUISITE", MinHeight=44,
+            Content=new TextBlock {
+                Text=T(vpnStatus==OpenVpnPrerequisite.State.Ready ? "openVpnReady" :
+                    vpnStatus==OpenVpnPrerequisite.State.Conflict ? "openVpnConflict" : "openVpnChoice"),
+                TextWrapping=TextWrapping.Wrap
+            },
+            IsChecked=vpnStatus==OpenVpnPrerequisite.State.Ready ||
+                (vpnStatus==OpenVpnPrerequisite.State.Needed && (installOpenVpn??true)),
+            IsEnabled=vpnStatus==OpenVpnPrerequisite.State.Needed,
+            Visibility=vpnStatus==OpenVpnPrerequisite.State.Unbundled ? Visibility.Collapsed : Visibility.Visible
+        };
+        System.Windows.Automation.AutomationProperties.SetName(vpnChoice,T("openVpnChoice"));
         var license=new Button{Content=T("license"),HorizontalAlignment=HorizontalAlignment.Left,MinHeight=40,Margin=new(0,1,0,0)};
         license.Click+=(_,_)=>{using var source=assembly.GetManifestResourceStream(assembly.GetManifestResourceNames().Single(n=>n.EndsWith(".LICENSE")))!;using var reader=new StreamReader(source);new Window{Title=T("license"),Owner=this,Width=500,Height=650,Content=new TextBox{Text=reader.ReadToEnd(),IsReadOnly=true,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,FlowDirection=FlowDirection.LeftToRight},WindowStartupLocation=WindowStartupLocation.CenterOwner}.ShowDialog();};
-        options.Children.Add(desktopChoice);options.Children.Add(launchChoice);options.Children.Add(license);Card(options);
+        options.Children.Add(desktopChoice);options.Children.Add(launchChoice);options.Children.Add(vpnChoice);options.Children.Add(license);Card(options);
         var status=Text("",12,muted);status.Tag="INSTALL_STATUS";content.Children.Add(status);var progress=new ProgressBar{Height=4,IsIndeterminate=true,Visibility=Visibility.Collapsed};content.Children.Add(progress);
         var scroll=new ScrollViewer{Content=content,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,PanningMode=PanningMode.VerticalOnly};root.Children.Add(scroll);Content=root;
-        void Switch(string lang,bool nextDark){new SetupWindow(lang,nextDark,fixture,path.Text,desktopChoice.IsChecked==true,launchChoice.IsChecked==true).Show();Close();}
+        void Switch(string lang,bool nextDark){new SetupWindow(lang,nextDark,fixture,path.Text,desktopChoice.IsChecked==true,launchChoice.IsChecked==true,installOpenVpn:vpnChoice.IsChecked==true).Show();Close();}
         languages.SelectionChanged+=(_,_)=>Switch(new[]{"fa","en","ru","zh-CN"}[languages.SelectedIndex],dark);theme.Click+=(_,_)=>Switch(language,!dark);
         bool installing=false;Closing+=(_,args)=>{if(installing)args.Cancel=true;};
         InstallButton.Click+=async(_,_)=>{
@@ -115,7 +129,9 @@ public sealed class SetupWindow : Window
             try
             {
                 await WebViewRuntime29.Ensure(()=>status.Text=T("runtimeInstalling"));
-                status.Text=T("installing");await InstallService.Install(path.Text,desktopChoice.IsChecked==true);succeeded=Completed=true;
+                                bool prepareOpenVpn=vpnChoice.IsEnabled&&vpnChoice.IsChecked==true;
+                status.Text=T(prepareOpenVpn?"openVpnInstalling":"installing");
+                await InstallService.Install(path.Text,desktopChoice.IsChecked==true,prepareOpenVpn);succeeded=Completed=true;
                 var success=new StackPanel{Margin=new(24,48,24,32),VerticalAlignment=VerticalAlignment.Center};success.Children.Add(new TextBlock{Text="✓",FontSize=72,Foreground=ColorBrush(dark?"#8DDBB6":"#196844"),HorizontalAlignment=HorizontalAlignment.Center});success.Children.Add(Text(T("success"),26));success.Children.Add(Text(T("successHint")));success.Children.Add(new TextBlock{Text=path.Text,TextWrapping=TextWrapping.Wrap,FlowDirection=FlowDirection.LeftToRight,Foreground=ink,Margin=new(0,18,0,18)});scroll.Content=success;scroll.ScrollToTop();InstallButton.Content=T("finish");close.Visibility=Visibility.Collapsed;
             }
             catch(Exception error){status.Text=error is InstallProblem p ? T(strings.ContainsKey(p.Code)?p.Code:"failed")+(p.NativeError>0?$" ({p.NativeError})":"") : T("failed");}

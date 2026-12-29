@@ -31,5 +31,11 @@
   "appRunning": "برنامه باز است یا فایل‌های نصب در حال استفاده‌اند. از منوی Rovunet خارج شوید و دوباره نصب را اجرا کنید.",
   "launchUser": "پس از بستن نصب‌کننده، برنامه را از حساب کاربری معمول خود اجرا کنید.",
   "runtimeInstalling": "در حال آماده‌سازی WebView2 برای نمایش برنامه…",
+  "openVpnChoice": "نصب OpenVPN Community 2.7.10 با سرویس Interactive و درایور DCO",
+  "openVpnReady": "OpenVPN 2.7.10، سرویس Interactive و درایور DCO آماده‌اند",
+  "openVpnConflict": "نسخهٔ دیگری از OpenVPN پیدا شد و همان نسخه حفظ می‌شود.",
+  "openVpnInstalling": "در حال نصب OpenVPN Community و درایور DCO…",
+  "openVpnFailed": "آماده‌سازی OpenVPN کامل نشد. دوباره تلاش کنید یا تیک OpenVPN را بردارید تا روونت جدا نصب شود.",
+  "openVpnRestart": "OpenVPN به راه‌اندازی دوبارهٔ ویندوز نیاز دارد. ویندوز را راه‌اندازی کنید و دوباره نصاب روونت را اجرا کنید.",
   "runtimeFailed": "نصب WebView2 کامل نشد. اتصال به سرورهای مایکروسافت را بررسی و دوباره تلاش کنید. نصب قبلی Rovunet تغییر نکرده است."
 }

@@ -31,5 +31,11 @@
   "appRunning": "Rovunet 正在运行或安装文件被占用。请从程序菜单中选择“退出”，然后重试。",
   "launchUser": "关闭此管理员安装程序后，请从普通账户打开 Rovunet。",
   "runtimeInstalling": "正在为应用准备 WebView2…",
+  "openVpnChoice": "安装 OpenVPN Community 2.7.10（Interactive Service 和 DCO）",
+  "openVpnReady": "OpenVPN 2.7.10、Interactive Service 和 DCO 已就绪",
+  "openVpnConflict": "检测到其他 OpenVPN 版本，将保留现有版本。",
+  "openVpnInstalling": "正在安装 OpenVPN Community 和 DCO 驱动程序…",
+  "openVpnFailed": "无法准备 OpenVPN。请重试，或取消勾选 OpenVPN 以单独安装 Rovunet。",
+  "openVpnRestart": "OpenVPN 需要重启 Windows。重启后，请重新运行 Rovunet 安装程序。",
   "runtimeFailed": "WebView2 安装未完成。请检查与 Microsoft 服务器的连接后重试。现有 Rovunet 安装未更改。"
 }

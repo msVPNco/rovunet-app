@@ -31,5 +31,11 @@
   "appRunning": "Rovunet открыт или файл установки занят. Выберите «Выход» в меню программы и повторите попытку.",
   "launchUser": "Закройте установщик с правами администратора и откройте Rovunet из обычной учётной записи.",
   "runtimeInstalling": "Подготовка WebView2 для приложения…",
+  "openVpnChoice": "Установить OpenVPN Community 2.7.10 (Interactive Service и DCO)",
+  "openVpnReady": "OpenVPN 2.7.10, Interactive Service и DCO готовы",
+  "openVpnConflict": "Обнаружена другая версия OpenVPN. Она будет сохранена.",
+  "openVpnInstalling": "Устанавливаются OpenVPN Community и драйвер DCO…",
+  "openVpnFailed": "Не удалось подготовить OpenVPN. Повторите попытку или снимите флажок OpenVPN.",
+  "openVpnRestart": "OpenVPN требует перезагрузки Windows. После перезагрузки снова запустите установщик Rovunet.",
   "runtimeFailed": "Не удалось установить WebView2. Проверьте доступ к серверам Microsoft и повторите попытку. Установленная версия Rovunet не изменена."
 }
