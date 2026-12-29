@@ -71,7 +71,13 @@ public sealed partial class MainWindow
             Http((_,_)=>Task.FromResult(Response(HttpStatusCode.OK,Cipher(first,"future-protocol://ignored"))));
             before=Snapshot();beforeSaves=saves;storeSaveFixture28=()=>throw new SafeError("PRIVATE_STORE_FAILED");await UpdateCollection20(source);
             checks["save_failure_rolls_back_semantic_data"]=Snapshot()==before;storeSaveFixture28=()=>saves++;
-            await StartHtml29();Activate();html29!.Focus();
+            phase="renderer";
+            L.Language=data.Language="en";data.Theme="dark";Width=480;Height=900;ApplyTheme();
+            Build();
+            await StartHtml29();
+            await WaitForFixtureHome21();
+            Activate();
+            html29!.Focus();
             foreach(string language in new[]{"en","fa","ru","zh-CN"})foreach(string theme in new[]{"light","dark","amoled"}){
                 phase=language+"_"+theme;L.Language=data.Language=language;data.Theme=theme;Width=480;Height=900;data.Profiles=[manual,other];data.Subscriptions=[];data.SelectedId="";ApplyTheme();Build();
                 Http((request,_)=>Task.FromResult(Response(request.RequestUri!.AbsoluteUri==PublicFeed.MahsaUrl?HttpStatusCode.BadGateway:HttpStatusCode.OK,Cipher(first,"future-protocol://not-yet-supported"))));
