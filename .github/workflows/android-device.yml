@@ -26,6 +26,7 @@ jobs:
       IMAGE: 'system-images;android-30;google_apis;x86_64'
     steps:
       - name: Check that the public Free build is configured
+        id: public-input
         if: inputs.require_public
         env:
           FREE_INPUT_AVAILABLE: ${{ secrets.ROVUNET_FREE_PUBLIC_JSON != '' }}
@@ -127,7 +128,7 @@ jobs:
           cp "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" "$RUNNER_TEMP/rovunet-apksigner.jar"
           "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging app/build/outputs/apk/full/release/*-full-release-universal-unsigned.apk > "$RUNNER_TEMP/rovunet-code72-apk-badging.txt"
       - name: Retain verified minified APKs
-        if: always() && !cancelled()
+        if: always() && !cancelled() && steps.public-input.outcome != 'failure'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: rovunet-code72-review-validation
