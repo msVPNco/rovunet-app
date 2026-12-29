@@ -252,9 +252,22 @@ try {
     'preflight_' + $index + ':'
   })
   $guards | Set-Content -LiteralPath $preflight -Encoding utf8
-  & $MakeNsis /V2 "/DREVIEW_VERSION=$packageVersion" "/DSTAGING=$stage" "/DOUTPUT=$backend" "/DDELETE_MANIFEST=$manifest" "/DPREFLIGHT_MANIFEST=$preflight" 'installer/ReviewBackend.nsi'
+  # Store the payload separately from registration so upgrades can skip identical files.
+  $bundle=Join-Path $outputRoot 'installer.zip'
+  $entries=@{}
+  $archive=[IO.Compression.ZipFile]::Open($bundle,[IO.Compression.ZipArchiveMode]::Create)
+  try {
+    foreach($item in Get-ChildItem -LiteralPath $stage -File -Recurse -Force) {
+      $relative=[IO.Path]::GetRelativePath($stage,$item.FullName).Replace('\','/')
+      if($relative -eq 'review-install.marker'){continue}
+      $entries.Add($relative,(Get-FileHash -LiteralPath $item.FullName).Hash)
+      [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive,$item.FullName,$relative,[IO.Compression.CompressionLevel]::Optimal)|Out-Null
+    }
+  } finally { $archive.Dispose() }
+  [IO.File]::WriteAllText("$bundle.json",($entries|ConvertTo-Json -Compress))
+  & $MakeNsis /V2 /DINDEXED_PAYLOAD "/DREVIEW_VERSION=$packageVersion" "/DSTAGING=$stage" "/DOUTPUT=$backend" "/DDELETE_MANIFEST=$manifest" "/DPREFLIGHT_MANIFEST=$preflight" 'installer/ReviewBackend.nsi'
   if ($LASTEXITCODE -ne 0) { throw 'NSIS failed.' }
-  & $Dotnet publish installer/Rovunet.Setup -c Release -r win-x64 --self-contained true --no-restore -m:1 -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true "-p:SourceRevisionId=$revision" "-p:BackendPath=$backend" -o (Join-Path $outputRoot 'setup')
+  & $Dotnet publish installer/Rovunet.Setup -c Release -r win-x64 --self-contained true --no-restore -m:1 -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true "-p:SourceRevisionId=$revision" "-p:BackendPath=$backend" "-p:BundlePath=$bundle" -o (Join-Path $outputRoot 'setup')
   if ($LASTEXITCODE -ne 0) { throw 'Setup publish failed.' }
   Get-FileHash -LiteralPath (Join-Path $outputRoot 'setup/Rovunet.Setup.exe') | Select-Object Algorithm,Hash | ConvertTo-Json | Set-Content (Join-Path $outputRoot 'setup-sha256.json')
   foreach($file in $sourceManifest){if((Get-FileHash -LiteralPath (Join-Path $sourceRoot $file.path)).Hash.ToLowerInvariant() -ne $file.sha256){throw ('Source changed after snapshot: '+$file.path)}}

@@ -3,4 +3,8 @@
   <ItemGroup><Resource Include="../../src/Rovunet.Desktop/Assets/Vazirmatn.ttf" Link="Assets/Vazirmatn.ttf"/><EmbeddedResource Include="../../LICENSE" Link="LICENSE"/><EmbeddedResource Include="Locales/*.json"/></ItemGroup>
   <ItemGroup><EmbeddedResource Include="prerequisites/MicrosoftEdgeWebview2Setup.exe" LogicalName="WebViewBootstrapper29" /></ItemGroup>
   <ItemGroup Condition="'$(BackendPath)' != ''"><EmbeddedResource Include="$(BackendPath)" LogicalName="ReviewBackend" /></ItemGroup>
+  <ItemGroup Condition="'$(BundlePath)' != ''">
+    <EmbeddedResource Include="$(BundlePath)" LogicalName="RovunetPayload"/>
+    <EmbeddedResource Include="$(BundlePath).json" LogicalName="RovunetPayloadHashes"/>
+  </ItemGroup>
 </Project>

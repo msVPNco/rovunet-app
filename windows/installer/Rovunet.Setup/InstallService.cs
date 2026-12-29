@@ -106,7 +106,7 @@ internal static class InstallService
                         }catch{throw new InstallProblem("rollbackFailed");}
                         throw;
                     }
-                }));
+                },packaged:true));
             }
             catch(Exception error) when(networkService!=null && error is not InstallProblem{Code:"rollbackFailed"})
             {

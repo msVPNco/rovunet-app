@@ -1,4 +1,6 @@
 using System.IO;
+using System.IO.Compression;
+using System.Text.Json;
 using System.Reflection;
 using System.Security.Cryptography;
 
@@ -45,10 +47,27 @@ internal static class InstallTransaction
         try{if(!known||AssemblyName.GetAssemblyName(Path.Combine(target,"Rovunet.dll")).Name!="Rovunet")throw new InstallProblem("unknownFolder");}
         catch(InstallProblem){throw;}catch{throw new InstallProblem("unknownFolder");}return true;
     }
-    internal static void Apply(string source,string destination,Action register,Action<int>? copied=null)
+    internal static void Apply(string source,string destination,Action register,Action<int>? copied=null,bool packaged=false)
     {
         destination=ValidateTarget(destination);bool upgrade=IsUpgrade(destination);
-        var files=Directory.EnumerateFiles(source,"*",SearchOption.AllDirectories).Select(f=>(Source:f,Relative:Path.GetRelativePath(source,f))).ToArray();
+        using var bundle=packaged?Assembly.GetExecutingAssembly().GetManifestResourceStream("RovunetPayload"):null;
+        using var index=packaged?Assembly.GetExecutingAssembly().GetManifestResourceStream("RovunetPayloadHashes"):null;
+        using var archive=bundle!=null?new ZipArchive(bundle,ZipArchiveMode.Read):null;
+        var files=Directory.EnumerateFiles(source,"*",SearchOption.AllDirectories).Select(f=>(Source:f,Relative:Path.GetRelativePath(source,f))).ToList();
+        var expected=new Dictionary<string,(ZipArchiveEntry Entry,byte[] Digest)>(StringComparer.OrdinalIgnoreCase);
+        if(packaged){
+            if(index==null||archive==null)throw new InstallProblem("failed");
+            var hashes=JsonSerializer.Deserialize<Dictionary<string,string>>(index)??throw new InstallProblem("failed");
+            var names=files.Select(f=>f.Relative).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach(var entry in archive.Entries){
+                string relative=entry.FullName.Replace('/','\\');
+                if(relative.Contains(':')||relative.Split('\\').Any(part=>part is "" or "." or ".."||part.EndsWith('.')||part.EndsWith(' '))||
+                   !names.Add(relative)||!hashes.Remove(entry.FullName,out var digest))throw new InstallProblem("invalidPath");
+                expected.Add(relative,(entry,Convert.FromHexString(digest)));
+                files.Add((Child(source,relative),relative));
+            }
+            if(hashes.Count!=0||!expected.ContainsKey("Rovunet.exe")||!expected.ContainsKey("Rovunet.dll"))throw new InstallProblem("failed");
+        }
         string backup=Path.Combine(Path.GetDirectoryName(destination)!,".Rovunet-backup-"+Guid.NewGuid().ToString("N"));
         var changed=new List<(string Target,string? Backup,FileAttributes Attributes)>();var locks=new List<FileStream>();bool retainBackup=false;
         var identical=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -70,7 +89,9 @@ internal static class InstallTransaction
                     // The runtime and engines dominate an upgrade. Never trust a
                     // timestamp or size alone, and still check every lock first.
                     var existing=locks[^1];
-                    if(existing.Length==new FileInfo(file.Source).Length){
+                    if(expected.TryGetValue(file.Relative,out var packed)){
+                        if(existing.Length==packed.Entry.Length && HashSequential(existing,buffer).AsSpan().SequenceEqual(packed.Digest))identical.Add(file.Relative);
+                    }else if(existing.Length==new FileInfo(file.Source).Length){
                         using var incoming=new FileStream(file.Source,FileMode.Open,FileAccess.Read,FileShare.Read,1,FileOptions.SequentialScan);
                         if(HashSequential(existing,buffer).AsSpan().SequenceEqual(HashSequential(incoming,buffer)))identical.Add(file.Relative);
                     }
@@ -84,7 +105,17 @@ internal static class InstallTransaction
                 string target=Child(destination,file.Relative);string? saved=null;FileAttributes attributes=FileAttributes.Normal;Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                 if(File.Exists(target)){attributes=File.GetAttributes(target);saved=Child(backup,file.Relative);Directory.CreateDirectory(Path.GetDirectoryName(saved)!);File.Copy(target,saved,false);}
                 changed.Add((target,saved,attributes));string temporary=target+".rovunet-"+Guid.NewGuid().ToString("N");
-                try{File.Copy(file.Source,temporary,false);if(saved!=null)ClearReadOnly(target);File.Move(temporary,target,true);}finally{if(File.Exists(temporary)){ClearReadOnly(temporary);File.Delete(temporary);}}
+                try{
+                    if(expected.TryGetValue(file.Relative,out var packed)){
+                        using var input=packed.Entry.Open();
+                        using var output=new FileStream(temporary,FileMode.CreateNew,FileAccess.Write,FileShare.None,65536);
+                        using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                        int n;
+                        while((n=input.Read(buffer,0,buffer.Length))>0){hash.AppendData(buffer,0,n);output.Write(buffer,0,n);}
+                        if(output.Length!=packed.Entry.Length||!hash.GetHashAndReset().AsSpan().SequenceEqual(packed.Digest))
+                            throw new InstallProblem("failed");
+                    }else File.Copy(file.Source,temporary,false);
+                    if(saved!=null)ClearReadOnly(target);File.Move(temporary,target,true);}finally{if(File.Exists(temporary)){ClearReadOnly(temporary);File.Delete(temporary);}}
                 copied?.Invoke(++count);
             }
             register();

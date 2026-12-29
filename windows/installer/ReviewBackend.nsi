@@ -58,7 +58,11 @@ Section
   ${If} $RegisterOnly != "1"
     SetOutPath "$INSTDIR"
     ClearErrors
-    File /r "${STAGING}\*"
+    !ifdef INDEXED_PAYLOAD
+      File "${STAGING}\review-install.marker"
+    !else
+      File /r "${STAGING}\*"
+    !endif
     IfErrors failed
     WriteUninstaller "$INSTDIR\Uninstall.exe"
     IfErrors failed
