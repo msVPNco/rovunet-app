@@ -166,7 +166,8 @@ public sealed partial class MainWindow : Window
         p = resolverPlan.Effective;
         if (resolverPlan.Notice.Length > 0) lastError = resolverPlan.Notice;
         SetState(new(){State="connecting"});
-        if(data.SystemTun&&!await NetworkTunClient.Available(CancellationToken.None))throw new SafeError("TUN_SERVICE_UNAVAILABLE");
+        if(p.OvpnConfig.Length>0 && data.SystemTun && (data.TunKillSwitch||data.SplitTunnelApps.Count!=0))throw new SafeError("TUN_START_FAILED");
+        if(p.OvpnConfig.Length==0&&data.SystemTun&&!await NetworkTunClient.Available(CancellationToken.None))throw new SafeError("TUN_SERVICE_UNAVAILABLE");
         await PrepareAutomaticCertificates29(p);
         p = await ApplyDnsPool(p);
         string slipPin = StoredSlipPin(p);
@@ -276,6 +277,10 @@ public sealed partial class MainWindow : Window
     }
     async Task StartTun(Profile p, AgentReply result)
     {
+        if(p.OvpnConfig.Length>0){
+            if(!result.TunActive||!result.TunnelEstablished)throw new SafeError("TUN_START_FAILED");
+            return;
+        }
         if(!data.SystemTun) return;
         if(result.State!="connected"||result.SocksPort==0) throw new SafeError("TUN_START_FAILED");
         bool free=FreeRoutes08.Handles(p.Raw);

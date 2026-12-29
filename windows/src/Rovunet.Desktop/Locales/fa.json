@@ -558,7 +558,7 @@
   "QUOTA_LEFT": "باقی‌مانده: {0} گیگابایت",
   "COUNTRY_ALL": "همهٔ کشورها",
   "COUNTRY_FILTER": "کشور",
-  "OVPN_ENGINE_MISSING": "موتور OpenVPN نصب نیست",
+  "OVPN_ENGINE_MISSING": "نسخهٔ رسمی OpenVPN Community 2.7.10 x64 با سرویس Interactive و درایور را نصب کنید",
   "OVPN_HANDSHAKE_FAILED": "اتصال OpenVPN برقرار نشد",
   "OVPN_TIMEOUT": "زمان اتصال OpenVPN تمام شد",
   "COUNTRY_UNKNOWN": "کشور نامشخص",

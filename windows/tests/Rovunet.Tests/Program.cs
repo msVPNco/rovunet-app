@@ -285,6 +285,13 @@ Test("empty-panel-fragment-accepted", () => Check(CoreLinks.Parse(link.Replace("
 Test("unknown-transport-rejected", () => Reject(() => CoreLinks.Parse(link.Replace("type=ws", "type=quic")), "ENGINE_NOT_READY"));
 Test("vision-on-ws-rejected", () => Reject(() => CoreLinks.Parse(link.Replace("#Example", "&flow=xtls-rprx-vision")), "UNSUPPORTED_FORMAT"));
 const string ovpnDoc = "client\ndev tun\nproto udp\nremote vpn.example.invalid 1194\nremote-cert-tls server\n<ca>\n-----BEGIN CERTIFICATE-----\nfixture-ca\n-----END CERTIFICATE-----\n</ca>\n<key>\n-----BEGIN PRIVATE KEY-----\nfixture-key\n-----END PRIVATE KEY-----\n</key>\n";
+Test("ovpn-exact-country",()=>{
+    var link="ovpn://"+B64("client\nremote 192.0.2.5 443\n")+"#Panel";
+    string Country(string peers,string own="")=>Importer.Read(link+own+"\n"+peers).Single(p=>p.OvpnConfig.Length>0).CountryCode;
+    var us="socks5://192.0.2.5:8080#🇺🇸";
+    Check(Country(us)=="US");Check(Country(us.Replace(".5:",".6:"))=="");
+    Check(Country(us+"\nsocks5://192.0.2.5:8090#🇩🇪")=="");Check(Country(us,"%20🇩🇪")=="DE");
+});
 Test("ovpn-link-imports-verbatim", () => { var profile = Importer.Single("ovpn://" + B64(ovpnDoc) + "#" + Uri.EscapeDataString("Panel OpenVPN")); Check(profile.Protocol == "OpenVPN"); Check(profile.Name == "Panel OpenVPN"); Check(profile.OvpnConfig == ovpnDoc.Trim()); Check(profile.CanConnect); });
 Test("raw-ovpn-file-imports-verbatim", () => { var profile = Importer.Read(ovpnDoc + ";block-outside-dns # Remove ';' on Windows OS\nroute-method exe\n").Single(); Check(profile.Protocol == "OpenVPN"); Check(profile.Name == "vpn.example.invalid"); Check(profile.OvpnConfig.Contains("route-method exe")); });
 Test("ovpn-feed-is-not-one-document", () => Check(Importer.Read("ovpn://" + B64(ovpnDoc) + "#One\novpn://" + B64(ovpnDoc) + "#Two").Count == 2));

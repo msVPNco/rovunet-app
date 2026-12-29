@@ -49,6 +49,7 @@ sealed class OpenVpnManagement : IDisposable
                 await management.writer.WriteLineAsync(password.AsMemory(), ct);
                 await management.writer.WriteLineAsync("state on".AsMemory(), ct);
                 await management.writer.WriteLineAsync("bytecount 1".AsMemory(), ct);
+                await management.writer.WriteLineAsync("hold release".AsMemory(), ct);
                 return management;
             }
             catch (SocketException) when (DateTimeOffset.UtcNow < deadline)

@@ -107,7 +107,24 @@ public static class Importer
             if (sourceName.Length > 0) p.CollectionName = sourceName;
             results.Add(p);
         }
+        ApplyOpenVpnCountries(results);
         return results; // Atomic: a bad/protected item never yields a partial import.
+    }
+    // Called per subscription. Never infer from an unrelated endpoint, hostname or another source.
+    public static void ApplyOpenVpnCountries(IEnumerable<Profile> feed)
+    {
+        var missing = feed.Where(p=>p.OvpnConfig.Length>0 && p.CountryCode.Length==0).ToArray();
+        if(missing.Length==0)return;
+        var labels = new Dictionary<System.Net.IPAddress,string>();
+        foreach(var p in feed.Where(p=>p.CountryCode.Length==2)){
+            try{
+                if(!System.Net.IPAddress.TryParse(CollectionActions.ServerTarget(p,false)?.Host,out var ip))continue;
+                if(!labels.TryAdd(ip,p.CountryCode)&&labels[ip]!=p.CountryCode)labels[ip]="";
+            }catch(SafeError){}catch(FormatException){}
+        }
+        foreach(var p in missing)
+            if(System.Net.IPAddress.TryParse(Ovpn.RemoteHost(p.OvpnConfig),out var ip)&&labels.TryGetValue(ip,out var code))
+                p.CountryCode=code;
     }
     public static CompatibleImport ReadCompatible(string body, bool experimental = true)
     {

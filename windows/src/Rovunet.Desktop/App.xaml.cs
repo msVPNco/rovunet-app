@@ -392,7 +392,7 @@ public partial class App : Application
             chooser.Content=choices;if(chooser.ShowDialog()!=true){Shutdown();return;}
             try{PrivateStore.Save("profiles.dpapi",data);}catch{Notice("PRIVATE_STORE_FAILED");Shutdown(1);return;}
         }
-        try { bool refreshed = false; foreach (var p in data.Profiles) refreshed |= Importer.RefreshCapabilities(p); if (refreshed) PrivateStore.Save("profiles.dpapi", data); }
+        try { bool refreshed = false; foreach (var p in data.Profiles) refreshed |= Importer.RefreshCapabilities(p); foreach(var group in data.Profiles.Where(p=>p.SourceId.Length>0).GroupBy(p=>p.SourceId)) Importer.ApplyOpenVpnCountries(group); if (refreshed) PrivateStore.Save("profiles.dpapi", data); }
         catch { Notice("PRIVATE_STORE_FAILED"); Shutdown(1); return; }
         var window = new MainWindow(data); MainWindow = window; ShutdownMode = ShutdownMode.OnMainWindowClose;
         // Never paint the native fallback during the first WPF layout.

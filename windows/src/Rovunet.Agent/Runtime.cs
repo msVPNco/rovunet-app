@@ -30,7 +30,10 @@ public sealed partial class Runtime(bool probeOnly = false) : IDisposable
         // enabled until a privileged end-to-end Windows acceptance test exists.
         if(profile.Protocol=="TrustTunnel"&&requireTunPeers)throw new SafeError("TRUST_TUN_UNVERIFIED");
         // OpenVPN carries IP packets itself; it never gets local proxy ports.
-        if (profile.OvpnConfig.Length > 0) return await ConnectOpenVpn(profile, ct);
+        if (profile.OvpnConfig.Length > 0) {
+            if(probeOnly)throw new SafeError("OVPN_RUNTIME_ONLY");
+            return await ConnectOpenVpn(profile, ct);
+        }
         if(TransportPlan.UsesNaive(profile.Raw)||SshHostKey.Required(profile))probeBudget=TimeSpan.FromSeconds(25);
         string exe = Path.Combine(AppContext.BaseDirectory, "engines", "xray.exe");
         using (var file = File.OpenRead(exe))
@@ -333,6 +336,7 @@ public sealed partial class Runtime(bool probeOnly = false) : IDisposable
             if (slip != null) { try { if (!slip.HasExited) { slip.Kill(true); slip.WaitForExit(2000); } } catch { } slip.Dispose(); slip = null; }
             if (openvpn != null) { try { if (!openvpn.WaitForExit(5000)) { openvpn.Kill(true); openvpn.WaitForExit(2000); } } catch { } openvpn.Dispose(); openvpn = null; }
             management?.Dispose(); management = null;
+            vpnPipe?.Dispose(); vpnPipe = null;
             slipLogs?.Dispose(); slipLogs=null; ephemeral?.Dispose(); ephemeral = null;
             StopChain25();StopTor25();
             job?.Dispose(); job = null; freeStateLease08?.Dispose();freeStateLease08=null; core?.Dispose(); core = null; httpPort = socksPort = 0; verified = false; probeBudget = TimeSpan.FromSeconds(15); }

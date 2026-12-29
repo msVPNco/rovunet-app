@@ -558,7 +558,7 @@
   "QUOTA_LEFT": "{0} GB remaining",
   "COUNTRY_ALL": "All countries",
   "COUNTRY_FILTER": "Country",
-  "OVPN_ENGINE_MISSING": "OpenVPN engine is not installed",
+  "OVPN_ENGINE_MISSING": "Install OpenVPN Community 2.7.10 x64 with Interactive Service and drivers",
   "OVPN_HANDSHAKE_FAILED": "OpenVPN could not connect",
   "OVPN_TIMEOUT": "OpenVPN connection timed out",
   "COUNTRY_UNKNOWN": "Unknown country",
