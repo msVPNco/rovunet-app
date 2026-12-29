@@ -394,7 +394,10 @@ public partial class App : Application
         }
         try { bool refreshed = false; foreach (var p in data.Profiles) refreshed |= Importer.RefreshCapabilities(p); if (refreshed) PrivateStore.Save("profiles.dpapi", data); }
         catch { Notice("PRIVATE_STORE_FAILED"); Shutdown(1); return; }
-        var window = new MainWindow(data); MainWindow = window; ShutdownMode = ShutdownMode.OnMainWindowClose; window.Show();
+        var window = new MainWindow(data); MainWindow = window; ShutdownMode = ShutdownMode.OnMainWindowClose;
+        // Never paint the native fallback during the first WPF layout.
+        window.Opacity=0;
+        window.Show();
         activationWait = ThreadPool.RegisterWaitForSingleObject(activation, (_, _) => Dispatcher.BeginInvoke(() => window.ShowExisting()), null, Timeout.Infinite, false);
         SessionEnding += (_, args) => { args.Cancel=false;try{window.PrepareSystemShutdown30();}catch{} };
     }

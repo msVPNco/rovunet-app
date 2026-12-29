@@ -80,11 +80,14 @@ public sealed partial class MainWindow : Window
         RefreshCards();
         Loaded += async (_, _) =>
         {
-            if(WantsHtml29)_=StartHtml29();
+            // Do not let feed imports contend with WebView creation and first navigation.
+            Task renderer = WantsHtml29 ? StartHtml29() : Task.CompletedTask;
             if (uiSmoke) return;
             try { tray = new TrayIcon(ShowExisting, ToggleTrayConnection, () => _ = ExitApplication()); }
             catch { data.CloseToTray = false; lastError = "TRAY_UNAVAILABLE"; }
             if(Recovery.NeedsStartupAgent())await Run(async () => await AgentClient.Recover());
+            await renderer;
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             if(closing)return;
             usageRefresh20.Tick+=async(_,_)=>await RefreshAllUsage20();usageRefresh20.Start();
             officialFreeRefresh.Tick+=async(_,_)=>await RefreshOfficialFree();officialFreeRefresh.Start();

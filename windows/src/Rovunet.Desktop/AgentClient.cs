@@ -32,7 +32,8 @@ public sealed class AgentClient(bool probeOnly = false) : IAsyncDisposable
         {
             if (pipe == null || !pipe.IsConnected) throw new SafeError("AGENT_FAILED");
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(cmd.Action is "telemetry" or "latency" ? 8 : cmd.Action == "disconnect" ? 12 : cmd.Action=="probe"?110:cmd.Profile != null && FreeRoutes08.Handles(cmd.Profile.Raw) ? 190 : cmd.Profile != null && TransportPlan.UsesSlip(cmd.Profile.Raw) ? 105 : 80));
-            pendingCancellation.ThrowIfCancellationRequested();await Write(cmd,timeout.Token);written?.Invoke();return await Wire.Read<AgentReply>(pipe, timeout.Token);
+            using var request=CancellationTokenSource.CreateLinkedTokenSource(timeout.Token,probeOnly?pendingCancellation:default);
+            pendingCancellation.ThrowIfCancellationRequested();await Write(cmd,request.Token);written?.Invoke();return await Wire.Read<AgentReply>(pipe, request.Token);
         }
         catch(OperationCanceledException) when(pendingCancellation.IsCancellationRequested){throw;}
         catch (SafeError) { throw; }

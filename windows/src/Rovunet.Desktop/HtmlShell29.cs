@@ -75,8 +75,8 @@ public sealed partial class MainWindow
             loading.Children.Add(new TextBlock{Text="Rovunet",FontWeight=FontWeights.SemiBold,FontSize=26,Foreground=Accent,HorizontalAlignment=HorizontalAlignment.Center});
             loading.Children.Add(new ProgressBar{Width=150,Height=3,Margin=new(0,14,0,0),IsIndeterminate=true,Foreground=Accent});
             htmlHost29.SetResourceReference(Panel.BackgroundProperty,"PageBg");
-            htmlHost29.Children.Add(loading);Content=htmlHost29;
-            await Dispatcher.Yield(DispatcherPriority.Background);
+            htmlHost29.Children.Add(loading);Content=htmlHost29;Opacity=1;
+            Trace("loading");await Dispatcher.Yield(DispatcherPriority.Loaded);
             if(closing)return;
             CoreWebView2Environment? environment=null;
             // Keep a slow cold start alive. A transient controller failure gets
@@ -103,7 +103,7 @@ public sealed partial class MainWindow
                 }
             }
             if(closing||html29==null||environment==null)return;
-            stage="navigation";
+            stage="navigation";Trace("loading");
             using var startup=new CancellationTokenSource(TimeSpan.FromSeconds(30));
             var core=html29.CoreWebView2;
             core.ProcessFailed+=(_,failure)=>{
@@ -141,7 +141,15 @@ public sealed partial class MainWindow
             htmlPageTimer29.Tick+=(_,_)=>{if(NavigationDepth>0&&IsActive)QueueHtml29();};if(IsActive)htmlPageTimer29.Start();
             htmlResize29.Tick+=(_,_)=>{htmlResize29.Stop();QueueHtml29();};
             Closed+=(_,_)=>{htmlPageTimer29.Stop();html29?.Dispose();};
-            bool ready=await loaded.Task.WaitAsync(startup.Token);
+            bool ready;
+            try { ready=await loaded.Task.WaitAsync(startup.Token); }
+            catch(OperationCanceledException) when(!closing && !fixtureMode && !htmlFailed22 && !loaded.Task.IsCompleted){
+                // Retry only the packaged document, preserving the existing origin filters.
+                Trace("retry-local-page");
+                core.Stop();
+                core.Navigate(HtmlOrigin29+"/index.html");
+                ready=await loaded.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            }
             Trace(ready?"ready":"navigation-failed");
         }catch(Exception error){if(!closing){Trace(error.GetType().Name);HtmlFailed29();}}finally{htmlStarting29=false;}
     }
@@ -154,7 +162,7 @@ public sealed partial class MainWindow
     void HtmlFailed29()
     {
         if(htmlFailed22)return;
-        htmlFailed22=true;
+        htmlFailed22=true;Opacity=1;
         if(htmlHost29!=null)
             foreach(var child in htmlHost29.Children.OfType<StackPanel>().ToArray())htmlHost29.Children.Remove(child);
         htmlReady29=false;

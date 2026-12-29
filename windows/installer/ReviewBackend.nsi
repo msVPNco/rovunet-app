@@ -10,7 +10,8 @@ Name "Rovunet"
 OutFile "${OUTPUT}"
 RequestExecutionLevel user
 SilentInstall silent
-SetCompressor /SOLID lzma
+; Independent deflate streams avoid replaying the payload for registration.
+SetCompressor zlib
 Var RegisterOnly
 Var DesktopChoice
 Var AllUsers

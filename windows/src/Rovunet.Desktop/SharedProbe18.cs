@@ -146,7 +146,9 @@ internal sealed class SharedProbe18 : IAsyncDisposable
         }
         return reply;
     }
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync() => new(Task.Run(StopOwnedCore));
+    // Job disposal and process-tree enumeration may block on a busy machine.
+    async Task StopOwnedCore()
     {
         job?.Dispose();job=null;
         if(core!=null){

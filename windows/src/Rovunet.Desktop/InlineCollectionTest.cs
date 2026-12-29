@@ -121,7 +121,10 @@ public sealed partial class MainWindow
                         try{
                             if(collectionProbeFixture!=null)last=await collectionProbeFixture(p,token);
                             else if(tcp){long? ms=await CollectionActions.Tcp(p,token);last=new(){ElapsedMs=ms??0,Error=ms.HasValue?"":"TCP_NOT_APPLICABLE"};}
-                            else if(groupCore!=null)last=await groupCore.Probe(p,url,data.ProbeFallbacks,token);
+                            else if(groupCore!=null){
+                                bool fallback=data.ProbeFallbacks;
+                                last=await Task.Run(()=>groupCore.Probe(p,url,fallback,token),token);
+                            }
                             else {job.LegacyProbes++;last=await ProbeCollectionProfile(p,url,token);}
                             if(tcp?last.Error.Length==0:last.Verified){success++;total+=last.ElapsedMs;}
                         }catch(OperationCanceledException){last=new(){Error=token.IsCancellationRequested?"CANCELLED":"TEST_TIMEOUT"};}
@@ -244,11 +247,11 @@ public sealed partial class MainWindow
         var probe=new AgentClient(probeOnly:true);collectionProbes.Add(probe);using var abort=deadline.Token.Register(probe.Abort);
         try{
             await EnsureConnectionCertificates29(p,deadline.Token);
-            phase="agent-start";await Task.Run(()=>probe.Start(deadline.Token),deadline.Token);phase="runtime-readiness";var reply=await probe.Send(new(){Action="connect",Profile=p,SystemProxy=false,SlipCertificate=StoredSlipPin(p),SlipInterval=SlipInterval(p),SshTlsCa=StoredSshTlsCa(p),HostKey=StoredSshKey(p),ChainIdentities=ChainIdentityOptions25(p)});
+            phase="agent-start";await Task.Run(()=>probe.Start(deadline.Token),deadline.Token);phase="runtime-readiness";var reply=await probe.Send(new(){Action="connect",Profile=p,SystemProxy=false,SlipCertificate=StoredSlipPin(p),SlipInterval=SlipInterval(p),SshTlsCa=StoredSshTlsCa(p),HostKey=StoredSshKey(p),ChainIdentities=ChainIdentityOptions25(p)},deadline.Token);
             if(reply.State=="connected"){
                 phase="https-round";int remaining=(int)(RouteSelection28.TestBudget(p).TotalMilliseconds-clock.ElapsedMilliseconds);
                 if(remaining<1000)return new(){Error="TEST_TIMEOUT",ProbeStage=phase,ProbeRoundElapsedMs=clock.ElapsedMilliseconds};
-                var tested=await probe.Send(new(){Action="probe",ProbeUrl=url,ProbeFallbacks=allowFallbacks&&data.ProbeFallbacks,ProbeTimeoutMs=remaining});
+                var tested=await probe.Send(new(){Action="probe",ProbeUrl=url,ProbeFallbacks=allowFallbacks&&data.ProbeFallbacks,ProbeTimeoutMs=remaining},deadline.Token);
                 if(deadline.IsCancellationRequested){tested.Verified=false;tested.Error=token.IsCancellationRequested?"CANCELLED":"TEST_TIMEOUT";tested.ProbeStage=token.IsCancellationRequested?"user-cancelled":"collection-deadline";}
                 return tested;
             }
