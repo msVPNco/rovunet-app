@@ -82,20 +82,34 @@ public sealed partial class MainWindow
             // Keep a slow cold start alive. A transient controller failure gets
             // one fresh control; never navigate until all restrictions are set.
             for(int attempt=0;attempt<2;attempt++){
-                using var init=new CancellationTokenSource(TimeSpan.FromSeconds(attempt==0?45:30));
                 try{
-                    stage="environment";
+                    // A timed-out managed await does not cancel the native WebView controller.
+                    // Keep the in-flight task alive and allow a close to interrupt startup.
+                    async Task Observe(Task task) {
+                        using var lifetime = new CancellationTokenSource();
+                        void End(object? sender,EventArgs args)=>lifetime.Cancel();
+                        Closed+=End;
+                        try{
+                            var warning=Task.Delay(TimeSpan.FromSeconds(12),lifetime.Token);
+                            if(await Task.WhenAny(task,warning)!=task && !closing)Trace("slow");
+                            await task.WaitAsync(TimeSpan.FromMinutes(3),lifetime.Token);
+                        }finally{Closed-=End;lifetime.Cancel();}
+                    }
+                    stage="environment";Trace("loading");
                     var pending=warmRenderer25;warmRenderer25=null;
-                    environment=pending==null?null:await pending.WaitAsync(init.Token);
+                    if(pending!=null){await Observe(pending);environment=await pending;}
                     if(closing)return;
-                    environment??=await CoreWebView2Environment.CreateAsync(userDataFolder:dataFolder).WaitAsync(init.Token);
+                    if(environment==null){
+                        var create=CoreWebView2Environment.CreateAsync(userDataFolder:dataFolder);
+                        await Observe(create);environment=await create;
+                    }
                     if(closing)return;
-                    stage="controller";
+                    stage="controller";Trace("loading");
                     html29=new WebView2{Visibility=Visibility.Hidden,DefaultBackgroundColor=System.Drawing.Color.FromArgb(255,23,36,55)};
                     htmlHost29.Children.Add(html29);
-                    await html29.EnsureCoreWebView2Async(environment).WaitAsync(init.Token);
+                    await Observe(html29.EnsureCoreWebView2Async(environment));
                     break;
-                }catch(Exception error)when(attempt==0&&!closing&&!fixtureMode){
+                }catch(Exception error)when(attempt==0&&!closing&&!fixtureMode&&error is not TimeoutException){
                     Trace("retry-"+error.GetType().Name);
                     if(html29!=null){htmlHost29.Children.Remove(html29);html29.Dispose();html29=null;}
                     await Task.Delay(250);
