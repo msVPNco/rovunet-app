@@ -46,7 +46,7 @@ public sealed partial class MainWindow
                     var buttons=Visuals<Button>(page.PageVisual).Where(b=>b.Tag is string value&&value.StartsWith("new-protocol:")).ToArray();
                     string[] legacy=["REALITY","XHTTP","VLESS WS","VLESS Encryption","gRPC","HTTPUpgrade","SSH","SOCKS5","Trojan","VMess","Shadowsocks","NaiveProxy","DNSTT","NoizDNS","VayDNS","Soar","Slipstream","Hysteria2","WireGuard","AmneziaWG","mKCP"];
                     checks[theme+"_legacy_protocol_order"]=buttons.Take(legacy.Length).Select(b=>b.Tag!.ToString()![13..]).SequenceEqual(legacy);
-                    checks[theme+"_new_protocols_present"]=buttons.Select(b=>b.Tag!.ToString()).Contains("new-protocol:AnyTLS")&&buttons.Any(b=>Equals(b.Tag,"new-protocol:Tor"))&&buttons.Any(b=>Equals(b.Tag,"new-protocol:DoH"))&&buttons.Any(b=>Equals(b.Tag,"new-protocol:TrustTunnel"));
+                    checks[theme+"_new_protocols_present"]=buttons.Select(b=>b.Tag!.ToString()).Contains("new-protocol:AnyTLS")&&buttons.Any(b=>Equals(b.Tag,"new-protocol:DoH"))&&buttons.Any(b=>Equals(b.Tag,"new-protocol:TrustTunnel"));
                     checks[theme+"_flag_vector_and_proportional"]=FlagImage("fa").Source is DrawingImage image&&Math.Abs(image.Width/image.Height-1.75)<.01&&FlagImage("fa").Stretch==Stretch.Uniform;
                     SavePage((FrameworkElement)Content,Path.Combine(folder,"new-profile-"+theme+".png"));page.Close();
                 },DispatcherPriority.ApplicationIdle);

@@ -358,13 +358,13 @@ public sealed partial class MainWindow : Window
     void SubscriptionDialog(string? selectedSource,string? initialUrl){if(!busy)BuildSubscriptionPage28(selectedSource,initialUrl).ShowDialog();}
     DialogWindow BuildSubscriptionPage28(string? selectedSource=null,string? initialUrl=null)
     {
-        var d = Dialog("SUBSCRIPTIONS", 620, 500); var content = new StackPanel { Margin = new(24) };
+        var editing=selectedSource==null?null:data.Subscriptions.FirstOrDefault(s=>s.Id==selectedSource);
+        var d = Dialog(editing==null?"SUBSCRIPTIONS":"EDIT", 620, 500); var content = new StackPanel { Margin = new(24) };
         content.Children.Add(Text(L.Text("SUBSCRIPTION_HINT"), 14, Muted));
-        var choose = new ComboBox { Margin = new(4, 12, 4, 8), MinHeight = 34, DisplayMemberPath = "Name", ItemsSource = data.Subscriptions };
+        var choose = new ComboBox { Margin = new(4, 12, 4, 8), MinHeight = 34, DisplayMemberPath = "Name", ItemsSource = data.Subscriptions,
+            Visibility=editing==null?Visibility.Visible:Visibility.Collapsed };
         var subscriptionName=new TextBox{Text=selectedSource!=null?data.Subscriptions.FirstOrDefault(s=>s.Id==selectedSource)?.Name??"":"",Tag="SUBSCRIPTION_NAME"};content.Children.Add(OutlinedField("COLLECTION_NAME",subscriptionName));var input=new TextBox{FlowDirection=FlowDirection.LeftToRight,MinHeight=48,Tag="SUBSCRIPTION_URL_INPUT"};var inputFrame=OutlinedField("SUBSCRIPTION_URL",input);var urlEditor=new StackPanel();urlEditor.Children.Add(inputFrame);urlEditor.Children.Add(SubscriptionClipboardActions33(d,input,inputFrame));content.Children.Add(urlEditor);
         string managedUrl="";bool settingSource=false;var managedLabel=Text("",15);managedLabel.Tag="PUBLIC_SOURCE_IDENTITY";managedLabel.Visibility=Visibility.Collapsed;content.Children.Add(managedLabel);
-
-        var publicBox = new ComboBox { Margin = new(4, 8, 4, 4), MinHeight = 34, DisplayMemberPath = "DisplayName", ItemsSource = PublicFeed.Presets, SelectedIndex = -1 };
 
         var publicHint = Text(L.Text("PUBLIC_CONSENT"), 12, Muted); publicHint.Visibility = Visibility.Collapsed; content.Children.Add(publicHint);
         var publicConsent=new CheckBox{Content=L.Text("PUBLIC_ACCEPT"),Visibility=Visibility.Collapsed};content.Children.Add(SettingsRow(publicConsent));
@@ -373,7 +373,6 @@ public sealed partial class MainWindow : Window
             settingSource=true;try{var preset=PublicFeed.Resolve(url);managedUrl=preset?.Url??"";input.Text=preset==null?url:"";urlEditor.Visibility=inputFrame.Visibility=preset==null?Visibility.Visible:Visibility.Collapsed;managedLabel.Text=preset==null?"":preset.DisplayName+" · "+L.Text("PUBLIC_SOURCE_MANAGED");managedLabel.Visibility=preset==null?Visibility.Collapsed:Visibility.Visible;publicHint.Visibility=publicConsent.Visibility=preset==null?Visibility.Collapsed:Visibility.Visible;publicConsent.IsChecked=false;}finally{settingSource=false;}
         }
         input.TextChanged+=(_,_)=>{if(settingSource)return;if(PublicFeed.Resolve(input.Text.Trim())!=null)SelectSource(input.Text.Trim());else{managedUrl="";managedLabel.Visibility=publicHint.Visibility=publicConsent.Visibility=Visibility.Collapsed;publicConsent.IsChecked=false;}};
-        publicBox.SelectionChanged+=(_,_)=>{if(publicBox.SelectedItem is PublicFeed.Preset pr)SelectSource(pr.Url);};
         choose.SelectionChanged+=(_,_)=>{if(choose.SelectedItem is Subscription s)SelectSource(ManagedSource28(s)?.Url??s.Url);};
         if(selectedSource!=null)choose.SelectedItem=data.Subscriptions.FirstOrDefault(s=>s.Id==selectedSource);
         if(initialUrl!=null)SelectSource(initialUrl);
@@ -381,7 +380,7 @@ public sealed partial class MainWindow : Window
         var error = Text("", 13, Muted); content.Children.Add(error); var actions = new WrapPanel(); content.Children.Add(actions);
         var cancellation = new CancellationTokenSource();
         d.Closed += (_, _) => {cancellation.Cancel();cancellation.Dispose();};
-        string fetchedUrl = ""; List<Profile>? preview = null; CompatibleImport? previewBatch28=null; FreeCatalogCheckpoint? previewFreeCheckpoint=null; bool fetching = false;
+        string fetchedUrl = ""; List<Profile>? preview = null; CompatibleImport? previewBatch28=null; FreeCatalogCheckpoint? previewFreeCheckpoint=null; bool fetching = false,explicitEmpty=false;
         string FeedError(string code, string sourceId)
         {
             if (code == "STATUS_NOT_FOUND" && statuses.TryGetValue(sourceId, out var snap))
@@ -400,6 +399,8 @@ public sealed partial class MainWindow : Window
         async Task Update()
         {
             preview=null;previewBatch28=null;previewFreeCheckpoint=null;fetchedUrl="";
+            if(editing!=null&&(!data.Subscriptions.Contains(editing)||PublicFeed.IsKnown(CurrentUrl())))
+                throw new SafeError("ACCOUNT_BINDING_CHANGED");
             if(PublicFeed.IsKnown(CurrentUrl())&&publicConsent.IsChecked!=true)throw new SafeError("PUBLIC_APPROVAL_REQUIRED");
             var uri = SubscriptionUrls.Validate(PublicFeed.CanonicalUrl(CurrentUrl()));
             string source = Importer.Fingerprint(uri.AbsoluteUri);
@@ -407,11 +408,18 @@ public sealed partial class MainWindow : Window
             if(sub!=null)source=sub.Id;
             bool publicFeed=PublicFeed.IsKnown(CurrentUrl());if(!publicFeed){await RefreshStatus(uri,sub,cancellation.Token);RequireV2StatusReady21(uri,source);}BuildCards();
             int proxyPort=state.State=="connected"?state.HttpPort:0;
-            var payload = publicFeed ? await FetchPublic28(uri.AbsoluteUri,cancellation.Token,proxyPort) : await SubscriptionClient.Fetch(uri,proxyPort,cancellation: cancellation.Token); if(!publicFeed)CaptureUsage20(source,payload); var batch = publicFeed?PublicFeed.PreviewUpdate(uri.AbsoluteUri,payload.Body,data.IncludeExperimental):Importer.ReadCompatible(SubscriptionUsage20.ConfigBody(payload.Body), data.IncludeExperimental); payload.BindMembers(batch);previewSummary.Text=ImportSummary(batch);previewSummary.Foreground=PublicFeed.IsPartial(batch)?Amber:Muted;previewBatch28=batch;previewFreeCheckpoint=payload.OfficialFreeCheckpoint;preview = batch.Profiles;
-            if (preview.Count == 0 && !(PublicFeed.Resolve(uri.AbsoluteUri)?.Key=="rovunet" && batch.Total==0 && data.Subscriptions.Any(s=>ManagedSource28(s)?.Key=="rovunet"))) throw new SafeError("NO_SUPPORTED_IMPORT"); fetchedUrl = uri.AbsoluteUri;
+            var payload = publicFeed ? await FetchPublic28(uri.AbsoluteUri,cancellation.Token,proxyPort) : await SubscriptionClient.Fetch(uri,proxyPort,cancellation: cancellation.Token);
+            if(!publicFeed)CaptureUsage20(source,payload);
+            string body=publicFeed?payload.Body:SubscriptionUsage20.ConfigBody(payload.Body);
+            explicitEmpty=(editing!=null||sub!=null)&&PublicFeed.IsExplicitEmpty(body);
+            var batch=explicitEmpty?new CompatibleImport():publicFeed?PublicFeed.PreviewUpdate(uri.AbsoluteUri,body,data.IncludeExperimental)
+                :Importer.ReadCompatible(body,data.IncludeExperimental);
+            payload.BindMembers(batch);previewSummary.Text=ImportSummary(batch);previewSummary.Foreground=PublicFeed.IsPartial(batch)?Amber:Muted;previewBatch28=batch;previewFreeCheckpoint=payload.OfficialFreeCheckpoint;preview=batch.Profiles;
+            if(preview.Count==0&&!explicitEmpty)throw new SafeError("NO_SUPPORTED_IMPORT");
+            fetchedUrl=uri.AbsoluteUri;
             error.Text = L.Text(publicFeed&&PublicFeed.IsPartial(batch)?"PUBLIC_PARTIAL_READY":"UPDATE_READY");error.Foreground=publicFeed&&PublicFeed.IsPartial(batch)?Amber:Green; BuildCards();
         }
-        var update = Button("UPDATE", () => { }); var import = Button("IMPORT", () => { }, true);
+        var update = Button("UPDATE", () => { }); var import = Button(editing==null?"IMPORT":"SAVE", () => { }, true);
         update.Click += async (_, _) =>
         { if (fetching) return; fetching = true; urlEditor.IsEnabled = input.IsEnabled = choose.IsEnabled = false; update.IsEnabled = import.IsEnabled = false; try { await Update(); } catch (Exception e) { preview = null; error.Foreground=Red;error.Text = FeedError(e is SafeError se ? se.Code : "FETCH_FAILED", SourceOf(CurrentUrl())); } finally { fetching = false; urlEditor.IsEnabled = input.IsEnabled = choose.IsEnabled = true; update.IsEnabled = import.IsEnabled = true; } };
         import.Click += async (_, _) =>
@@ -426,6 +434,19 @@ public sealed partial class MainWindow : Window
                 if(previewBatch28==null)throw new SafeError("NO_SUPPORTED_IMPORT");
                 if(!PublicFeed.IsKnown(uri.AbsoluteUri))keep=PrivateAlias24(uri)??keep;
                 var existing=data.Subscriptions.FirstOrDefault(x=>x.Id==(keep??Importer.Fingerprint(uri.AbsoluteUri)));
+                if(editing!=null){
+                    if(!data.Subscriptions.Contains(editing))throw new SafeError("CANCELLED");
+                    if(existing!=null&&existing.Id!=editing.Id)throw new SafeError("ACCOUNT_BINDING_CHANGED");
+                    if(existing==null){
+                        if(PublicFeed.IsPartial(previewBatch28))throw new SafeError("INVALID_IMPORT");
+                        if(!explicitEmpty)PublicFeed.ValidateForApply(uri.AbsoluteUri,previewBatch28);
+                        await PrepareManagedReplacement(editing,[],false);
+                        if(!data.Subscriptions.Contains(editing)||data.Subscriptions.Any(s=>s.Url==uri.AbsoluteUri))
+                            throw new SafeError("CANCELLED");
+                        CommitSubscription20(uri,previewBatch28.Profiles,subscriptionName.Text,explicitEmpty:explicitEmpty,replacedSourceId:editing.Id);
+                        d.DialogResult=true;return;
+                    }
+                }
                 bool official=PublicFeed.Resolve(uri.AbsoluteUri)?.Key=="rovunet";
                 if(official){
                     FreeCatalogCheckpoint.RequireFresh(data.OfficialFreeCheckpoint,previewFreeCheckpoint);
@@ -433,13 +454,17 @@ public sealed partial class MainWindow : Window
                 }
                 if(PublicFeed.Resolve(uri.AbsoluteUri) is {} preset)
                     existing??=data.Subscriptions.FirstOrDefault(x=>ManagedSource28(x)?.Key==preset.Key);
-                if(!official||previewBatch28.Total!=0)PublicFeed.ValidateForApply(uri.AbsoluteUri,previewBatch28);
+                if(!explicitEmpty&&(!official||previewBatch28.Total!=0))PublicFeed.ValidateForApply(uri.AbsoluteUri,previewBatch28);
                 if(existing!=null){
                     if(!PublicFeed.IsKnown(uri.AbsoluteUri)&&PublicFeed.IsPartial(previewBatch28))throw new SafeError("INVALID_IMPORT");
                     await PrepareManagedReplacement(existing,previewBatch28.Profiles,official);
                     if(!data.Subscriptions.Contains(existing))throw new SafeError("CANCELLED");
                 }
-                CommitPublicBatch28(uri,previewBatch28,subscriptionName.Text,keep,previewFreeCheckpoint);
+                if(explicitEmpty){
+                    if(existing==null)throw new SafeError("CANCELLED");
+                    CommitSubscription20(uri,[],subscriptionName.Text,existing.Id,explicitEmpty:true);
+                }
+                else CommitPublicBatch28(uri,previewBatch28,subscriptionName.Text,keep,previewFreeCheckpoint);
                 BuildCards(); d.DialogResult = true;
             }
             catch (Exception e) { error.Foreground=Red;error.Text = FeedError(e is SafeError se ? se.Code : "FETCH_FAILED", SourceOf(CurrentUrl())); }

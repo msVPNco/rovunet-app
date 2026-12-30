@@ -75,20 +75,21 @@ public sealed partial class MainWindow
         subscriptionUsage20[source]=usage;
         if(!ownAccountSources20.Contains(source))statuses[source]=usage.Snapshot(source);
     }
-    void CommitSubscription20(Uri uri,List<Profile> imported,string name,string? retainedSourceId=null,FreeCatalogCheckpoint? officialCheckpoint=null,bool rebuild=true)
+    void CommitSubscription20(Uri uri,List<Profile> imported,string name,string? retainedSourceId=null,FreeCatalogCheckpoint? officialCheckpoint=null,bool rebuild=true,bool explicitEmpty=false,string? replacedSourceId=null)
     {
-        if(imported.Count==0)throw new SafeError("NO_SUPPORTED_IMPORT");uri=SubscriptionUrls.Validate(PublicFeed.CanonicalUrl(uri.AbsoluteUri));var preset=PublicFeed.Resolve(uri.AbsoluteUri);
+        if(imported.Count==0&&!explicitEmpty)throw new SafeError("NO_SUPPORTED_IMPORT");uri=SubscriptionUrls.Validate(PublicFeed.CanonicalUrl(uri.AbsoluteUri));var preset=PublicFeed.Resolve(uri.AbsoluteUri);
         var nextFreeCheckpoint=preset?.Key=="rovunet"
             ? FreeCatalogCheckpoint.RequireFresh(data.OfficialFreeCheckpoint,officialCheckpoint)
             : data.OfficialFreeCheckpoint;
         string source=retainedSourceId??(preset!=null?data.Subscriptions.FirstOrDefault(s=>ManagedSource28(s)?.Key==preset.Key)?.Id:null)??Importer.Fingerprint(uri.AbsoluteUri);
         if(statuses.GetValueOrDefault(source)?.Error=="ACCOUNT_BINDING_CHANGED")throw new SafeError("ACCOUNT_BINDING_CHANGED");
         var owners=ManagedOwners(source,preset?.Key=="rovunet");
+        if(replacedSourceId!=null)owners.Add(replacedSourceId);
         var excluded=data.DeletedSubscriptionItems.Where(x=>owners.Contains(x.Key)).SelectMany(x=>x.Value).ToHashSet();
         if(excluded.Count>0)imported=imported.Where(p=>!excluded.Contains(SubscriptionItemKey(p,p.Raw))&&
             !excluded.Contains(SubscriptionLinkKey(p.Raw))).ToList();
         if(preset?.Key=="rovunet" && imported.Any(p=>p.FreeDeadline<=DateTimeOffset.UtcNow))throw new SafeError("ROVUNET_FREE_EXPIRED");
-        var old=data.Profiles.Where(p=>owners.Contains(p.SourceId)).OrderByDescending(p=>p.SourceId==source).GroupBy(p=>p.ItemId.Length>0?p.ItemId:Importer.Fingerprint(p.Raw)).ToDictionary(g=>g.Key,g=>g.First());
+        var old=data.Profiles.Where(p=>owners.Contains(p.SourceId)&&p.SourceId!=replacedSourceId).OrderByDescending(p=>p.SourceId==source).GroupBy(p=>p.ItemId.Length>0?p.ItemId:Importer.Fingerprint(p.Raw)).ToDictionary(g=>g.Key,g=>g.First());
         string collectionName=name.Trim().Length>0?name.Trim():data.Subscriptions.FirstOrDefault(s=>s.Id==source)?.Name??PublicFeed.NameFor(uri.AbsoluteUri);
         var overrides=new Dictionary<string,string>(data.LocalOverrideSources);var names=new Dictionary<string,string>(data.LocalOverrideNames);
         var outsideIds=data.Profiles.Where(p=>!owners.Contains(p.SourceId)).Select(p=>p.Id).ToHashSet();
@@ -228,11 +229,14 @@ public sealed partial class MainWindow
             // Only work on the response snapshot away from the dispatcher. The
             // selected source, its freshness and the final commit stay on UI.
             bool experimental=data.IncludeExperimental;
-            var batch=await Task.Run(()=>{
+            var (batch,explicitEmpty)=await Task.Run(()=>{
+                string body=publicFeed?payload.Body:SubscriptionUsage20.ConfigBody(payload.Body);
+                bool empty=PublicFeed.IsExplicitEmpty(body);
+                if(empty)return (new CompatibleImport(),true);
                 var parsed=publicFeed?PublicFeed.PreviewUpdate(uri.AbsoluteUri,payload.Body,experimental)
-                    :Importer.ReadCompatible(SubscriptionUsage20.ConfigBody(payload.Body),experimental);
+                    :Importer.ReadCompatible(body,experimental);
                 payload.BindMembers(parsed);
-                return parsed;
+                return (parsed,false);
             },stop);
             if(data.IncludeExperimental!=experimental)throw new SafeError("CANCELLED");
             validationSummary=ImportSummary(batch);
@@ -242,8 +246,8 @@ public sealed partial class MainWindow
             {
                 var official=ManagedSource28(sub)?.Key=="rovunet";
                 if(official)FreeCatalogCheckpoint.RequireFresh(data.OfficialFreeCheckpoint,payload.OfficialFreeCheckpoint);
-                if(!official||batch.Total!=0)PublicFeed.ValidateForApply(uri.AbsoluteUri,batch);
-                if(batch.Profiles.Count>0||official&&batch.Total==0)
+                if(!explicitEmpty&&(!official||batch.Total!=0))PublicFeed.ValidateForApply(uri.AbsoluteUri,batch);
+                if(explicitEmpty||batch.Profiles.Count>0||official&&batch.Total==0)
                     await PrepareManagedReplacement(sub,batch.Profiles,official);
                 if(!data.Subscriptions.Contains(sub))throw new SafeError("CANCELLED");
             }
@@ -254,7 +258,7 @@ public sealed partial class MainWindow
                 Notify(L.Text("SUBSCRIPTION_UPDATED"));
             }
             else{
-                CommitSubscription20(uri,batch.Profiles,sub.Name,sub.Id,payload.OfficialFreeCheckpoint,rebuild:false);
+                CommitSubscription20(uri,batch.Profiles,sub.Name,sub.Id,payload.OfficialFreeCheckpoint,rebuild:false,explicitEmpty:explicitEmpty);
                 rebuild=true;
                 subscriptionOutcomes30[source]=new("SUBSCRIPTION_UPDATED",DateTimeOffset.UtcNow);
                 Notify(L.Text("SUBSCRIPTION_UPDATED")+" · "+validationSummary);

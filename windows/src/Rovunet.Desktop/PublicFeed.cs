@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Rovunet.Core;
 
@@ -48,6 +49,26 @@ public static class PublicFeed
     public static bool IsKnown(string url) => Resolve(url)!=null;
     public static bool IsPartial(CompatibleImport batch)=>batch.Skipped.Values.Any(n=>n>0);
 
+    internal const string EmptySnapshot = """{"version":1,"items":[]}""";
+
+    internal static bool IsExplicitEmpty(string body)
+    {
+        string text=body.Trim().TrimStart('\uFEFF');
+        if(!text.StartsWith('{'))return false;
+        try {
+            using var document=JsonDocument.Parse(text,new JsonDocumentOptions{MaxDepth=16});
+            var root=document.RootElement;
+            var properties=root.EnumerateObject().ToArray();
+            return properties.Select(p=>p.Name).Distinct(StringComparer.Ordinal).Count()==properties.Length
+                && properties.All(p=>p.Name is "version" or "items" or "name")
+                && root.TryGetProperty("version",out var version) && version.ValueKind==JsonValueKind.Number
+                && version.TryGetInt32(out int value) && value==1
+                && root.TryGetProperty("items",out var items) && items.ValueKind==JsonValueKind.Array && items.GetArrayLength()==0
+                && (!root.TryGetProperty("name",out var name)||name.ValueKind==JsonValueKind.String&&name.GetString()!.Length<=120);
+        }
+        catch(JsonException){return false;}
+    }
+
     public static string NameFor(string url) => Resolve(url)?.DisplayName??"";
 
     public static void ValidateForApply(string url,CompatibleImport batch)
@@ -73,7 +94,9 @@ public static class PublicFeed
                 budget.Token.ThrowIfCancellationRequested();
                 first=await fetch(SubscriptionUrls.Validate(MahsaApi32),budget.Token,proxyPort);
             }
-            budget.Token.ThrowIfCancellationRequested();return new(string.Join('\n',MahsaFeed28.Decode(first.Body)),first.Date,"");
+            budget.Token.ThrowIfCancellationRequested();
+            var links=MahsaFeed28.Decode(first.Body);
+            return new(links.Length==0?EmptySnapshot:string.Join('\n',links),first.Date,"");
         }
         catch(OperationCanceledException)when(budget.IsCancellationRequested&&!cancellation.IsCancellationRequested){throw new SafeError("FETCH_FAILED");}
         catch(SafeError error)when(error.Code=="CANCELLED"&&budget.IsCancellationRequested&&!cancellation.IsCancellationRequested){throw new SafeError("FETCH_FAILED");}

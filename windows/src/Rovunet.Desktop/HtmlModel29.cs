@@ -152,7 +152,13 @@ public sealed partial class MainWindow
             case TextBlock text:node["kind"]="text";node["text"]=text.Text;node["color"]=HtmlBrush29(text.Foreground);node["size"]=text.FontSize;node["weight"]=text.FontWeight.ToOpenTypeWeight();node["nowrap"]=text.TextWrapping==TextWrapping.NoWrap;break;
             case PasswordBox password:node["kind"]="password";node["id"]=HtmlId29(password);node["value"]=password.Password;node["enabled"]=password.IsEnabled;break;
             case TextBox input:node["kind"]="input";node["id"]=HtmlId29(input);node["value"]=input.Text;node["enabled"]=input.IsEnabled;node["readonly"]=input.IsReadOnly;node["multiline"]=input.AcceptsReturn;break;
-            case ComboBox combo:node["kind"]="select";node["chainLayer"]=combo.Tag is string layerTag&&layerTag.StartsWith("chain:layer:",StringComparison.Ordinal);node["id"]=HtmlId29(combo);node["enabled"]=combo.IsEnabled;node["value"]=combo.SelectedIndex;node["options"]=combo.Items.Cast<object>().Select(item=>L.CurrentLiteral(item is ComboBoxItem option?option.Content?.ToString()??"":combo.DisplayMemberPath.Length>0?item.GetType().GetProperty(combo.DisplayMemberPath)?.GetValue(item)?.ToString()??item.ToString()??"":item.ToString()??"")).ToArray();break;
+            case ComboBox combo:
+                node["kind"]="select";node["chainLayer"]=combo.Tag is string layerTag&&layerTag.StartsWith("chain:layer:",StringComparison.Ordinal);
+                node["id"]=HtmlId29(combo);node["enabled"]=combo.IsEnabled;node["value"]=combo.SelectedIndex;
+                node["options"]=combo.Items.Cast<object>().Select(item=>L.CurrentLiteral(item is ComboBoxItem option?option.Content?.ToString()??"":combo.DisplayMemberPath.Length>0?item.GetType().GetProperty(combo.DisplayMemberPath)?.GetValue(item)?.ToString()??item.ToString()??"":item.ToString()??"")).ToArray();
+                if(combo.Items.Count>0&&combo.Items[0] is FreeCountryOption)
+                    node["countries"]=combo.Items.Cast<FreeCountryOption>().Select(item=>item.Flag==null?"":item.Code).ToArray();
+                break;
             case TabControl tabs:node["kind"]="tabs";node["id"]=HtmlId29(tabs);node["enabled"]=tabs.IsEnabled;node["value"]=tabs.SelectedIndex;node["options"]=tabs.Items.OfType<TabItem>().Select(tab=>tab.Header?.ToString()??"").ToArray();node["children"]=new[]{Child((tabs.SelectedItem as TabItem)?.Content)};break;
             case ListBox list when list.Items.Count==0||list.Items[0] is ScanEntry:
                 long listId=HtmlId29(list);int offset=ScanPageStart(htmlScanOffsets29.GetValueOrDefault(listId),list.Items.Count);

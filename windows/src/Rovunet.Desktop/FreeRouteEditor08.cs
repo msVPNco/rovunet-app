@@ -1,10 +1,44 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Media;
 using Rovunet.Core;
 
 namespace Rovunet.Desktop;
 public sealed partial class MainWindow
 {
+    sealed record FreeCountryOption(string Code,string Label,ImageSource? Flag)
+    {
+        public override string ToString()=>Label;
+    }
+
+    ComboBox FreeCountryPicker08(string[] regions,int selectedIndex)
+    {
+        var line=new FrameworkElementFactory(typeof(StackPanel));
+        line.SetValue(StackPanel.OrientationProperty,Orientation.Horizontal);
+        line.SetValue(FlowDirectionProperty,FlowDirection.LeftToRight);
+        var flag=new FrameworkElementFactory(typeof(Image));
+        flag.SetBinding(Image.SourceProperty,new Binding(nameof(FreeCountryOption.Flag)));
+        flag.SetValue(WidthProperty,21d);flag.SetValue(HeightProperty,14d);
+        flag.SetValue(VerticalAlignmentProperty,VerticalAlignment.Center);
+        flag.SetValue(MarginProperty,new Thickness(0,0,6,0));
+        line.AppendChild(flag);
+        var label=new FrameworkElementFactory(typeof(TextBlock));
+        label.SetBinding(TextBlock.TextProperty,new Binding(nameof(FreeCountryOption.Label)));
+        label.SetValue(VerticalAlignmentProperty,VerticalAlignment.Center);
+        line.AppendChild(label);
+        var template=new DataTemplate(typeof(FreeCountryOption)){VisualTree=line};
+        var auto=new DataTrigger{Binding=new Binding(nameof(FreeCountryOption.Flag)),Value=null};
+        flag.Name="CountryFlag";
+        auto.Setters.Add(new Setter(VisibilityProperty,Visibility.Collapsed,"CountryFlag"));
+        template.Triggers.Add(auto);
+        return new ComboBox{
+            ItemsSource=regions.Select(code=>new FreeCountryOption(code,code.Length==0?L.Text("CORE_AUTO"):code,
+                FlagImageForCountry(code)?.Source)).ToArray(),
+            ItemTemplate=template,SelectedIndex=selectedIndex,Tag="FREE_QUICK_COUNTRY"
+        };
+    }
+
     Profile SaveFreeProfile08(string kind,string region)
     {
         string raw=FreeRoutes08.Create(kind,region);
@@ -23,27 +57,25 @@ public sealed partial class MainWindow
         panel.Children.Add(Text("Aether · Psiphon",19));
         panel.Children.Add(Text(L.Text("LOCAL_FREE_QUICK_HINT"),12,Muted));
         var regions=FreeRoutes08.Regions.ToArray();
-        var country=new ComboBox{ItemsSource=regions.Select(x=>x.Length==0?L.Text("CORE_AUTO"):x).ToArray(),SelectedIndex=0,Tag="FREE_QUICK_COUNTRY"};
+        var country=FreeCountryPicker08(regions,0);
         panel.Children.Add(OutlinedField("COUNTRY",country));
         bool CanStart()=>!busy&&!closing&&client==null&&state.State is not ("connected" or "connecting" or "disconnecting");
         var error=Text(CanStart()?"":L.Text("LOCAL_FREE_DISCONNECT"),12,Red);
-        foreach(string kind in new[]{"free-warp","free-psiphon","free-warp-psiphon"}){
-            string title=FreeRoutes08.Title(kind);
-            var button=Button("CONNECT",()=>{
-                if(!CanStart()){error.Text=L.Text("LOCAL_FREE_DISCONNECT");return;}
-                try{
-                    if(country.SelectedIndex<0)throw new SafeError("INVALID_IMPORT");
-                    SaveFreeProfile08(kind,kind=="free-warp"?"":regions[country.SelectedIndex]);
-                    page.Close();
-                    CancelRouting28();
-                    _=Run(Connect);
-                }catch(SafeError e){error.Text=L.Text(e.Code);}catch{error.Text=L.Text("PRIVATE_STORE_FAILED");}
-            },true);
-            button.Content=L.Text("CONNECT")+" · "+title;
-            System.Windows.Automation.AutomationProperties.SetName(button,L.Text("CONNECT")+" · "+title);
-            button.Tag="free-quick:"+kind;
-            button.IsEnabled=CanStart();panel.Children.Add(button);
-        }
+        const string kind="free-psiphon";
+        var button=Button("CONNECT",()=>{
+            if(!CanStart()){error.Text=L.Text("LOCAL_FREE_DISCONNECT");return;}
+            try{
+                if(country.SelectedIndex<0)throw new SafeError("INVALID_IMPORT");
+                SaveFreeProfile08(kind,regions[country.SelectedIndex]);
+                page.Close();
+                CancelRouting28();
+                _=Run(Connect);
+            }catch(SafeError e){error.Text=L.Text(e.Code);}catch{error.Text=L.Text("PRIVATE_STORE_FAILED");}
+        },true);
+        button.Content=L.Text("CONNECT")+" · "+FreeRoutes08.Title(kind);
+        System.Windows.Automation.AutomationProperties.SetName(button,button.Content.ToString());
+        button.Tag="free-quick:"+kind;
+        button.IsEnabled=CanStart();panel.Children.Add(button);
         panel.Children.Add(error);return Card(panel);
     }
 
@@ -54,8 +86,8 @@ public sealed partial class MainWindow
         var panel=new StackPanel{Margin=new(18)};
         panel.Children.Add(Text(L.Text("LOCAL_FREE_HINT"),14,Muted));
         var regions=kind=="free-warp"?new[]{""}:FreeRoutes08.Regions.ToArray();
-        var choice=new ComboBox{ItemsSource=regions.Select(x=>x.Length==0?L.Text("CORE_AUTO"):x).ToArray(),
-            SelectedIndex=original==null?0:Array.IndexOf(regions,FreeRoutes08.Region(original.Raw)),IsEnabled=regions.Length>1};
+        var choice=FreeCountryPicker08(regions,original==null?0:Array.IndexOf(regions,FreeRoutes08.Region(original.Raw)));
+        choice.IsEnabled=regions.Length>1;
         panel.Children.Add(OutlinedField("COUNTRY",choice));
         var error=Text("",13,Red);panel.Children.Add(error);
         void Apply(){

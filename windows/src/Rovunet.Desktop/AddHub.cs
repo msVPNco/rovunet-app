@@ -57,6 +57,9 @@ public sealed partial class MainWindow
         Item("TEST_COLLECTION",()=>CollectionTestDialog(Members()),()=>Idle()&&CountryTestScope(Members()).Any(p=>SupportPolicy.Allowed(p,data.IncludeExperimental)));Item("STABILITY_TEST",()=>CollectionTestDialog(Members(),3),()=>Idle()&&CountryTestScope(Members()).Any(p=>SupportPolicy.Allowed(p,data.IncludeExperimental)));Item("TCP_CHECK",()=>TcpCollection(Members()),()=>!busy&&CountryTestScope(Members()).Any(p=>SupportPolicy.Allowed(p,data.IncludeExperimental)&&CollectionProbePlan.IsDirect(p)));Item("SORT_LATENCY",()=>SortGroup(Members(),false),Sortable);Item("SORT_RELIABILITY",()=>SortGroup(Members(),true),Sortable);Item("CLEAR_TESTS",()=>ClearTests(Members()),Measured);
         Item("REGROUP",Regroup,()=>Idle()&&data.Profiles.Count>0);Item("UNDO_GROUP",UndoGroups,()=>Idle()&&data.RegroupUndo.Count>0);Item("DUPLICATES",RemoveDuplicates,()=>Idle()&&data.Profiles.Count>0);
         Subscription? SavedSubscription()=>data.Subscriptions.FirstOrDefault(s=>"sub:"+s.Id==choose.SelectedValue?.ToString());
+        Item("UPDATE",()=>{if(SavedSubscription() is {} saved)_=UpdateCollection20(saved.Id);},()=>SavedSubscription()!=null);
+        Item("EDIT",()=>{if(SavedSubscription() is {} saved)SubscriptionDialog(saved.Id,null);},
+            ()=>!busy&&SavedSubscription() is {} saved&&ManagedSource28(saved)==null);
         Item("DELETE_COLLECTION",()=>{
             if(SavedSubscription() is not {} saved||!Confirm(L.Text("DELETE_COLLECTION_CONFIRM")))return;
             DeleteSubscription(saved.Id);BuildCards();

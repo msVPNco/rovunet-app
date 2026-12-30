@@ -36,8 +36,15 @@ public sealed partial class MainWindow
         CountryMenu(menu,members);
         MenuHeading(menu,"MENU_MANAGE");
         if(members[0].SourceId.Length>0){
-            menu.Items.Add(MenuAction("UPDATE",()=>_ = UpdateCollection20(members[0].SourceId)));
-            menu.Items.Add(MenuAction("SUBSCRIPTION_DETAILS",()=>ShowSubscriptionDetails21(members[0].SourceId)));
+            string source=members[0].SourceId;
+            menu.Items.Add(MenuAction("UPDATE",()=>_ = UpdateCollection20(source)));
+            var subscription=data.Subscriptions.FirstOrDefault(s=>s.Id==source);
+            if(subscription!=null&&ManagedSource28(subscription)==null){
+                var edit=MenuAction("EDIT",()=>SubscriptionDialog(source,null));
+                edit.Header=L.Text("EDIT")+" · "+L.Text("SUBSCRIPTION_URL");
+                menu.Items.Add(edit);
+            }
+            menu.Items.Add(MenuAction("SUBSCRIPTION_DETAILS",()=>ShowSubscriptionDetails21(source)));
         }
         var rename = MenuAction("RENAME", () => Rename(members)); rename.IsEnabled = !busy && state.State != "connected"; menu.Items.Add(rename);
         var move=MenuAction("MOVE_COLLECTION",()=>MoveProfiles(members));move.IsEnabled=members.All(p=>p.SourceId.Length==0);menu.Items.Add(move);

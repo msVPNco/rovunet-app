@@ -146,7 +146,28 @@
         result.value=node.value||'';result.disabled=node.enabled===false;result.readOnly=!!node.readonly;result.autocomplete='off';result.spellcheck=false;
         result.dataset.field=String(node.id);result.addEventListener('input',()=>fieldSend(node.id,result.value));result.addEventListener('change',()=>fieldSend(node.id,result.value,true));break;
       }
-      case 'select':result=el('select','n-select');if(node.chainLayer)result.dataset.chainLayer='true';(node.options||[]).forEach((label,index)=>{const option=el('option','',label);option.value=String(index);result.append(option);});result.selectedIndex=node.value;result.disabled=node.enabled===false;result.dataset.field=String(node.id);result.addEventListener('change',()=>send('native',node.id,result.selectedIndex));break;
+      case 'select':{
+        result=el('select','n-select');
+        if(node.chainLayer)result.dataset.chainLayer='true';
+        const countries=node.countries&&CSS.supports('appearance','base-select');
+        if(countries){
+          result.classList.add('country-select');
+          const face=el('button');
+          face.append(el('selectedcontent'));
+          result.append(face);
+        }
+        (node.options||[]).forEach((label,index)=>{
+          const option=el('option','',countries?undefined:label);
+          option.value=String(index);
+          const flag=countries?countryImage(node.countries[index]):null;
+          if(flag)option.append(flag);
+          if(countries)option.append(el('span','',label));
+          result.append(option);
+        });
+        result.selectedIndex=node.value;result.disabled=node.enabled===false;result.dataset.field=String(node.id);
+        result.addEventListener('change',()=>send('native',node.id,result.selectedIndex));
+        break;
+      }
       case 'scan-list':{
         result=el('div','n-stack scan-list');(node.rows||[]).forEach(entry=>{const row=el('label','scan-result n-surface n-row');const check=el('input');check.dataset.scanKey=node.id+':'+entry.address;check.type='checkbox';check.checked=entry.selected;check.disabled=!entry.enabled;check.addEventListener('change',()=>send('scan-select',node.id,check.checked+'|'+entry.address));const copy=el('div','n-stack');copy.append(roll(entry.address,'profile-name','ltr'));const ping=el('small','',entry.transport+' · '+entry.ping+' · '+entry.checks);ping.style.color=entry.pingColor;const description=roll(entry.description,'profile-result');description.style.color=entry.color;copy.append(ping,description);row.append(check,copy);result.append(row);});
         const size=node.pageSize||150;

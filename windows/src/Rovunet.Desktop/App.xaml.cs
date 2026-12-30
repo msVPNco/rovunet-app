@@ -123,6 +123,13 @@ public partial class App : Application
             if(!Path.IsPathFullyQualified(resizeReport)||File.Exists(resizeReport)){Shutdown(12);return;}
             var resizeWindow=new MainWindow(new(){UseSystemProxy=false,IncludeExperimental=true},true){HtmlFixture29=true};MainWindow=resizeWindow;resizeWindow.htmlFixtureFolder29=Path.GetDirectoryName(resizeReport);resizeWindow.Show();bool passed=await resizeWindow.RunHtmlResize41(resizeReport);resizeWindow.Close();Shutdown(passed?0:1);return;
         }
+        if(e.Args is ["--ui-source-alignment",var alignmentReport]) {
+            if(!Path.IsPathFullyQualified(alignmentReport)||File.Exists(alignmentReport)){Shutdown(12);return;}
+            var fixture=new MainWindow(new(){UseSystemProxy=false},true){HtmlFixture29=true};
+            MainWindow=fixture;fixture.htmlFixtureFolder29=Path.GetDirectoryName(alignmentReport);fixture.Show();
+            bool passed=await fixture.RunSourceAlignment(alignmentReport);
+            fixture.Close();Shutdown(passed?0:1);return;
+        }
         if(e.Args is ["--ui-subscription-lifecycle",var lifecycleReport]) {
             if(!Path.IsPathFullyQualified(lifecycleReport)||File.Exists(lifecycleReport)){Shutdown(12);return;}
             var fixture=new MainWindow(new(){UseSystemProxy=false},true);

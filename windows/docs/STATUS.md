@@ -1,3 +1,10 @@
+## Windows 0.2.7 subscription source review
+
+The public source page offers Mahsa, Anonymous and personal subscription import.
+Psiphon has a separate connection control with offline country flags. Saved
+subscription refresh accepts a validated empty version 1 membership snapshot.
+Personal links can be changed through the card menu after preview.
+
 ## Local country flag review
 
 Country images are staged on a copy of Preview.20 verified against the installed file manifest. No installer was produced.

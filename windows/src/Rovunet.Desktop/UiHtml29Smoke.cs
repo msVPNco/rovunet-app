@@ -40,7 +40,7 @@ public sealed partial class MainWindow
             }
             L.Language=data.Language="fa";data.Theme="dark";Width=480;ApplyTheme();Build();Activate();html29!.Focus();QueueHtml29();await Wait("document.documentElement.lang==='fa'&&document.querySelector('.profile')!==null");
             await html29.CoreWebView2.ExecuteScriptAsync("document.querySelector('.free-entry').click()");
-            checks["home_free_shortcut_opens_existing_sources_page"]=await Wait("document.querySelector('.native-page')?.textContent.includes("+JsonSerializer.Serialize(L.Text("SOURCE_MAHSA"))+")&&document.querySelector('.native-page')?.textContent.includes('Aether')&&document.querySelector('.native-page')?.textContent.includes('Tor · Snowflake')");
+            checks["home_free_shortcut_opens_existing_sources_page"]=await Wait("document.querySelector('.native-page')?.textContent.includes("+JsonSerializer.Serialize(L.Text("SOURCE_MAHSA"))+")&&document.querySelector('.native-page')?.textContent.includes('Aether')&&document.querySelector('.native-page')?.textContent.includes("+JsonSerializer.Serialize(L.Text("ADD_SUBSCRIPTION"))+")");
             await CloseNavigation();QueueHtml29();await Wait("document.querySelector('.free-entry')!==null");
             string selected=data.SelectedId,order=string.Join(',',data.Profiles.Select(p=>p.Id));
             // A real pointer click focuses the card before the click fires.

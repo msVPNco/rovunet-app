@@ -30,7 +30,7 @@ public static class MahsaFeed28
                     if(links.Add(link)){bytes+=Encoding.UTF8.GetByteCount(link)+1;if(bytes>Importer.MaxBytes)throw new SafeError("IMPORT_TOO_LARGE");}
                 }
             }
-            if(links.Count==0)throw new SafeError("NO_SUPPORTED_IMPORT");return links.ToArray();
+            return links.ToArray();
         }catch(SafeError){throw;}catch{throw new SafeError("MAHSA_DECODE_FAILED");}
         finally{if(encrypted!=null)CryptographicOperations.ZeroMemory(encrypted);if(clear!=null)CryptographicOperations.ZeroMemory(clear);}
     }

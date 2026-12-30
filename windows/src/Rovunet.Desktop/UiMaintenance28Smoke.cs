@@ -53,7 +53,7 @@ public sealed partial class MainWindow
             checks["mahsa_invalid_padding_rejected"]=Reject(()=>MahsaFeed28.Decode(Convert.ToBase64String(new byte[32])),"MAHSA_DECODE_FAILED");
             checks["mahsa_non_json_rejected"]=Reject(()=>MahsaFeed28.Decode(Encrypt("not JSON")),"MAHSA_DECODE_FAILED");
             checks["mahsa_duplicate_critical_json_key_rejected"]=Reject(()=>MahsaFeed28.Decode(Encrypt("{\"mci\":[],\"mci\":[],\"mtn\":[]}")),"MAHSA_DECODE_FAILED");
-            checks["mahsa_empty_feed_rejected"]=Reject(()=>MahsaFeed28.Decode(Encrypt("{\"mci\":[],\"mtn\":[]}")),"NO_SUPPORTED_IMPORT");
+            checks["mahsa_explicit_empty_is_valid"]=MahsaFeed28.Decode(Encrypt("{\"mci\":[],\"mtn\":[]}")).Length==0;
             checks["public_presets_only_mahsa_and_anonymous"]=PublicFeed.Presets.Select(p=>p.Key).SequenceEqual(RovunetFreeCatalog.Enabled?new[]{"mahsa","anonymous","rovunet"}:new[]{"mahsa","anonymous"});
 
             string oldUrl="https://raw.githubusercontent.com/hiddify/hiddify-app/refs/heads/main/test.configs/mahsa",source=Importer.Fingerprint(oldUrl);

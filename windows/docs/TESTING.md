@@ -181,3 +181,9 @@ Preview.26 checks donor serialization, work queue refill, quality windows, versi
 
 ## Preview.28
 Run --ui-free-checkpoint23 on the Free-enabled build for replacement and rollback. Check real startup with saved public collections, a personal subscription, renderer-startup.json and TUN HTTPS without a system proxy. Confirm broker exit and restart on upgrade.
+## Windows 0.2.7 subscription source review
+
+Run `Rovunet.exe --ui-source-alignment <absolute-report-path>` with a fresh report
+path. It checks WebView2 country flags, the region passed to the existing
+Psiphon connection action, startup refresh with explicit empty membership,
+malformed responses and personal link replacement with synthetic inputs.

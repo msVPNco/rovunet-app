@@ -430,6 +430,11 @@ body[data-theme=amoled] .native-page{--np-settings:#101319;--np-raised:#33323d;-
 .native-page .n-field>label{font-size:12px;color:var(--muted);font-weight:500}
 .native-page :is(.n-input,.n-select){min-height:46px;border-radius:12px;border:1px solid var(--outline);background:transparent;color:var(--ink);padding:10px 12px}
 .native-page :is(.n-input,.n-select):focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent)}
+.native-page .country-select,.native-page .country-select::picker(select){appearance:base-select}
+.native-page .country-select::picker(select){background:var(--bg);color:var(--ink);border:1px solid var(--outline);border-radius:12px}
+.country-select :is(option,selectedcontent){display:flex;align-items:center;gap:6px;direction:ltr}
+.country-select option{padding:8px 12px}
+.country-select option:hover{background:color-mix(in srgb,var(--accent) 15%,transparent)}
 .native-page .n-surface{background:var(--np-settings);border:0;border-radius:18px;padding:2px 16px;margin:4px 0 12px}
 .native-page .n-surface.n-row{padding:8px 12px}
 .native-page .n-check,.native-page .n-radio{min-height:52px;padding:8px 0;border-bottom:1px solid var(--np-line)}
