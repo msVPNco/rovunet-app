@@ -11,11 +11,16 @@ on:
         type: boolean
         description: Prepare a public unsigned APK for offline signing
         default: false
+      warp_debug_73:
+        type: boolean
+        description: Build the Android Code 73 Aether WARP debug APK for phone testing
+        default: false
 permissions:
   contents: read
 
 jobs:
   vpn-device:
+    if: ${{ !inputs.warp_debug_73 }}
     runs-on: ubuntu-24.04
     timeout-minutes: 100
     env:
@@ -128,3 +133,87 @@ jobs:
             ${{ runner.temp }}/rovunet-code73-apk-badging.txt
           if-no-files-found: error
           retention-days: 5
+
+  warp-debug-73:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.warp_debug_73 && !inputs.require_public }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      SOURCE_SHA: 14eef350d3bf5184168b5a72e55694ce9d75daab
+      GOTOOLCHAIN: auto
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - name: Set up Android build tools
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;35.0.0' 'build-tools;36.0.0' 'ndk;29.0.14206865'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: slipstream-cargo-${{ runner.os }}-${{ hashFiles('tools/native/slipstream-android.patch') }}
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/wrapper
+            ~/.gradle/verified-inputs
+            ~/.gradle/verified-maven
+          key: gradle-verified-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'tools/veyra/prepare-gradle.py') }}
+      - name: Build and test the Full Debug candidate
+        run: |
+          python3 tools/veyra/prepare-gradle.py
+          python3 tools/veyra/prepare-native.py
+          bash gradlew -Dorg.gradle.jvmargs='-Xmx6g -Dfile.encoding=UTF-8' --max-workers=2 :app:testFullDebugUnitTest :app:assembleFullDebug -ProvunetVerifiedBuildInputs=true -PveyraPrebuiltNative=true -ProvunetDeviceCandidate=true --stacktrace
+      - name: Verify the installable Code 73 APK
+        run: |
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          out="$RUNNER_TEMP/warp-debug-73"
+          mkdir -p "$out"
+          apk="$out/Rovunet-Aether-WARP-Code73-Full-Debug.apk"
+          cp app/build/outputs/apk/full/debug/*-full-debug-universal.apk "$apk"
+          "$tools/aapt2" dump badging "$apk" > "$out/apk-badging.txt"
+          grep -E "^package: name='app\.veyra\.client\.candidate' versionCode='73' versionName='0\.3\.0-alpha23\.11-candidate73'" "$out/apk-badging.txt"
+          grep -Fx 'application-debuggable' "$out/apk-badging.txt"
+          "$tools/apksigner" verify --verbose --print-certs "$apk" > "$out/signature.txt"
+          grep -F 'CN=Android Debug' "$out/signature.txt"
+          python3 tools/quality/check-gomobile-apk.py "$apk"
+          python3 tools/quality/check-slipstream-apk.py "$apk"
+          python3 - "$apk" <<'PY'
+          import sys
+          import zipfile
+          from pathlib import Path
+
+          staged = Path('app/build/generated/aether/jniLibs')
+          with zipfile.ZipFile(sys.argv[1]) as apk:
+              for abi in ('arm64-v8a', 'armeabi-v7a', 'x86_64'):
+                  assert apk.read(f'lib/{abi}/libaether.so') == (staged / abi / 'libaether.so').read_bytes(), abi
+              dex = (name for name in apk.namelist() if name.startswith('classes') and name.endswith('.dex'))
+              assert any(b'--tls-verify' in apk.read(name) for name in dex), 'Missing mandatory WARP TLS verification'
+          PY
+          (
+            cd "$out"
+            sha256sum Rovunet-Aether-WARP-Code73-Full-Debug.apk | tee SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+            printf '%s\n' "$SOURCE_SHA" > source-commit.txt
+          )
+      - name: Upload the Code 73 debug APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Rovunet-Aether-WARP-Code73-Full-Debug
+          path: ${{ runner.temp }}/warp-debug-73/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
