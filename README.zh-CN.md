@@ -30,9 +30,9 @@
 | **Android** | **0.3.0 Alpha 23.9 · code 71 · 预发布** | [通用 APK](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/Rovunet-v0.3.0-alpha23.9-full-release-universal.apk) · [预发布](https://github.com/msVPNco/rovunet-app/releases/tag/v0.3.0-alpha23.9-code71) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/v0.3.0-alpha23.9-code71/SHA256SUMS.txt) · [Android 指南](docs/android/README.zh-CN.md) |
 | **Windows** | **0.2.7 · x64** | [x64 安装包](https://github.com/msVPNco/rovunet-app/releases/download/windows-v0.2.7/Rovunet-Windows-0.2.7-x64-Setup.exe) · [正式发布](https://github.com/msVPNco/rovunet-app/releases/tag/windows-v0.2.7) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/windows-v0.2.7/SHA256.txt) · [Windows 指南](windows/README.md) |
 | **Linux** | 计划中 | 暂无发布 |
-| **macOS** | **0.2.1 Beta 35 · 构建 38 · macOS 15+ · 预发布** | [Apple Silicon](https://github.com/msVPNco/rovunet-app/releases/download/macos-v0.2.1-beta.35/Rovunet-macOS-0.2.1-beta.35-AppleSilicon-arm64.pkg) · [Intel](https://github.com/msVPNco/rovunet-app/releases/download/macos-v0.2.1-beta.35/Rovunet-macOS-0.2.1-beta.35-Intel-x64.pkg) · [预发布](https://github.com/msVPNco/rovunet-app/releases/tag/macos-v0.2.1-beta.35) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/macos-v0.2.1-beta.35/SHA256SUMS.txt) · [Mac 指南](docs/macos/README.zh-CN.md) |
+| **macOS** | **0.2.1 Beta 36 · 构建 44 · macOS 15+ · 预发布** | [Apple Silicon](https://github.com/msVPNco/rovunet-app/releases/download/macos-v0.2.1-beta.36/Rovunet-macOS-0.2.1-beta.36-AppleSilicon-arm64.pkg) · [Intel](https://github.com/msVPNco/rovunet-app/releases/download/macos-v0.2.1-beta.36/Rovunet-macOS-0.2.1-beta.36-Intel-x64.pkg) · [预发布](https://github.com/msVPNco/rovunet-app/releases/tag/macos-v0.2.1-beta.36) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/macos-v0.2.1-beta.36/SHA256SUMS.txt) · [Mac 指南](docs/macos/README.zh-CN.md) |
 
-**macOS 设置** — 已内置 OpenVPN TCP 客户端。如需全局 VPN，安装 Beta 35 后，请在 **设置 → 安装 / 更新 TUN 服务** 中完成安装，然后启用 TUN。
+**macOS 设置** — 可将 WARP 或 Tor 添加到主屏幕。如需全局 VPN，安装或升级到 Beta 36 后，请在 **设置 → 安装 / 更新 TUN 服务** 中完成安装，然后启用 TUN。 如果 WARP 首次连接失败，请选择自动模式后重试。
 
 每个平台都有各自的标签、文件、校验和与签名。GitHub 的“Latest”针对整个仓库，并非各平台专属更新源，请从名称包含你所用平台的发布下载。标签与更新规则见[平台与发布渠道](docs/PLATFORMS.md)。在某个发布明确说明之前，此表中的任何内容都不代表桌面端的协议支持或安装测试结论。
 
