@@ -111,6 +111,7 @@ public sealed class UserData
 {
     public List<Profile> Profiles { get; set; } = [];
     public List<Subscription> Subscriptions { get; set; } = [];
+    public Dictionary<string,HashSet<string>> DeletedSubscriptionItems { get; set; } = [];
     public Dictionary<string,Status2Authority> Status2Authorities {get;set;}=[];
     // Installation-wide, not deleted or reset with a collection or an official URL rotation.
     public FreeCatalogCheckpoint? OfficialFreeCheckpoint {get;set;}

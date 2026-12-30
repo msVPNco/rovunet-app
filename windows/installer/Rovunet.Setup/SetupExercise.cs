@@ -79,7 +79,9 @@ internal static class SetupExercise
         // Use a separately owned native fixture; never stop the user's normal Rovunet.
         string native=Path.Combine(target,"Rovunet.exe"),replacement=Path.Combine(source,"Rovunet.exe");
         File.Copy(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),"ping.exe"),native);File.WriteAllText(replacement,"fixture replacement");
-        using(var image=Process.Start(new ProcessStartInfo(native){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,ArgumentList={"-n","15","127.0.0.1"}})!)
+        // Keep the image alive until cleanup. A 15-packet ping can exit before
+        // the transaction exhausts its 15-second sharing-violation retry window.
+        using(var image=Process.Start(new ProcessStartInfo(native){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,ArgumentList={"-t","127.0.0.1"}})!)
         {
             try{InstallTransaction.Apply(source,target,()=>{});checks["executing_image_refused_before_mutation"]=false;}catch(InstallProblem p){checks["executing_image_refused_before_mutation"]=p.Code=="appRunning"&&Same();}
             finally{if(!image.HasExited)image.Kill();image.WaitForExit();}

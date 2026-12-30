@@ -43,7 +43,11 @@ public sealed partial class MainWindow
     {
         var panel=new StackPanel{Margin=new(18)};
         var choose=new ComboBox{DisplayMemberPath="Name",SelectedValuePath="Key",Tag="MANAGE_COLLECTION"};
-        choose.ItemsSource=data.Profiles.GroupBy(CollectionKey).Select(g=>new{Key=g.Key,Name=g.First().CollectionName.Length>0?g.First().CollectionName:g.First().Name}).ToArray();choose.SelectedValue=Selected is {} selected?CollectionKey(selected):null;panel.Children.Add(OutlinedField("COLLECTION",choose));
+        var groups=data.Profiles.GroupBy(CollectionKey).Select(g=>new{Key=g.Key,Name=g.First().CollectionName.Length>0?g.First().CollectionName:g.First().Name}).ToList();
+        var keys=groups.Select(g=>g.Key).ToHashSet();
+        groups.AddRange(data.Subscriptions.Where(s=>s.Id.Length>0&&!keys.Contains("sub:"+s.Id))
+            .Select(s=>new{Key="sub:"+s.Id,Name=s.Name}));
+        choose.ItemsSource=groups;choose.SelectedValue=Selected is {} selected?CollectionKey(selected):null;panel.Children.Add(OutlinedField("COLLECTION",choose));
         List<Core.Profile> Members()=>data.Profiles.Where(p=>CollectionKey(p)==choose.SelectedValue?.ToString()).ToList();
         var actions=new List<(Button Button,Func<bool> Enabled)>();
         void Item(string key,Action action,Func<bool> enabled){var b=Button(key,()=>{if(!enabled())return;close();action();});AutomationProperties.SetAutomationId(b,"manage:"+key);b.IsEnabled=enabled();actions.Add((b,enabled));panel.Children.Add(Card(b));}
@@ -52,6 +56,11 @@ public sealed partial class MainWindow
         bool Sortable()=>!busy&&CountryTestScope(Members()).Any(p=>data.Measurements.ContainsKey(p.Id)||HasCurrentPing29(p,out _));
         Item("TEST_COLLECTION",()=>CollectionTestDialog(Members()),()=>Idle()&&CountryTestScope(Members()).Any(p=>SupportPolicy.Allowed(p,data.IncludeExperimental)));Item("STABILITY_TEST",()=>CollectionTestDialog(Members(),3),()=>Idle()&&CountryTestScope(Members()).Any(p=>SupportPolicy.Allowed(p,data.IncludeExperimental)));Item("TCP_CHECK",()=>TcpCollection(Members()),()=>!busy&&CountryTestScope(Members()).Any(p=>SupportPolicy.Allowed(p,data.IncludeExperimental)&&CollectionProbePlan.IsDirect(p)));Item("SORT_LATENCY",()=>SortGroup(Members(),false),Sortable);Item("SORT_RELIABILITY",()=>SortGroup(Members(),true),Sortable);Item("CLEAR_TESTS",()=>ClearTests(Members()),Measured);
         Item("REGROUP",Regroup,()=>Idle()&&data.Profiles.Count>0);Item("UNDO_GROUP",UndoGroups,()=>Idle()&&data.RegroupUndo.Count>0);Item("DUPLICATES",RemoveDuplicates,()=>Idle()&&data.Profiles.Count>0);
+        Subscription? SavedSubscription()=>data.Subscriptions.FirstOrDefault(s=>"sub:"+s.Id==choose.SelectedValue?.ToString());
+        Item("DELETE_COLLECTION",()=>{
+            if(SavedSubscription() is not {} saved||!Confirm(L.Text("DELETE_COLLECTION_CONFIRM")))return;
+            DeleteSubscription(saved.Id);BuildCards();
+        },()=>Idle()&&SavedSubscription()!=null);
         choose.SelectionChanged+=(_,_)=>{foreach(var (button,enabled) in actions)button.IsEnabled=enabled();};return panel;
     }
     void BackupExport()

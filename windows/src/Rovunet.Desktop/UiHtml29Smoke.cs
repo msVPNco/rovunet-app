@@ -40,7 +40,7 @@ public sealed partial class MainWindow
             }
             L.Language=data.Language="fa";data.Theme="dark";Width=480;ApplyTheme();Build();Activate();html29!.Focus();QueueHtml29();await Wait("document.documentElement.lang==='fa'&&document.querySelector('.profile')!==null");
             await html29.CoreWebView2.ExecuteScriptAsync("document.querySelector('.free-entry').click()");
-            checks["home_free_shortcut_opens_existing_sources_page"]=await Wait("document.querySelector('.native-page')?.textContent.includes("+JsonSerializer.Serialize(L.Text("SOURCE_ROVUNET"))+")&&document.querySelector('.native-page')?.textContent.includes('Aether')&&document.querySelector('.native-page')?.textContent.includes('Tor · Snowflake')");
+            checks["home_free_shortcut_opens_existing_sources_page"]=await Wait("document.querySelector('.native-page')?.textContent.includes("+JsonSerializer.Serialize(L.Text("SOURCE_MAHSA"))+")&&document.querySelector('.native-page')?.textContent.includes('Aether')&&document.querySelector('.native-page')?.textContent.includes('Tor · Snowflake')");
             await CloseNavigation();QueueHtml29();await Wait("document.querySelector('.free-entry')!==null");
             string selected=data.SelectedId,order=string.Join(',',data.Profiles.Select(p=>p.Id));
             // A real pointer click focuses the card before the click fires.
@@ -255,11 +255,7 @@ public sealed partial class MainWindow
             await Shot("review17-filter-connecting");SetState(new());activeProfile=null;connectionAttempt28=null;SetCountryFilter("mahsa17","");
             _ = Dispatcher.BeginInvoke(()=>PublicSourcesPage());
             checks["public_sources_open"]=await Wait("document.querySelector('.native-page')!==null");
-            // A key-carrying build must offer the real Free button; a public build
-            // must explain itself and offer no action at all.
-            checks["free_card_matches_build"]=await Wait(RovunetFreeCatalog.Enabled
-                ?"[...document.querySelectorAll('.native-page .n-surface')].some(n=>n.textContent.includes("+Quote(L.Text("SOURCE_ROVUNET"))+")&&n.querySelectorAll('button').length===1&&!n.querySelector('input,a'))"
-                :"[...document.querySelectorAll('.native-page .n-surface')].some(n=>n.textContent.includes("+Quote(L.Text("SOURCE_ROVUNET"))+")&&n.textContent.includes("+Quote(L.Text("ROVUNET_FREE_UNAVAILABLE"))+")&&!n.querySelector('button,input,a'))");
+            checks["retired_free_card_hidden"]=await Wait("[...document.querySelectorAll('.native-page .n-surface')].every(n=>!n.textContent.includes("+Quote(L.Text("SOURCE_ROVUNET"))+"))");
             await Shot("free-unavailable");await CloseNavigation();QueueHtml29();await Wait("document.querySelector('.hero')!==null");
             // Native fallback must catch up to a width change skipped by HTML.
             Width=1120;await Task.Delay(240);HtmlFailed29();

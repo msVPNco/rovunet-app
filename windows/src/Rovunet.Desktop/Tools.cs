@@ -134,8 +134,7 @@ public sealed partial class MainWindow
     void DeleteCollection(List<Profile> members)
     {
         if (busy || state.State == "connected" || !Confirm(L.Text("DELETE_COLLECTION_CONFIRM"))) return;
-        var before = data.Profiles; var selected = data.SelectedId; data.Profiles = data.Profiles.Except(members).ToList(); if (members.Any(p => p.Id == selected)) data.SelectedId = "";
-        try { Save(); } catch { data.Profiles = before; data.SelectedId = selected; throw; }
+        DeleteSavedCollection(members);
         BuildCards();
     }
     void ExportProfiles(IEnumerable<Profile> profiles)

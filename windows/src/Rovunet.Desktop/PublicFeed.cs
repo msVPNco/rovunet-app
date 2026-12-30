@@ -16,17 +16,10 @@ public static class PublicFeed
     public const string MahsaUrl="https://raw.githubusercontent.com/mahsanet/MahsaFreeConfig/main/app/sub.txt";
     internal const string MahsaApi32="https://api.github.com/repos/mahsanet/MahsaFreeConfig/contents/app/sub.txt?ref=main";
 
-    public static readonly Preset[] Presets =
-        RovunetFreeCatalog.Enabled
-        ? new Preset[] {
+    public static readonly Preset[] Presets = [
             new("mahsa", "Mahsa", MahsaUrl, false),
             new("anonymous", "Anonymous", "https://raw.githubusercontent.com/4n0nymou3/multi-proxy-config-fetcher/refs/heads/main/configs/proxy_configs.txt", false),
-            new("rovunet", "Rovunet Free", RovunetFreeCatalog.Url, false),
-        }
-        : new Preset[] {
-            new("mahsa", "Mahsa", MahsaUrl, false),
-            new("anonymous", "Anonymous", "https://raw.githubusercontent.com/4n0nymou3/multi-proxy-config-fetcher/refs/heads/main/configs/proxy_configs.txt", false),
-        };
+        ];
 
     static readonly string[] MahsaAliases=[MahsaUrl,
         "https://raw.githubusercontent.com/mahsanet/MahsaFreeConfig/refs/heads/main/app/sub.txt",
@@ -39,10 +32,17 @@ public static class PublicFeed
         string address = url.Trim();
         if (MahsaAliases.Contains(address, StringComparer.Ordinal)) return Presets[0];
         if (AnonymousAliases.Contains(address, StringComparer.Ordinal)) return Presets[1];
-        if (RovunetFreeCatalog.IsOfficialAddress(address)) return Presets.FirstOrDefault(p => p.Key == "rovunet");
         return Presets.FirstOrDefault(p => p.Url == address);
     }
-    public static bool IsRemoved(string url)=>Uri.TryCreate(url,UriKind.Absolute,out var uri)&&uri.Scheme=="https"&&(uri.IdnHost is "raw.githubusercontent.com" or "github.com")&&uri.AbsolutePath.StartsWith("/patterniha/Free-Configs/",StringComparison.OrdinalIgnoreCase);
+    internal static bool IsRetiredOfficial(string url)
+    {
+        if(!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri) || uri.Scheme != "https" ||
+            uri.IdnHost is not ("raw.githubusercontent.com" or "github.com")) return false;
+        return Regex.IsMatch(uri.AbsolutePath,
+            @"^/msVPNco/rovunet-app/(?:blob/|raw/)?(?:refs/heads/)?feature/free-v2-encrypted-single-configs/free/(?:rotation-[0-9]{4}-[0-9]{2}/)?v2/catalog\.json$",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    }
+    public static bool IsRemoved(string url)=>IsRetiredOfficial(url)||Uri.TryCreate(url,UriKind.Absolute,out var uri)&&uri.Scheme=="https"&&(uri.IdnHost is "raw.githubusercontent.com" or "github.com")&&uri.AbsolutePath.StartsWith("/patterniha/Free-Configs/",StringComparison.OrdinalIgnoreCase);
     public static string CanonicalUrl(string url){if(IsRemoved(url))throw new SafeError("PUBLIC_SOURCE_REMOVED");return Resolve(url)?.Url??url;}
 
     public static bool IsKnown(string url) => Resolve(url)!=null;

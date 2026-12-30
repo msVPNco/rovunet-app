@@ -45,6 +45,7 @@ public sealed partial class MainWindow : Window
         
         this.data = data; if(data.LiveLatencyRevision<1){data.LiveLatency=true;data.LiveLatencyRevision=1;} fixtureMode=uiSmoke; Title = uiSmoke ? "Rovunet — UI fixture" : "Rovunet"; allowClose = uiSmoke;
         if(!fixtureMode)warmRenderer25=PrepareRenderer25();
+        if(!fixtureMode)RetireOfficialFree();
         NormalizeCollections26();
         foreach(var p in data.Profiles)if(SshHostKey.Required(p)&&data.SshKeys.ContainsKey(p.Id)&&!data.SshKeyScopes.ContainsKey(p.Id))data.SshKeyScopes[p.Id]=SshHostKey.Scope(p);
         Style = (Style)Application.Current.FindResource(typeof(Window));
@@ -86,7 +87,6 @@ public sealed partial class MainWindow : Window
             await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             if(closing)return;
             usageRefresh20.Tick+=async(_,_)=>await RefreshAllUsage20();usageRefresh20.Start();
-            officialFreeRefresh.Tick+=async(_,_)=>await RefreshOfficialFree();officialFreeRefresh.Start();
             _ =RefreshStartupCards23();
         };
         Closing += (_, e) =>
@@ -99,7 +99,7 @@ public sealed partial class MainWindow : Window
             // both while a Closing event is being dispatched.
             else if(!closing) _ = Dispatcher.InvokeAsync(ExitApplication);
         };
-        Closed += (_, _) => { usageRefresh20.Stop();officialFreeRefresh.Stop();usageLifetime20.Cancel();statusExpiry.Stop(); durationTimer.Stop();CancelRouting28(true); CancelSleepTimer(); tray?.Dispose(); SystemEvents.PowerModeChanged -= OnPower;SystemEvents.UserPreferenceChanged-=OnPreferenceChanged; };
+        Closed += (_, _) => { usageRefresh20.Stop();usageLifetime20.Cancel();statusExpiry.Stop(); durationTimer.Stop();CancelRouting28(true); CancelSleepTimer(); tray?.Dispose(); SystemEvents.PowerModeChanged -= OnPower;SystemEvents.UserPreferenceChanged-=OnPreferenceChanged; };
         if (!uiSmoke) {SystemEvents.PowerModeChanged += OnPower; SystemEvents.UserPreferenceChanged+=OnPreferenceChanged;}
         statusExpiry.Tick += (_, _) => { statusExpiry.Stop(); RefreshCards(); };
         sleepTicker.Tick += (_, _) => TickSleepTimer();
@@ -351,7 +351,7 @@ public sealed partial class MainWindow : Window
     {
         if (busy || state.State == "connected") return;
         if (!Confirm(L.Text("DELETE_CONFIRM"))) return;
-        var previous = data.Profiles.ToList(); var selection = data.SelectedId; data.Profiles.Remove(p); if (data.SelectedId == p.Id) data.SelectedId = ""; try { Save(); } catch { data.Profiles = previous; data.SelectedId = selection; lastError = "PRIVATE_STORE_FAILED"; }
+        try { DeleteSavedProfile(p.Id); } catch { lastError = "PRIVATE_STORE_FAILED"; }
         SetState(state); BuildCards();
     }
     void SubscriptionDialog()=>SubscriptionDialog(null,null);

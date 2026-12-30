@@ -8,9 +8,8 @@ public sealed partial class MainWindow
     readonly HashSet<string> ownAccountSources20=[];
     readonly HashSet<string> updatingSubscriptions20=[];
     readonly System.Windows.Threading.DispatcherTimer usageRefresh20=new(){Interval=TimeSpan.FromMinutes(10)};
-    readonly System.Windows.Threading.DispatcherTimer officialFreeRefresh=new(){Interval=TimeSpan.FromMinutes(10)};
     readonly CancellationTokenSource usageLifetime20=new();
-    bool refreshingUsage20, refreshingOfficialFree;
+    bool refreshingUsage20;
     bool startupCardsStarted23;
     async Task RefreshStartupCards23()
     {
@@ -26,7 +25,6 @@ public sealed partial class MainWindow
             {
                 if(closing||usageLifetime20.IsCancellationRequested)return;
                 if(!data.Subscriptions.Contains(sub)||PublicFeed.IsRemoved(sub.Url))continue;
-                if(ManagedSource28(sub)?.Key=="rovunet"&&!RovunetFreeCatalog.Enabled)continue;
                 await UpdateCollection20(sub.Id);
             }
         }
@@ -37,19 +35,6 @@ public sealed partial class MainWindow
             .Select(g=>Lane(g.Take(1))).ToList();
         feeds.Add(Lane(saved.Where(s=>ManagedSource28(s)==null)));
         await Task.WhenAll(feeds);
-    }
-    // Periodic refresh applies only to the owner's signed feed.
-    async Task RefreshOfficialFree()
-    {
-        if(refreshingOfficialFree||fixtureMode||closing||busy||state.State is not ("disconnected" or "connected")||!RovunetFreeCatalog.Enabled)return;
-        refreshingOfficialFree=true;
-        try{
-            foreach(var sub in data.Subscriptions.ToArray()){
-                if(usageLifetime20.IsCancellationRequested)return;
-                if(!data.Subscriptions.Contains(sub)||ManagedSource28(sub)?.Key!="rovunet")continue;
-                await UpdateCollection20(sub.Id);
-            }
-        }finally{refreshingOfficialFree=false;}
     }
     async Task RefreshAllUsage20()
     {
@@ -99,6 +84,9 @@ public sealed partial class MainWindow
         string source=retainedSourceId??(preset!=null?data.Subscriptions.FirstOrDefault(s=>ManagedSource28(s)?.Key==preset.Key)?.Id:null)??Importer.Fingerprint(uri.AbsoluteUri);
         if(statuses.GetValueOrDefault(source)?.Error=="ACCOUNT_BINDING_CHANGED")throw new SafeError("ACCOUNT_BINDING_CHANGED");
         var owners=ManagedOwners(source,preset?.Key=="rovunet");
+        var excluded=data.DeletedSubscriptionItems.Where(x=>owners.Contains(x.Key)).SelectMany(x=>x.Value).ToHashSet();
+        if(excluded.Count>0)imported=imported.Where(p=>!excluded.Contains(SubscriptionItemKey(p,p.Raw))&&
+            !excluded.Contains(SubscriptionLinkKey(p.Raw))).ToList();
         if(preset?.Key=="rovunet" && imported.Any(p=>p.FreeDeadline<=DateTimeOffset.UtcNow))throw new SafeError("ROVUNET_FREE_EXPIRED");
         var old=data.Profiles.Where(p=>owners.Contains(p.SourceId)).OrderByDescending(p=>p.SourceId==source).GroupBy(p=>p.ItemId.Length>0?p.ItemId:Importer.Fingerprint(p.Raw)).ToDictionary(g=>g.Key,g=>g.First());
         string collectionName=name.Trim().Length>0?name.Trim():data.Subscriptions.FirstOrDefault(s=>s.Id==source)?.Name??PublicFeed.NameFor(uri.AbsoluteUri);
@@ -140,7 +128,7 @@ public sealed partial class MainWindow
         if(rotating&&PrivateAlias24(uri)!=source)throw new SafeError("ACCOUNT_BINDING_CHANGED");
         string statusKey=rotating?Importer.Fingerprint(uri.AbsoluteUri):source;
         var preparedStatus=PrepareStatusCommit21(statusKey,previousSub);
-        subscriptions.Add(new(){Id=source,Url=uri.AbsoluteUri,PublicSource=preset?.Key??previousSub?.PublicSource??"",Name=imported[0].CollectionName.Length>0?imported[0].CollectionName:L.Text("COLLECTION"),StatusBody=statusBodies.GetValueOrDefault(statusKey,previousSub?.StatusBody??""),StatusSchemaVersion=statusSchemas21.GetValueOrDefault(statusKey,previousSub?.StatusSchemaVersion??0),Status2Authority=statusAuthorities21.GetValueOrDefault(statusKey)??previousSub?.Status2Authority,Usage=subscriptionUsage20.GetValueOrDefault(statusKey)??previousSub?.Usage});
+        subscriptions.Add(new(){Id=source,Url=uri.AbsoluteUri,PublicSource=preset?.Key??previousSub?.PublicSource??"",Name=collectionName.Length>0?collectionName:L.Text("COLLECTION"),StatusBody=statusBodies.GetValueOrDefault(statusKey,previousSub?.StatusBody??""),StatusSchemaVersion=statusSchemas21.GetValueOrDefault(statusKey,previousSub?.StatusSchemaVersion??0),Status2Authority=statusAuthorities21.GetValueOrDefault(statusKey)??previousSub?.Status2Authority,Usage=subscriptionUsage20.GetValueOrDefault(statusKey)??previousSub?.Usage});
         if(preset==null&&statusOrigins21.TryGetValue(statusKey,out var statusOrigin))subscriptions[^1].StatusOrigin=statusOrigin;
         // A background refresh must not move this card to the end of the list.
         int oldIndex=data.Subscriptions.FindIndex(x=>owners.Contains(x.Id));
@@ -151,11 +139,15 @@ public sealed partial class MainWindow
             subscriptions.RemoveAt(subscriptions.Count-1);
             subscriptions.Insert(oldIndex,refreshed);
         }
-        var previous=(data.Profiles,data.Subscriptions,data.LocalOverrideSources,data.LocalOverrideNames,data.SelectedId,data.Status2Authorities,data.OfficialFreeCheckpoint);var timestamp=data.SubscriptionUpdated.GetValueOrDefault(source);
+        var previous=(data.Profiles,data.Subscriptions,data.LocalOverrideSources,data.LocalOverrideNames,data.SelectedId,data.Status2Authorities,data.OfficialFreeCheckpoint,data.DeletedSubscriptionItems);var timestamp=data.SubscriptionUpdated.GetValueOrDefault(source);
         data.Profiles=profiles;data.Subscriptions=subscriptions;data.LocalOverrideSources=overrides;data.LocalOverrideNames=names;data.SubscriptionUpdated[source]=DateTimeOffset.UtcNow;data.OfficialFreeCheckpoint=nextFreeCheckpoint;
+        if(excluded.Count>0){
+            data.DeletedSubscriptionItems=data.DeletedSubscriptionItems.Where(x=>!owners.Contains(x.Key)).ToDictionary();
+            data.DeletedSubscriptionItems[source]=excluded;
+        }
         if(preparedStatus is {} state2)data.Status2Authorities=new(data.Status2Authorities){[state2.Scope]=state2.Authority};
         if(data.SelectedId.Length>0&&!profiles.Any(p=>p.Id==data.SelectedId))data.SelectedId="";
-        try{SaveManagedReplacement(source,owners,previous.Item1);}catch{(data.Profiles,data.Subscriptions,data.LocalOverrideSources,data.LocalOverrideNames,data.SelectedId,data.Status2Authorities,data.OfficialFreeCheckpoint)=previous;if(timestamp==default)data.SubscriptionUpdated.Remove(source);else data.SubscriptionUpdated[source]=timestamp;throw;}
+        try{SaveManagedReplacement(source,owners,previous.Item1);}catch{(data.Profiles,data.Subscriptions,data.LocalOverrideSources,data.LocalOverrideNames,data.SelectedId,data.Status2Authorities,data.OfficialFreeCheckpoint,data.DeletedSubscriptionItems)=previous;if(timestamp==default)data.SubscriptionUpdated.Remove(source);else data.SubscriptionUpdated[source]=timestamp;throw;}
         if(rotating&&statusKey!=source){
             statuses[source]=statuses[statusKey];statusSchemas21[source]=statusSchemas21[statusKey];statusOrigins21[source]=statusOrigins21[statusKey];
             statusBodies[source]=statusBodies[statusKey];
@@ -261,11 +253,7 @@ public sealed partial class MainWindow
                 subscriptionOutcomes30[source]=new("SUBSCRIPTION_UPDATED",DateTimeOffset.UtcNow);
                 Notify(L.Text("SUBSCRIPTION_UPDATED"));
             }
-            else if(publicFeed&&PublicFeed.IsPartial(batch)){
-                int added=CommitPublicBatch28(uri,batch,sub.Name,sub.Id);
-                subscriptionOutcomes30[source]=new("PUBLIC_PARTIAL_ADDED",DateTimeOffset.UtcNow,added,batch.Skipped.Values.Sum());
-                Notify(string.Format(L.Text("PUBLIC_PARTIAL_ADDED"),added,batch.Skipped.Values.Sum())+" · "+ImportSummary(batch),Amber);
-            }else{
+            else{
                 CommitSubscription20(uri,batch.Profiles,sub.Name,sub.Id,payload.OfficialFreeCheckpoint,rebuild:false);
                 rebuild=true;
                 subscriptionOutcomes30[source]=new("SUBSCRIPTION_UPDATED",DateTimeOffset.UtcNow);

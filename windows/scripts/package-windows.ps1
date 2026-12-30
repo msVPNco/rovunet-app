@@ -4,16 +4,6 @@ param(
   [Parameter(Mandatory=$true)][string]$EngineDirectory,
   [Parameter(Mandatory=$true)][string]$OutputDirectory,
   [Parameter(Mandatory=$true)][ValidatePattern('^[0-9a-f]{40}$')][string]$SourceRevision,
-  # Owner-only Debug package that carries the Rovunet Free test key. It is never
-  # publishable: the output directory must name a debug folder, and the public
-  # release path below still refuses to run with the key present.
-  [switch]$DebugFree,
-  # Owner decision (2026-11-25): the public 0.2.0 package carries the Rovunet
-  # Free v2 trust values so the official source works out of the box. The values
-  # are read from the owner's local secrets file at build time and never enter
-  # the repository or the source archive.
-  [switch]$PublicFree,
-  [string]$FreeSecretsPath = $env:ROVUNET_FREE_CLIENT_TRUST_PATH,
   [string]$OpenVpnMsi
 )
 $ErrorActionPreference = 'Stop'
@@ -27,51 +17,7 @@ $Dotnet = [IO.Path]::GetFullPath($Dotnet)
 $MakeNsis = [IO.Path]::GetFullPath($MakeNsis)
 $EngineDirectory = [IO.Path]::GetFullPath($EngineDirectory)
 if ((& $MakeNsis /VERSION).Trim() -ne 'v3.09') { throw 'Pinned NSIS 3.09 is required.' }
-# A public package must never embed the debug Rovunet Free trust values. They only
-# exist in the gitignored local props file used for owner-side Debug builds.
-$debugFreeBuild = $false
-$debugFreeProps = Join-Path $sourceRoot 'free-v2.local.props'
-if (Test-Path -LiteralPath $debugFreeProps) {
-  [xml]$debugFree = Get-Content -LiteralPath $debugFreeProps -Raw
-  $debugFreeValues = @($debugFree.Project.PropertyGroup | ForEach-Object { $_.RovunetFreeAesKey; $_.RovunetFreePublicKey; $_.RovunetFreeCatalogAddress }) | Where-Object { $_ }
-  if ($debugFreeValues.Count -gt 0) {
-    if (-not $DebugFree) { throw 'Debug Rovunet Free keys are present; remove free-v2.local.props before a public package.' }
-    if ($outputRoot -notmatch '(?i)(^|\\)debug[^\\]*($|\\)') { throw 'A Debug Free package must be written to a folder whose name starts with "debug".' }
-    Write-Warning 'DEBUG FREE BUILD: this installer carries the Rovunet Free test key and must never be published.'
-    $debugFreeBuild = $true
-  }
-}
 New-Item -ItemType Directory -Path $outputRoot | Out-Null
-if ($debugFreeBuild) { Set-Content -LiteralPath (Join-Path $outputRoot 'DEBUG-FREE-BUILD.txt') -Encoding utf8 -Value 'Owner-only Debug build with the Rovunet Free v2 test key. Never publish this package.' }
-# A public build that ships the official Free source. The trust values are read
-# once from the owner's local file and handed to MSBuild through the child
-# process environment, so they are never written into the repository, the
-# command line, the source manifest or this script's output.
-$freeValuesPinned = $false
-if ($PublicFree) {
-  if ($DebugFree -or [string]::IsNullOrWhiteSpace($FreeSecretsPath) -or
-      -not (Test-Path -LiteralPath $FreeSecretsPath -PathType Leaf)) {
-    throw 'Public Free needs an explicit owner client-trust file via -FreeSecretsPath or ROVUNET_FREE_CLIENT_TRUST_PATH.'
-  }
-  $freeSecrets = Get-Content -LiteralPath $FreeSecretsPath -Raw | ConvertFrom-Json
-  # A signed historical feed can still verify but have no eligible routes.
-  # Legacy recognition is for migrating saved subscriptions only.
-  $catalog = $null
-  if (-not [Uri]::TryCreate([string]$freeSecrets.catalog_address,[UriKind]::Absolute,[ref]$catalog) -or
-      $catalog.Scheme -ne 'https' -or $catalog.AbsolutePath -match '/feature/free-v2-encrypted-single-configs/free/v2/catalog\.json$') {
-    throw 'Retired or invalid Free catalog. Supply the current owner client trust configuration.'
-  }
-  foreach ($name in @('key_id','aes_key_base64','public_key_base64','catalog_address')) {
-    if ([string]::IsNullOrWhiteSpace([string]$freeSecrets.$name)) { throw "Free v2 secrets file has no $name." }
-  }
-  $env:RovunetFreeAesKey = [string]$freeSecrets.aes_key_base64
-  $env:RovunetFreePublicKey = [string]$freeSecrets.public_key_base64
-  $env:RovunetFreeCatalogAddress = [string]$freeSecrets.catalog_address
-  $env:RovunetFreeKeyId = [string]$freeSecrets.key_id
-  $freeValuesPinned = $true
-  Set-Content -LiteralPath (Join-Path $outputRoot 'PUBLIC-FREE-BUILD.txt') -Value 'Official Free enabled from owner settings. Internal review only.'
-  Write-Warning 'PUBLIC FREE BUILD: the package carries the Rovunet Free v2 catalog key.'
-}
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 # Single-file setup publishing adds ILLink dependencies. Restore with the exact
 # publish properties before freezing the source/lock files, then never restore
@@ -241,7 +187,7 @@ try {
       (Get-AuthenticodeSignature -LiteralPath $openVpnInput).Status -ne 'Valid') {
     throw 'The packaged OpenVPN MSI failed the SHA-256 or Authenticode check.'
   }
-  $provenance = @{ openvpn_installer = @{ url=$openVpnUrl; sha256=$openVpnHash.ToLowerInvariant(); source="https://openvpn.net/community/" }; version=$packageVersion; platform='windows-x64'; source_fingerprint=$commit; source_origin='Local review, SHA256 tree prefix'; source_baseline='0.2.5-preview.20 installed source manifest'; upstream_release='windows-v0.2.5-preview.20'; free_engine_release='CluvexStudio/Aether/v2.5.0'; free_engine_archive_sha256='5e1200abf0c4ad0ed26677d4af8622b08aa4adb8005abd9bd28ed1e03102ed0e'; html_sdk='Microsoft.Web.WebView2/1.0.4314.35'; webview_bootstrapper_sha256='cf2f2445fef0c5c14e372045f84998771eeb8bb01d59be4afd00692fa160082e'; udp_handshake_quick_test_accepted=$false; udp_handshake_scope='authenticated loopback peers and separate quick measurements; not all provider paths or TUN acceptance'; handshake_sha256='6bbc096a48a349de766d8ac5d84877d3981fe919649ca0b832acff33889b1b1a'; source_manifest_sha256=(Get-FileHash (Join-Path $outputRoot 'SOURCE-SHA256.json')).Hash.ToLowerInvariant(); signed=$false; published=$false; rebuilt_native_engines=@(); trust_sha256=$trustPin.sha256; trust_source=$trustPin.source; baseline_rebuilt_native_engines=@('rovunet-handshake.exe'); handshake_baseline_version='0.1.4-preview.4/HANDSHAKE30'; mihomo_backport='6780eeeb27c7eda5e79a6310a4f7f91ba7cb725d'; tor_manifest_sha256='46ba15e787d7734923a6eb764268d9c4933e173d008e6bb43bfe1d3cb6ffe414'; amnezia_source_pin='3f27ef39f8c96bbfbc8b0b9bb10f5c9ef60149d8'; reused_pinned_engines=@('rovunet-trust.exe','rovunet-handshake.exe','rovunet-awg.exe','rovunet-extra.exe','rovunet-transports.exe','xray.exe','naive.exe','slipstream-client.exe'); native_engine_baseline_version='0.1.2-preview.5/review4'; native_engine_baseline_go_version='go1.27.3 windows/amd64'; sdk=(& $Dotnet --version); compiler_sha256=(Get-FileHash $MakeNsis).Hash }
+  $provenance = @{ openvpn_installer = @{ url=$openVpnUrl; sha256=$openVpnHash.ToLowerInvariant(); source="https://openvpn.net/community/" }; version=$packageVersion; platform='windows-x64'; source_fingerprint=$commit; source_origin='Local review commit'; source_baseline='0.2.6 official release tag'; upstream_release='windows-v0.2.6'; free_engine_release='CluvexStudio/Aether/v2.5.0'; free_engine_archive_sha256='5e1200abf0c4ad0ed26677d4af8622b08aa4adb8005abd9bd28ed1e03102ed0e'; html_sdk='Microsoft.Web.WebView2/1.0.4314.35'; webview_bootstrapper_sha256='cf2f2445fef0c5c14e372045f84998771eeb8bb01d59be4afd00692fa160082e'; udp_handshake_quick_test_accepted=$false; udp_handshake_scope='authenticated loopback peers and separate quick measurements; not all provider paths or TUN acceptance'; handshake_sha256='6bbc096a48a349de766d8ac5d84877d3981fe919649ca0b832acff33889b1b1a'; source_manifest_sha256=(Get-FileHash (Join-Path $outputRoot 'SOURCE-SHA256.json')).Hash.ToLowerInvariant(); signed=$false; published=$false; rebuilt_native_engines=@(); trust_sha256=$trustPin.sha256; trust_source=$trustPin.source; baseline_rebuilt_native_engines=@('rovunet-handshake.exe'); handshake_baseline_version='0.1.4-preview.4/HANDSHAKE30'; mihomo_backport='6780eeeb27c7eda5e79a6310a4f7f91ba7cb725d'; tor_manifest_sha256='46ba15e787d7734923a6eb764268d9c4933e173d008e6bb43bfe1d3cb6ffe414'; amnezia_source_pin='3f27ef39f8c96bbfbc8b0b9bb10f5c9ef60149d8'; reused_pinned_engines=@('rovunet-trust.exe','rovunet-handshake.exe','rovunet-awg.exe','rovunet-extra.exe','rovunet-transports.exe','xray.exe','naive.exe','slipstream-client.exe'); native_engine_baseline_version='0.1.2-preview.5/review4'; native_engine_baseline_go_version='go1.27.3 windows/amd64'; sdk=(& $Dotnet --version); compiler_sha256=(Get-FileHash $MakeNsis).Hash }
   $provenance | ConvertTo-Json | Set-Content (Join-Path $stage 'BUILD-PROVENANCE.json')
   $manifest = Join-Path $outputRoot 'delete-manifest.nsh'
   $lines = @(Get-ChildItem -LiteralPath $stage -File -Recurse | Where-Object { $_.FullName -notin @((Join-Path $stage 'Rovunet.exe'), (Join-Path $stage 'review-install.marker')) } | ForEach-Object {
