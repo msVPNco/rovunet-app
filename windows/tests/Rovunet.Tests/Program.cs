@@ -160,6 +160,7 @@ Test("managed-free-routes",()=>{
         var plan=JsonNode.Parse(CoreLinks.Runtime(profile,10001,10002,12345))!;
         Check(plan["outbounds"]!.AsArray().Count==1 && plan["outbounds"]![0]!["settings"]!["servers"]![0]!["port"]!.GetValue<int>()==12345);
         var args=FreeRoutes08.Arguments(profile.Raw,12344,12345,"fixture","psiphon.exe");
+        Check(args.Contains("--tls-verify")== (kind!="free-psiphon"));
         Check(args.Contains(kind=="free-psiphon"?"--psiphon-only":"--masque"));
         Check(!args.Contains("0.0.0.0") && !args.Contains("--insecure"));
         Check(FreeRoutes08.TunPsiphonConfig(profile.Raw,false)==null);

@@ -8,9 +8,12 @@ public static class FreeRoutes08
 {
     static readonly string[] Regions08=["","DE","NL","GB","FR","SE","FI","CH","AT","CA","US","JP","SG"];
     public static IReadOnlyList<string> Regions=>Array.AsReadOnly(Regions08);
+    public static IReadOnlyList<string> WarpHealthTargets { get; } = Array.AsReadOnly(new[]{
+        "https://www.gstatic.com/generate_204", "https://cp.cloudflare.com/generate_204"});
     public static bool IsKind(string kind)=>kind is "free-warp" or "free-psiphon" or "free-warp-psiphon";
     public static string Kind(string raw)=>ProfileEditing.IsNative(raw)?Importer.Fields(raw)[1]:"";
     public static bool Handles(string raw)=>IsKind(Kind(raw));
+    public static bool UsesWarp(string kind)=>kind is "free-warp" or "free-warp-psiphon";
     public static string Title(string kind)=>kind switch{"free-warp"=>"Aether · WARP","free-psiphon"=>"Psiphon","free-warp-psiphon"=>"WARP + Psiphon",_=>throw new SafeError("INVALID_IMPORT")};
     public static string Region(string raw)
     {
@@ -46,7 +49,7 @@ public static class FreeRoutes08
         if(warpPort is <1 or >65535||exitPort is <1 or >65535||warpPort==exitPort)throw new SafeError("LOCAL_PROXY_PORT_INVALID");
         List<string> args=["--bind","127.0.0.1:"+(kind=="free-psiphon"?exitPort:warpPort),
             "--config",Path.Combine(state,"aether.toml"),"--masque-config",Path.Combine(state,"masque.toml")];
-        if(kind!="free-psiphon")args.AddRange(["--masque","--h2","--turbo","-4"]);
+        if(UsesWarp(kind))args.AddRange(["--masque","--h2","--turbo","-4","--tls-verify"]);
         if(kind!="free-warp"){
             args.AddRange([kind=="free-psiphon"?"--psiphon-only":"--psiphon","--psiphon-bind","127.0.0.1:"+exitPort,"--psiphon-dir",Path.Combine(state,"psiphon"),"--psiphon-bin",psiphon]);
             if(region.Length>0)args.AddRange(["--psiphon-region",region]);

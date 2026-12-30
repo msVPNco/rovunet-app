@@ -302,7 +302,7 @@ public sealed partial class MainWindow : Window
         if(connectCancelled||closing)throw new OperationCanceledException();
         if(fullTunSession&&controller.After is {} probe){
             result.Verified=probe.Verified;
-            RecordTunProbe(probe,data.LatencyUrl);
+            RecordTunProbe(probe,FreeRoutes08.UsesWarp(FreeRoutes08.Kind(p.Raw))?FreeRoutes08.WarpHealthTargets[0]:data.LatencyUrl);
         }
     }
     async Task<string> StopTun()

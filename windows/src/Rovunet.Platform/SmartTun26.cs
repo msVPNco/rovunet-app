@@ -88,6 +88,7 @@ public sealed class SmartTun26
     {
         if(owner!=Guid.Empty||Trials.Count!=0)throw new InvalidOperationException();
         bool full=settings.SplitTunnelApps.Count==0;
+        bool warp=FreeRoutes08.UsesWarp(FreeRoutes08.Kind(profile.Raw));
         bool adaptive=full&&!settings.TunKillSwitch&&settings.DnsLeakProtection&&upstream.FreeEnginePid==0&&peers.Length>0;
         var target=settings.LatencyUrl;var fallback=settings.ProbeFallbacks;bool udp=settings.TunUdp;
         if(full){
@@ -122,7 +123,7 @@ public sealed class SmartTun26
             try{
                 if(!session.IsActive)throw new SafeError("TUN_START_FAILED");
                 if(full){
-                    var verified=await TunTrafficProbe.Check(target,fallback,stop).ConfigureAwait(false);
+                    var verified=await (warp?TunTrafficProbe.CheckWarp(stop):TunTrafficProbe.Check(target,fallback,stop)).ConfigureAwait(false);
                     using var statusLimit=CancellationTokenSource.CreateLinkedTokenSource(stop);
                     statusLimit.CancelAfter(TimeSpan.FromSeconds(6));
                     var status=await session.Status(statusLimit.Token).ConfigureAwait(false);
@@ -135,7 +136,7 @@ public sealed class SmartTun26
                     // Do not tear down the kill switch, touch split routes, or change
                     // the peer, protocol or trust policy when choosing an MTU.
                     if(!verified.Verified&&i+1<choices.Length)continue;
-                    if(!verified.Verified&&donation&&adaptive&&fallback&&target=="https://www.gstatic.com/generate_204")
+                    if(!verified.Verified&&(warp||donation&&adaptive&&fallback&&target=="https://www.gstatic.com/generate_204"))
                         throw new SafeError("FREE_TUN_FAILED");
                     if(verified.Verified&&adaptive&&Before?.Verified==true)Chosen=mtu;
                 }

@@ -43,6 +43,8 @@ public sealed partial class Runtime
         _=Drain(transport.StandardOutput);_=Drain(transport.StandardError);
         transport.EnableRaisingEvents=true;transport.Exited+=OnCoreExit;
         int port=kind=="free-warp"?warpPort:exitPort;
+        bool warpHealth=FreeRoutes08.UsesWarp(kind);
+        IReadOnlyList<string> targets=warpHealth?FreeRoutes08.WarpHealthTargets:["https://www.cloudflare.com/cdn-cgi/trace"];
         using var deadline=CancellationTokenSource.CreateLinkedTokenSource(ct);deadline.CancelAfter(TimeSpan.FromSeconds(110));
         try{
         await WaitListener(port,transport,deadline.Token);
@@ -50,10 +52,13 @@ public sealed partial class Runtime
         // before installing the application's system proxy lease. No direct fallback.
         using var handler=new SocketsHttpHandler{UseProxy=true,Proxy=new WebProxy("socks5://127.0.0.1:"+port),AllowAutoRedirect=false,ConnectTimeout=TimeSpan.FromSeconds(8)};
         using var web=new HttpClient(handler){Timeout=TimeSpan.FromSeconds(12)};
-        while(true){
+        for(int attempt=0;;attempt++){
             deadline.Token.ThrowIfCancellationRequested();
             if(transport.HasExited)throw new SafeError("CORE_START_FAILED");
-            try{using var response=await web.GetAsync("https://www.cloudflare.com/cdn-cgi/trace",HttpCompletionOption.ResponseHeadersRead,deadline.Token);if(response.IsSuccessStatusCode)return port;}
+            try{
+                using var response=await web.GetAsync(targets[attempt%targets.Count],HttpCompletionOption.ResponseHeadersRead,deadline.Token);
+                if(warpHealth?response.StatusCode==HttpStatusCode.NoContent:response.IsSuccessStatusCode)return port;
+            }
             catch(HttpRequestException){}
             catch(OperationCanceledException)when(!deadline.IsCancellationRequested){}
             await Task.Delay(750,deadline.Token);

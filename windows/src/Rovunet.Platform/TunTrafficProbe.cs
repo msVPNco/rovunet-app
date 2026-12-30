@@ -61,23 +61,28 @@ public static class TunTrafficProbe
         throw new IOException("TUN connection failed");
     }
 
-    public static async Task<AgentReply> Check(string url, bool fallbacks, CancellationToken stop)
+    public static Task<AgentReply> Check(string url, bool fallbacks, CancellationToken stop)
+    {
+        try { return Check(HttpsProbePolicy.Targets(url, fallbacks), false, stop); }
+        catch (SafeError error) { return Task.FromResult(new AgentReply { State = "connected", TunActive = true, ProbeStage = "https", Error = error.Code }); }
+    }
+
+    public static Task<AgentReply> CheckWarp(CancellationToken stop) => Check(FreeRoutes08.WarpHealthTargets, true, stop);
+
+    static async Task<AgentReply> Check(IReadOnlyList<string> targets, bool expectNoContent, CancellationToken stop)
     {
         var reply = new AgentReply { State = "connected", TunActive = true, ProbeStage = "https", Error = "HTTPS_TEST_FAILED" };
-        string[] targets;
-        try { targets = HttpsProbePolicy.Targets(url, fallbacks); }
-        catch (SafeError error) { reply.Error = error.Code; return reply; }
 
         using var handler = new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false, ConnectCallback = (context, token) => ConnectViaTunnel(TunPlan29.AdapterGuid, context, token) };
         using var client = new HttpClient(handler);
         var total = Stopwatch.StartNew();
-        for (int i = 0; i < targets.Length; i++)
+        for (int i = 0; i < targets.Count; i++)
         {
             stop.ThrowIfCancellationRequested();
             int remaining = 18000 - (int)total.ElapsedMilliseconds;
             if (remaining <= 0) break;
             using var attempt = CancellationTokenSource.CreateLinkedTokenSource(stop);
-            reply.ProbeAttemptBudgetMs = HttpsProbePolicy.TunAttemptBudget(remaining, targets.Length - i, i == 0);
+            reply.ProbeAttemptBudgetMs = HttpsProbePolicy.TunAttemptBudget(remaining, targets.Count - i, i == 0);
             attempt.CancelAfter(reply.ProbeAttemptBudgetMs);
             var clock = Stopwatch.StartNew();
             reply.ProbeTargetsTried = i + 1;
@@ -86,7 +91,7 @@ public static class TunTrafficProbe
             {
                 using var response = await client.GetAsync(targets[i], HttpCompletionOption.ResponseHeadersRead, attempt.Token).ConfigureAwait(false);
                 reply.ProbeHttpStatus = (int)response.StatusCode;
-                reply.Verified = response.IsSuccessStatusCode;
+                reply.Verified = expectNoContent ? response.StatusCode == HttpStatusCode.NoContent : response.IsSuccessStatusCode;
                 reply.Error = reply.Verified ? "" : "HTTPS_STATUS_FAILED";
             }
             catch (HttpRequestException) { reply.Error = "HTTPS_TEST_FAILED"; }
