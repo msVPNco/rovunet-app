@@ -6,6 +6,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SubscriptionPayloadTest {
+    @Test fun explicitEmptyIsAcceptedOnlyForAnExistingSource() {
+        val empty = """{"version":1,"items":[]}"""
+        assertTrue(runCatching { SubscriptionPayload.read(empty) }.isFailure)
+        assertTrue(SubscriptionPayload.read(empty, allowExplicitEmpty = true).isEmpty())
+        for (invalid in listOf("", "<html>retry</html>", """{"version":2,"items":[]}""")) {
+            assertTrue(runCatching { SubscriptionPayload.read(invalid, allowExplicitEmpty = true) }.isFailure)
+        }
+    }
+
     @Test fun supportsPlainAndBase64AndVersionedStableIds() {
         val link = "vless://00000000-0000-0000-0000-000000000001@example.invalid:443?security=tls&type=tcp#test"
         assertEquals(link, SubscriptionPayload.read(link).single().link)

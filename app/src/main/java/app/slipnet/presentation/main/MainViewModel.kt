@@ -225,6 +225,12 @@ class MainViewModel @Inject constructor(
             ui.pingResults, ui.sortByHttps, ui.sortByReliability))
     }
 
+    suspend fun refreshSavedSubscriptions() {
+        try { subscriptionRepository.refreshAutomatic(onOpen = true) }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { /* A database or transport failure must not close the screen. */ }
+    }
+
     suspend fun refreshAccountStatuses() {
         try { subscriptionRepository.refreshAccountStatuses() }
         catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
@@ -1050,12 +1056,12 @@ class MainViewModel @Inject constructor(
             try {
                 val row = subscriptionRepository.observe().first().firstOrNull { it.id == id } ?: error("SOURCE_NOT_FOUND")
                 val preview = subscriptionRepository.prepare(row.name, subscriptionRepository.sourceUrl(row), id, row.autoUpdate)
-                if (preview.unsupported > 0 || preview.canReviewPrivateRemovals ||
-                    (preview.source.id == app.slipnet.data.subscription.RovunetFreeCatalog.sourceId && preview.removed > 0 && !preview.canAutoApplyFree)) {
+                if (!preview.canReplaceMembership && !preview.canAutoApplyFree &&
+                    (preview.unsupported > 0 || preview.removed > 0)) {
                     _uiState.value = _uiState.value.copy(subscriptionId = id, subscriptionPreview = preview)
                     return@launch
                 }
-                subscriptionRepository.apply(preview)
+                subscriptionRepository.apply(preview.copy(reviewedUnsupported = preview.canReplaceMembership))
                 _uiState.value = _uiState.value.copy(subscriptionNotice = resources.getString(
                     app.slipnet.R.string.subscription_updated_inline, preview.profiles.size, preview.unsupported, preview.removed) +
                     if (preview.importWarnings.isNotEmpty()) " · " + resources.getString(app.slipnet.R.string.subscription_partial_notice) else "")

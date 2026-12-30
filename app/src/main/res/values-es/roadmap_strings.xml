@@ -521,7 +521,7 @@
     <string name="subscription_edit_source">"Edit fuente"</string>
     <string name="subscription_auto_off">"Desactivar las actualizaciones automáticas"</string>
     <string name="subscription_auto_on">"Descargar las actualizaciones automáticas"</string>
-    <string name="subscription_detach">"Descarga de suscripciones; conservar perfiles"</string>
+    <string name="subscription_detach">"Eliminar suscripción"</string>
     <string name="subscription_preview_summary">"Los próximos perfiles: %1$dRemovido de la fuente: %2$dLos perfiles eliminados por la fuente se mantienen en una colección local; la refresca nunca los apaga."</string>
     <string name="subscription_https_required">"Utilice una validez HTTPS URL Sin datos de login o fragmentos."</string>
     <string name="subscription_invalid_feed">"Abono vacío, incompleto o no soportado. los perfiles existentes se conservaron."</string>

@@ -275,8 +275,17 @@ class SubscriptionDeviceTest {
             repository.apply(repository.prepareDocument(preview.source.name, "https://example.invalid/sub", sourceId, false, exporter.exportSingleProfile(changed)))
             assertEquals("Local collection title", db.profileDao().getProfileById(currentRow.id)?.collectionName)
             assertEquals("Local collection title", db.subscriptionDao().get(sourceId)?.name)
+            // A card explicitly deleted from a saved feed must not reappear after
+            // an empty snapshot, or if the provider changes only its display name.
+            db.profileDao().deleteProfile(currentRow.id)
+            repository.apply(repository.prepareDocument(preview.source.name, "https://example.invalid/sub", sourceId,
+                false, """{"version":1,"items":[]}"""))
+            val renamed = exporter.exportSingleProfile(changed.copy(name = "Renamed remotely"))
+            repository.apply(repository.prepareDocument(preview.source.name, "https://example.invalid/sub", sourceId, false, renamed))
+            assertTrue(db.profileDao().getAllProfiles().first().none { it.collectionId == sourceId })
             repository.detach(sourceId)
-            assertNotNull(db.profileDao().getProfileById(row.id))
+            assertNull(db.subscriptionDao().get(sourceId))
+            assertNull(db.profileDao().getProfileById(row.id))
         } finally {
             repository.detach(sourceId)
             db.profileDao().getAllProfiles().first().filter { it.collectionId == sourceId || it.collectionId == sourceId + ":retained" }.forEach { db.profileDao().deleteProfile(it.id) }

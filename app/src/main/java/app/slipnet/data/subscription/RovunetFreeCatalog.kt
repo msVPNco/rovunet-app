@@ -31,7 +31,7 @@ data class FreeUsageReading(val usedBytes: Long, val sampledAt: Instant) {
  * existing URI parser. Nothing here logs a decrypted link.
  */
 internal object RovunetFreeCatalog {
-    internal const val legacyOfficialAddress = "https://raw.githubusercontent.com/msVPNco/rovunet-app/feature/free-v2-encrypted-single-configs/free/v2/catalog.json"
+    internal const val legacyOfficialAddress = PublicProviders.legacyRovunetFreeAddress
     internal const val legacyOfficialKey = "XOTdPAKvXNVn1amoxMG7hgZ6cYpwD+S/kmtVIuNgrUA="
     const val sourceId = "public:rovunet"
 

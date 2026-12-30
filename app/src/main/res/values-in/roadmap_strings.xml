@@ -521,7 +521,7 @@
     <string name="subscription_edit_source">"Edit sumber"</string>
     <string name="subscription_auto_off">"Menghapus update otomatis"</string>
     <string name="subscription_auto_on">"Mengatur update otomatis pada"</string>
-    <string name="subscription_detach">"Menghapus langganan; Simpan profil"</string>
+    <string name="subscription_detach">"Hapus langganan"</string>
     <string name="subscription_preview_summary">"Profil yang akan datang: %1$dMenghapus dari sumber: %2$dAplikasi menyimpan edisi lokal. profil yang dihapus oleh sumber disimpan dalam koleksi lokal; pembaharuan tidak pernah menghapus mereka."</string>
     <string name="subscription_https_required">"Gunakan valid HTTPS URL Tidak ada detail login atau fragmen."</string>
     <string name="subscription_invalid_feed">"langganan kosong, tidak lengkap atau tidak didukung. profil yang ada disimpan."</string>

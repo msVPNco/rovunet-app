@@ -521,7 +521,7 @@
     <string name="subscription_edit_source">"Edit fonte"</string>
     <string name="subscription_auto_off">"Desligue as atualizações automáticas"</string>
     <string name="subscription_auto_on">"Atualizações automáticas em"</string>
-    <string name="subscription_detach">"Remover assinaturas; manter perfis"</string>
+    <string name="subscription_detach">"Remover assinatura"</string>
     <string name="subscription_preview_summary">"Os próximos perfis: %1$dRemovido da fonte: %2$dOs perfis removidos pela fonte são mantidos em uma coleção local; a refresca nunca os exclui."</string>
     <string name="subscription_https_required">"Use uma válida HTTPS URL Sem detalhes de login ou um fragmento."</string>
     <string name="subscription_invalid_feed">"Assinatura vazia, incompleta ou não suportada. os perfis existentes foram preservados."</string>

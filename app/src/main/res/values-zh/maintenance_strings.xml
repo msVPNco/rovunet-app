@@ -14,7 +14,7 @@
   <string name="subscription_edit_source">"编辑来源"</string>
   <string name="subscription_auto_off">"关闭自动更新"</string>
   <string name="subscription_auto_on">"开启自动更新"</string>
-  <string name="subscription_detach">"移除订阅，保留配置"</string>
+  <string name="subscription_detach">"移除订阅"</string>
   <string name="subscription_preview_summary">"收到 %1$d 个配置，来源移除 %2$d 个。保留本地修改。来源移除的配置会保留在本地集合中，更新不会删除它们。"</string>
   <string name="subscription_https_required">"请输入有效 HTTPS 地址，不含嵌入式登录信息或片段。"</string>
   <string name="subscription_invalid_feed">"订阅为空、不完整或不受支持，原有配置已保留。"</string>

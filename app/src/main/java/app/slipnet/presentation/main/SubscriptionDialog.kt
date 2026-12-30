@@ -165,7 +165,7 @@ internal fun SubscriptionDialog(repository: SubscriptionRepository, initialUrl: 
                     onClick = onDisconnect) { Text(stringResource(R.string.ui_disconnect)) }
                 error?.let { Text(subscriptionError(it), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("subscription-error")) }
             } },
-            confirmButton = { TextButton(enabled = !busy && connection.isDisconnected && (item.profiles.isNotEmpty() || item.canApplyEmptyFree), onClick = {
+            confirmButton = { TextButton(enabled = !busy && connection.isDisconnected && (item.profiles.isNotEmpty() || item.canApplyEmpty), onClick = {
                 execute {
                     repository.apply(item.copy(reviewedUnsupported = true), reviewedRemovals = true)
                     preview = null

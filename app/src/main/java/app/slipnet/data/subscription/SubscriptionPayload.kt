@@ -142,7 +142,7 @@ object SubscriptionPayload {
         return parts.joinToString("; ")
     }
 
-    fun read(body: String): List<Item> {
+    fun read(body: String, allowExplicitEmpty: Boolean = false): List<Item> {
         val text = body.removePrefix("\uFEFF").trim()
         require(text.isNotBlank() && !text.startsWith("<")) { "INVALID_FEED" }
         if (text.startsWith("{")) {
@@ -163,7 +163,7 @@ object SubscriptionPayload {
             require(root.get("version") is Number && root.get("version").toString() == "1" && root.keys().asSequence().all { it in setOf("version", "items", "name") }) { "UNSUPPORTED_FEED" }
             require(!root.has("name") || root.opt("name") is String) { "INVALID_FEED" }
             val array = root.getJSONArray("items")
-            require(array.length() in 1..1000) { "INVALID_FEED" }
+            require(array.length() in (if (allowExplicitEmpty) 0 else 1)..1000) { "INVALID_FEED" }
             return (0 until array.length()).map { n ->
                 val item = array.getJSONObject(n)
                 require(item.keys().asSequence().all { it in setOf("id", "link") }) { "UNSUPPORTED_FEED" }

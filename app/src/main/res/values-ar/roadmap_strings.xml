@@ -521,7 +521,7 @@
     <string name="subscription_edit_source">"Edit المصدر"</string>
     <string name="subscription_auto_off">"إيقاف تشغيل التحديثات التلقائية"</string>
     <string name="subscription_auto_on">"قم بتحديث التحديثات التلقائية"</string>
-    <string name="subscription_detach">"إزالة الاشتراك؛ الحفاظ على الملفات"</string>
+    <string name="subscription_detach">"إزالة الاشتراك"</string>
     <string name="subscription_preview_summary">"الملفات القادمة : %1$dإزالة من المصدر : %2$dيتم الحفاظ على الملفات المحلية التي تم إزالتها من قبل المصدر في مجموعة محلية؛ التجديد لا يزيلها أبدا."</string>
     <string name="subscription_https_required">"استخدم صالحة HTTPS URL دون تفاصيل تسجيل الدخول المدمجة أو قطعة."</string>
     <string name="subscription_invalid_feed">"الاشتراك فارغ أو غير كامل أو غير مدعوم. تم الحفاظ على الملفات الموجودة."</string>

@@ -19,7 +19,7 @@
   <string name="subscription_edit_source">"ویرایش منبع"</string>
   <string name="subscription_auto_off">"خاموش‌کردن تازه‌سازی خودکار"</string>
   <string name="subscription_auto_on">"روشن‌کردن تازه‌سازی خودکار"</string>
-  <string name="subscription_detach">"حذف اشتراک؛ حفظ کانفیگ‌ها"</string>
+  <string name="subscription_detach">"حذف اشتراک"</string>
   <string name="subscription_preview_summary">"کانفیگ‌های دریافتی: %1$d. حذف‌شده از منبع: %2$d. ویرایش‌های محلی حفظ می‌شوند. آیتم‌های حذف‌شده از منبع در مجموعهٔ محلی می‌مانند؛ تازه‌سازی آن‌ها را پاک نمی‌کند."</string>
   <string name="subscription_https_required">"لینک معتبر HTTPS بدون نام کاربری و رمز در نشانی یا بخش پس از # وارد کنید."</string>
   <string name="subscription_invalid_feed">"اشتراک خالی، ناقص یا پشتیبانی‌نشده است. کانفیگ‌های قبلی حفظ شدند."</string>

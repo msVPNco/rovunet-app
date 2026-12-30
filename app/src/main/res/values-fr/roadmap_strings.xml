@@ -521,7 +521,7 @@
     <string name="subscription_edit_source">"Edit source"</string>
     <string name="subscription_auto_off">"Déconnecter les mises à jour automatiques"</string>
     <string name="subscription_auto_on">"Mettre en place des mises à jour automatiques"</string>
-    <string name="subscription_detach">"Supprimer l’abonnement ; garder les profils"</string>
+    <string name="subscription_detach">"Supprimer l’abonnement"</string>
     <string name="subscription_preview_summary">"Profils à venir : %1$dÉliminé de la source : %2$dLes profils supprimés par la source sont conservés dans une collection locale; le refroidissement ne les supprime jamais."</string>
     <string name="subscription_https_required">"Utilisez une validité HTTPS URL Pas de détails de connexion intégrés ou un fragment."</string>
     <string name="subscription_invalid_feed">"L'abonnement vide, incomplète ou non soutenu. les profils existants ont été conservés."</string>

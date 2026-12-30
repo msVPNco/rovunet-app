@@ -1,6 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Properties
-import java.util.Base64
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.cert.X509Certificate
@@ -22,12 +21,10 @@ require(!minifiedBindingTests || deviceCandidate) { "Minified binding instrument
 // Prepare a non-installable Release artifact for an offline signer; never a debug-signed public APK.
 val unsignedPublication = providers.gradleProperty("rovunetUnsignedPublication").orNull == "true"
 require(!(unsignedPublication && deviceCandidate)) { "Unsigned publication and private-candidate modes are separate" }
-val appVersionName = if (deviceCandidate) "0.3.0-alpha23.10-candidate72" else "0.3.0-alpha23.10"
-val appVersionCode = 72
-// Free v2 is a compiled-in feature of this build, not a property of candidate mode: the
-// production-package artifact must be able to fetch the official catalog too.
-val freePreviewEnabled = deviceCandidate ||
-    providers.gradleProperty("rovunetFreePreview").orNull == "true"
+val appVersionName = if (deviceCandidate) "0.3.0-alpha23.11-candidate73" else "0.3.0-alpha23.11"
+val appVersionCode = 73
+// Keep the historical signature fixtures isolated from the public application.
+val freePreviewEnabled = deviceCandidate
 val cargoProfile = (findProperty("CARGO_PROFILE") as String?) ?: run {
     val isRelease = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
     if (isRelease) "release" else "debug"
@@ -60,40 +57,10 @@ if (localPropertiesFile.exists()) {
     localProperties.load(localPropertiesFile.inputStream())
 }
 val configEncryptionKey = localProperties.getProperty("CONFIG_ENCRYPTION_KEY", "")
-// Free v2: shared AES-256-GCM key and the PINNED Ed25519 catalog public key.
-// Both stay empty unless the owner supplies them outside source control; the client
-// fails closed (ROVUNET_FREE_UNVERIFIED) while they are blank, so nothing is enabled.
-// The private device candidate uses a fixed synthetic key for encrypted fixture tests only.
-val freeAesKeyBase64 = if (deviceCandidate) "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
-    else localProperties.getProperty("ROVUNET_FREE_AES_KEY_B64", "").ifBlank {
-        System.getenv("ROVUNET_FREE_AES_KEY_B64").orEmpty()
-    }
-val freeCatalogPublicKey = providers.gradleProperty("rovunetFreeCatalogPublicKey")
-    .orElse(localProperties.getProperty("ROVUNET_FREE_CATALOG_PUBKEY_B64", "").ifBlank {
-        System.getenv("ROVUNET_FREE_CATALOG_PUBKEY_B64").orEmpty()
-    }).get()
-// Quick-fetch address for the official catalog. Empty until the owner publishes it, so
-// the button stays disabled and explains itself instead of returning a 404.
-val freeCatalogAddress = providers.gradleProperty("rovunetFreeCatalogAddress")
-    .orElse(localProperties.getProperty("ROVUNET_FREE_CATALOG_ADDRESS", "").ifBlank {
-        System.getenv("ROVUNET_FREE_CATALOG_ADDRESS").orEmpty()
-    }).get()
-if (freePreviewEnabled && !deviceCandidate) {
-    // Refuse to produce a supposedly Free-enabled public APK with missing trust inputs.
-    val aesSize = runCatching { Base64.getDecoder().decode(freeAesKeyBase64).size }.getOrDefault(0)
-    val pubSize = runCatching { Base64.getDecoder().decode(freeCatalogPublicKey).size }.getOrDefault(0)
-    require(aesSize == 32 && pubSize in listOf(32, 44) &&
-        freeCatalogAddress.startsWith("https://raw.githubusercontent.com/msVPNco/", ignoreCase = true)) {
-        "Rovunet Free public trust inputs are missing or invalid"
-    }
-}
-if (unsignedPublication && freePreviewEnabled && System.getenv("ROVUNET_FREE_CATALOG_ADDRESS") != null) {
-    require(freeCatalogAddress == System.getenv("ROVUNET_FREE_CATALOG_ADDRESS") &&
-        freeCatalogPublicKey == System.getenv("ROVUNET_FREE_CATALOG_PUBKEY_B64") &&
-        freeAesKeyBase64 == System.getenv("ROVUNET_FREE_AES_KEY_B64")) {
-        "Local Free properties override the verified publication inputs"
-    }
-}
+// Legacy Free credentials exist only in the synthetic device-test build.
+val freeAesKeyBase64 = if (deviceCandidate) "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=" else ""
+val freeCatalogPublicKey = ""
+val freeCatalogAddress = ""
 
 // OpenSSL configuration
 val opensslVersion = "3.0.15"

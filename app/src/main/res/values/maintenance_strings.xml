@@ -19,7 +19,7 @@
   <string name="subscription_edit_source">"Edit source"</string>
   <string name="subscription_auto_off">"Turn automatic updates off"</string>
   <string name="subscription_auto_on">"Turn automatic updates on"</string>
-  <string name="subscription_detach">"Remove subscription; keep profiles"</string>
+  <string name="subscription_detach">"Remove subscription"</string>
   <string name="subscription_preview_summary">"Incoming profiles: %1$d. Removed from source: %2$d. Applying preserves local edits. Profiles removed by the source are kept in a local collection; refresh never deletes them."</string>
   <string name="subscription_https_required">"Use a valid HTTPS URL without embedded login details or a fragment."</string>
   <string name="subscription_invalid_feed">"Empty, incomplete or unsupported subscription. Existing profiles were preserved."</string>

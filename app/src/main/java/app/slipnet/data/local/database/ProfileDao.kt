@@ -92,6 +92,9 @@ interface ProfileDao {
     @Query("SELECT * FROM server_profiles WHERE id IN (:ids)")
     suspend fun getProfilesByIds(ids: List<Long>): List<ProfileEntity>
 
+    @Query("SELECT * FROM server_profiles WHERE collectionId IN (:ids)")
+    suspend fun subscriptionProfiles(ids: List<String>): List<ProfileEntity>
+
     @Query("DELETE FROM server_profiles WHERE id IN (:ids)")
     suspend fun deleteProfileRows(ids: List<Long>): Int
 

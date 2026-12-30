@@ -521,7 +521,7 @@
     <string name="subscription_edit_source">"संपादित करें स्रोत"</string>
     <string name="subscription_auto_off">"स्वचालित अद्यतन बंद करें"</string>
     <string name="subscription_auto_on">"स्वचालित अद्यतन को बंद करें"</string>
-    <string name="subscription_detach">"सदस्यता हटा दें; प्रोफाइल रखें"</string>
+    <string name="subscription_detach">"सदस्यता हटाएँ"</string>
     <string name="subscription_preview_summary">"आने वाले प्रोफाइल: %1$dस्रोत से हटाया गया: %2$d. अनुप्रयोग स्थानीय संपादन बनाए रखता है. स्रोत द्वारा हटाए गए प्रोफाइल को स्थानीय संग्रह में रखा जाता है; ताज़ा उन्हें कभी नहीं हटाता है."</string>
     <string name="subscription_https_required">"वैध का उपयोग करें HTTPS URL कोई लॉगिन विवरण या एक टुकड़ा के बिना।"</string>
     <string name="subscription_invalid_feed">"खाली, अपूर्ण या अपरिवर्तित सदस्यता. मौजूदा प्रोफाइल बनाए रखा गया था."</string>

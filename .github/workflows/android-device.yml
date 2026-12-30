@@ -3,15 +3,13 @@ name: Android device regressions
 on:
   workflow_call:
     secrets:
-      ROVUNET_FREE_PUBLIC_JSON:
-        required: false
       PANEL_REPO_TOKEN:
         required: false
   workflow_dispatch:
     inputs:
       require_public:
         type: boolean
-        description: Require the real Free input and a public unsigned APK for offline signing
+        description: Prepare a public unsigned APK for offline signing
         default: false
 permissions:
   contents: read
@@ -25,16 +23,6 @@ jobs:
       GOTOOLCHAIN: auto
       IMAGE: 'system-images;android-30;google_apis;x86_64'
     steps:
-      - name: Check that the public Free build is configured
-        id: public-input
-        if: inputs.require_public
-        env:
-          FREE_INPUT_AVAILABLE: ${{ secrets.ROVUNET_FREE_PUBLIC_JSON != '' }}
-        run: |
-          if [[ "$FREE_INPUT_AVAILABLE" != true ]]; then
-            echo "::error::ROVUNET_FREE_PUBLIC_JSON is unavailable. The public APK requires the owner's configured Free catalog."
-            exit 1
-          fi
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
@@ -113,25 +101,18 @@ jobs:
           adb -s "$ANDROID_SERIAL" shell wm dismiss-keyguard
           python3 tools/veyra/run-device-gate.py
       - name: Prepare the verified public APK for offline signing
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ROVUNET_FREE_PUBLIC_JSON: ${{ secrets.ROVUNET_FREE_PUBLIC_JSON }}
+        if: inputs.require_public
         run: |
-          if [[ -z "$ROVUNET_FREE_PUBLIC_JSON" ]]; then
-            echo "Public APK preparation skipped because the owner-configured Free input is unavailable."
-            exit 0
-          fi
-          python3 -m pip install cryptography==46.0.3
-          python3 tools/veyra/prepare-free-public.py
+          bash gradlew -Dorg.gradle.jvmargs="-Xmx6g -Dfile.encoding=UTF-8" --max-workers=2 :app:assembleFullRelease -ProvunetVerifiedBuildInputs=true -PveyraPrebuiltNative=true -ProvunetUnsignedPublication=true --stacktrace
           python3 tools/quality/check-gomobile-apk.py app/build/outputs/apk/full/release/*-full-release-universal-unsigned.apk
           python3 tools/quality/check-slipstream-apk.py app/build/outputs/apk/full/release/*-full-release-universal-unsigned.apk
           cp "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" "$RUNNER_TEMP/rovunet-apksigner.jar"
-          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging app/build/outputs/apk/full/release/*-full-release-universal-unsigned.apk > "$RUNNER_TEMP/rovunet-code72-apk-badging.txt"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging app/build/outputs/apk/full/release/*-full-release-universal-unsigned.apk > "$RUNNER_TEMP/rovunet-code73-apk-badging.txt"
       - name: Retain verified minified APKs
-        if: always() && !cancelled() && steps.public-input.outcome != 'failure'
+        if: always() && !cancelled()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: rovunet-code72-review-validation
+          name: rovunet-code73-review-validation
           path: |
             ${{ runner.temp }}/Rovunet-minified-private.apk
             app/build/outputs/apk/full/release/*-full-release-universal-unsigned.apk
@@ -144,7 +125,6 @@ jobs:
             tools/veyra/device-results/*.png
             ${{ runner.temp }}/minified-device-crash.log
             ${{ runner.temp }}/rovunet-apksigner.jar
-            ${{ runner.temp }}/rovunet-code72-apk-badging.txt
-            ${{ runner.temp }}/rovunet-code72-free-validation.json
+            ${{ runner.temp }}/rovunet-code73-apk-badging.txt
           if-no-files-found: error
           retention-days: 5

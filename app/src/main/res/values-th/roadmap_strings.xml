@@ -521,7 +521,7 @@
     <string name="subscription_edit_source">"รหัส Edit"</string>
     <string name="subscription_auto_off">"ปิดอัตโนมัติอัปเดต"</string>
     <string name="subscription_auto_on">"ปิดอัตโนมัติอัปเดต"</string>
-    <string name="subscription_detach">"ลบการสมัครสมาชิก; ปรับแต่งโปรไฟล์"</string>
+    <string name="subscription_detach">"ลบการสมัครสมาชิก"</string>
     <string name="subscription_preview_summary">"โปรไฟล์ที่มาถึง: %1$d. ลบออกจากแหล่งที่มา: %2$d. การใช้งานรักษาการแก้ไขในท้องถิ่น โปรไฟล์ที่ถอดออกจากแหล่งข้อมูลจะถูกเก็บไว้ในรวบรวมช็อตในท้องถิ่น การปรับปรุงไม่เคยลบพวกเขา"</string>
     <string name="subscription_https_required">"ใช้ที่ถูกต้อง HTTPS URL ไม่มีรายละเอียดการเข้าสู่ระบบหรือชิ้นส่วน"</string>
     <string name="subscription_invalid_feed">"การสมัครสมาชิกที่ว่างเปล่าไม่สมบูรณ์หรือไม่ได้รับการสนับสนุน โปรไฟล์ที่มีอยู่ถูกเก็บไว้"</string>

@@ -521,7 +521,7 @@
     <string name="subscription_edit_source">"EDIT সূত্র"</string>
     <string name="subscription_auto_off">"স্বয়ংক্রিয় আপডেট বন্ধ করুন"</string>
     <string name="subscription_auto_on">"স্বয়ংক্রিয় আপডেট চালু করুন"</string>
-    <string name="subscription_detach">"অ্যাকাউন্ট মুছে ফেলুন; প্রোফাইল রাখুন"</string>
+    <string name="subscription_detach">"সাবস্ক্রিপশন মুছুন"</string>
     <string name="subscription_preview_summary">"আসছে প্রোফাইল : %1$dউৎস থেকে মুছে ফেলুন: %2$dঅ্যাপ্লিকেশন স্থানীয় সংস্করণ সংরক্ষণ করে. প্রোফাইলগুলি সূত্র দ্বারা মুছে ফেলে স্থানীয় সংগ্রহে সংরক্ষণ করা হয়; আপডেট কখনও তাদের মুছে ফেলবে না।"</string>
     <string name="subscription_https_required">"সঠিক ব্যবহার করুন HTTPS URL অন্তর্ভুক্ত লিংক ডেটা বা একটি ফ্রেমেন্ট নেই।"</string>
     <string name="subscription_invalid_feed">"অ্যাকাউন্ট ভুল, অসম্পূর্ণ বা সমর্থিত না. বর্তমান প্রোফাইল সংরক্ষিত হয়েছে."</string>

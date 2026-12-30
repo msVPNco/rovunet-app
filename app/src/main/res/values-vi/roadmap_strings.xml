@@ -521,7 +521,7 @@
     <string name="subscription_edit_source">"Edit Nguồn"</string>
     <string name="subscription_auto_off">"Tắt bản cập nhật tự động"</string>
     <string name="subscription_auto_on">"Tự động update vào"</string>
-    <string name="subscription_detach">"Xóa đăng ký; giữ hồ sơ"</string>
+    <string name="subscription_detach">"Xóa đăng ký"</string>
     <string name="subscription_preview_summary">"Profile sắp tới: %1$dXóa từ nguồn: %2$dỨng dụng duy trì các bản chỉnh sửa địa phương. hồ sơ được xóa bởi nguồn được giữ trong một bộ sưu tập địa phương; update không bao giờ xóa chúng."</string>
     <string name="subscription_https_required">"Sử dụng hợp lệ HTTPS URL Không có chi tiết đăng nhập hoặc một mảnh."</string>
     <string name="subscription_invalid_feed">"Đăng ký trống, không đầy đủ hoặc không được hỗ trợ. hồ sơ hiện có đã được bảo tồn."</string>

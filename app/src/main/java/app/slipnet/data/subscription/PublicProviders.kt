@@ -22,6 +22,12 @@ internal object PublicProviders {
         "https://raw.githubusercontent.com/4n0nymou3/multi-proxy-config-fetcher/main/configs/proxy_configs.txt" -> Provider.ANONYMOUS
         else -> null
     }
+    internal const val legacyRovunetFreeAddress = "https://raw.githubusercontent.com/msVPNco/rovunet-app/feature/free-v2-encrypted-single-configs/free/v2/catalog.json"
+    private val retiredRovunetAddresses = setOf(
+        legacyRovunetFreeAddress,
+        "https://raw.githubusercontent.com/msVPNco/rovunet-app/feature/free-v2-encrypted-single-configs/free/rotation-2026-12/v2/catalog.json"
+    )
+    fun isRetiredRovunet(address: String): Boolean = address.trim() in retiredRovunetAddresses
     fun canonical(address: String): String = provider(address)?.address ?: address.trim()
     fun hidesAddress(sourceId: String?, address: String): Boolean = sourceId?.startsWith("public:") == true || provider(address) != null
     fun isDownloadEndpoint(address: String): Boolean = Provider.entries.any { address == it.address || address == it.apiAddress }

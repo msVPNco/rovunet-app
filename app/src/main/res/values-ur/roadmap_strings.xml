@@ -521,7 +521,7 @@
     <string name="subscription_edit_source">"ایڈٹ ذریعہ"</string>
     <string name="subscription_auto_off">"خود کار طریقے سے اپ ڈیٹس کو بند کریں"</string>
     <string name="subscription_auto_on">"خود کار طریقے سے اپ ڈیٹ کریں"</string>
-    <string name="subscription_detach">"انسٹال کریں؛ پروفائل رکھیں"</string>
+    <string name="subscription_detach">"سبسکرپشن حذف کریں"</string>
     <string name="subscription_preview_summary">"آنے والے پروفائلز: %1$dنکال دیا گیا ہے: %2$dپروفائلز کو ذرائع کی طرف سے ہٹا دیا جاتا ہے ایک مقامی مجموعہ میں رکھا جاتا ہے؛ تازہ ترین کبھی ان کو ہٹا نہیں دیتا."</string>
     <string name="subscription_https_required">"ایک قابل اعتماد استعمال کریں HTTPS URL کوئی داخل کردہ لاگ ان ڈیٹا یا ایک ٹکڑا نہیں ہے."</string>
     <string name="subscription_invalid_feed">"خالی، نامکمل یا غیر حمایت شدہ رکنیت. موجودہ پروفائل محفوظ کیا گیا تھا."</string>

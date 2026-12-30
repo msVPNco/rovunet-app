@@ -173,6 +173,7 @@ import app.slipnet.presentation.theme.DisconnectedRed
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -216,6 +217,12 @@ private fun MainScreenContent(
     val statusLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
     var statusClock by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
     val profileListState = rememberLazyListState()
+    LaunchedEffect(statusLifecycle) {
+        statusLifecycle.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            viewModel.subscriptionRepository.connectionState.first { it.isDisconnected }
+            viewModel.refreshSavedSubscriptions()
+        }
+    }
     LaunchedEffect(statusLifecycle, uiState.subscriptionIds, uiState.subscriptionVersion) {
         statusLifecycle.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
             launch {

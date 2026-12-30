@@ -521,7 +521,7 @@
     <string name="subscription_edit_source">"Edit kaynağı"</string>
     <string name="subscription_auto_off">"Otomatik güncelleştirmeleri kapatın"</string>
     <string name="subscription_auto_on">"Otomatik güncelleştirmeleri kapatın"</string>
-    <string name="subscription_detach">"aboneliğinizi kaldırın; profilleri tutun"</string>
+    <string name="subscription_detach">"Aboneliği kaldır"</string>
     <string name="subscription_preview_summary">"Gelecek Profiller : %1$dKaynağından kaldırılmıştır: %2$d. uygulama yerel düzenlemeleri korur. kaynak tarafından kaldırılan profiller yerel bir koleksiyonda saklanır; yenileme onları asla silemez."</string>
     <string name="subscription_https_required">"Geçerli kullanın HTTPS URL Hiçbir giriş ayrıntıları veya bir parça olmadan."</string>
     <string name="subscription_invalid_feed">"Boş, eksik veya desteklenmemiş abonelik. mevcut profiller korunmuştur."</string>

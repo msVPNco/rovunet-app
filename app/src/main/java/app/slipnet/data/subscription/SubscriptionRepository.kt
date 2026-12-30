@@ -33,12 +33,18 @@ data class SubscriptionPreview(val source: SubscriptionEntity, val expectedSourc
     val reviewedUnsupported: Boolean = false, internal val verifiedTrustUpdate: String? = null,
     internal val unavailableSignedProfiles: Set<String> = emptySet(),
     internal val verifiedFreeMembership: Boolean = false,
-    internal val freeUsage: List<FreeUsageReading> = emptyList()) {
+    internal val freeUsage: List<FreeUsageReading> = emptyList(),
+    internal val authoritativeEmpty: Boolean = false,
+    internal val authoritativePublicMembership: Boolean = false) {
     internal val canAutoApplyFree: Boolean get() = verifiedFreeMembership &&
         source.id == RovunetFreeCatalog.sourceId && expectedSource?.id == source.id && verifiedTrustUpdate != null
     internal val canApplyEmptyFree: Boolean get() = canAutoApplyFree && profiles.isEmpty()
-    internal val canReviewPrivateRemovals: Boolean get() = expectedSource != null &&
-        !source.id.startsWith("public:") && removed > 0 && unsupported == 0 && importWarnings.isEmpty()
+    internal val canReplaceMembership: Boolean get() = expectedSource != null &&
+        (unsupported == 0 || authoritativePublicMembership) && importWarnings.isEmpty()
+    internal val canApplyEmpty: Boolean get() = canApplyEmptyFree ||
+        (canReplaceMembership && authoritativeEmpty && profiles.isEmpty())
+    internal val canReviewPrivateRemovals: Boolean get() = canReplaceMembership &&
+        !source.id.startsWith("public:") && removed > 0
 }
 
 @Singleton
@@ -52,6 +58,7 @@ class SubscriptionRepository @Inject constructor(
     private val preferences: app.slipnet.data.local.datastore.PreferencesDataStore
 ) {
     private val mutex = Mutex()
+    private val refreshCycle = Mutex()
     private val client = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
         .connectTimeout(10, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).callTimeout(25, TimeUnit.SECONDS).build()
     private val accountStatusStore by lazy { AccountStatusStore(db, this) }
@@ -216,10 +223,12 @@ class SubscriptionRepository @Inject constructor(
     internal suspend fun prepareOnTransport(name: String, address: String, existingId: String?, auto: Boolean,
         selectedTransport: OkHttpClient? = null): SubscriptionPreview = withContext(Dispatchers.IO) {
         if (existingId == RovunetFreeCatalog.sourceId) {
+            require(app.slipnet.BuildConfig.ROVUNET_FREE_PREVIEW) { "SOURCE_CHANGED" }
             val saved = db.subscriptionDao().get(existingId) ?: error("SOURCE_CHANGED")
             require(sourceUrl(saved) == address) { "SOURCE_CHANGED" }
             return@withContext prepareRovunetFree(name, null, null, selectedTransport)
         }
+        require(app.slipnet.BuildConfig.ROVUNET_FREE_PREVIEW || !PublicProviders.isRetiredRovunet(address)) { "SOURCE_CHANGED" }
         val route = downloadRoute()
         val transport = selectedTransport ?: downloadTransport()
         val preview = prepareUsing(name, address, existingId, auto) { target, limit ->
@@ -272,6 +281,7 @@ class SubscriptionRepository @Inject constructor(
     }
 
     suspend fun preparePublic(name: String, address: String, updateExisting: Boolean = false): SubscriptionPreview = withContext(Dispatchers.IO) {
+        require(app.slipnet.BuildConfig.ROVUNET_FREE_PREVIEW || !PublicProviders.isRetiredRovunet(address)) { "SOURCE_CHANGED" }
         val existing = findSource(address)
         require(existing?.id != RovunetFreeCatalog.sourceId) { "SOURCE_EXISTS" }
         require(existing == null || (updateExisting && PublicProviders.hidesAddress(existing.id, sourceUrl(existing)))) { "SOURCE_EXISTS" }
@@ -440,7 +450,7 @@ class SubscriptionRepository @Inject constructor(
         val profiles = if (publicResult != null) publicResult.profiles.map { profile ->
             val stable = app.slipnet.domain.model.ProfileDuplicates.key(profile).copy(collectionId = "")
             hash(exporter.exportSingleProfile(stable)) to profile
-        } else SubscriptionPayload.read(document).flatMap { item ->
+        } else SubscriptionPayload.read(document, existing != null).flatMap { item ->
             val parsed = importer.parseAndImport(item.link, connection.getDeviceId())
             if (parsed is ImportResult.Error && SubscriptionPayload.unknownTransport(item)) {
                 unsupportedPanelItems++
@@ -462,7 +472,10 @@ class SubscriptionRepository @Inject constructor(
         }.let { incoming ->
             PanelOpenVpnCountry.applyTo(incoming, hash("remote-id:managed-openvpn-tcp"))
         }
-        require(profiles.size in (if (public) 0 else 1)..(if (public) PublicFeed.MAX_ENTRIES else 1000) && profiles.map { it.first }.distinct().size == profiles.size) { "INVALID_FEED" }
+        require(profiles.size in 0..(if (public) PublicFeed.MAX_ENTRIES else 1000) && profiles.map { it.first }.distinct().size == profiles.size) { "INVALID_FEED" }
+        val supported = profiles.filterNot { it.second.isExpired }
+        // A non-matching country filter narrows the presentation, not source membership.
+        val supportedKeys = supported.map { it.first }.toSet()
         val old = JSONArray(existing?.membersJson ?: "[]")
         val previous = (0 until old.length()).map { old.getJSONObject(it) }.associateBy { it.getString("key") }
         val aliases = mutableMapOf<String, String>()
@@ -480,22 +493,26 @@ class SubscriptionRepository @Inject constructor(
             }
             if (target != null) aliases[target.key] = legacy
         }
-        val incoming = profiles.map { it.first }.toSet() + aliases.values
+        aliases.keys.retainAll(supportedKeys)
+        val incoming = supportedKeys + aliases.values
         val removed = (0 until old.length()).count { old.getJSONObject(it).getString("key") !in incoming }
-        SubscriptionPreview(source, existing, profiles, removed, publicResult?.unsupported ?: (unsupportedPanelItems + skippedFeedLines), publicResult?.duplicates ?: 0, publicResult?.stats.orEmpty(), importWarnings.toList(), aliases)
+        SubscriptionPreview(source, existing, supported, removed, publicResult?.unsupported ?: (unsupportedPanelItems + skippedFeedLines),
+            publicResult?.duplicates ?: 0, publicResult?.stats.orEmpty(), importWarnings.toList(), aliases,
+            authoritativeEmpty = existing != null && supported.isEmpty(),
+            authoritativePublicMembership = PublicProviders.provider(address) != null &&
+                publicResult != null && supported.isNotEmpty() && publicResult.stats.none { PublicFeed.Reason.FORMAT in it.reasons })
     }
     /** Pure additions do not acquire the native lifecycle lock or change an active owner. */
     suspend fun apply(preview: SubscriptionPreview, reviewedRemovals: Boolean = false) = withContext(Dispatchers.IO) {
         // Membership must be evaluated before applying a local country filter.
-        val reviewedSourceKeys = if (reviewedRemovals && preview.canReviewPrivateRemovals)
-            preview.profiles.map { it.first }.toSet() else null
+        val sourceKeys = if (preview.canReplaceMembership) preview.profiles.map { it.first }.toSet() else null
         // A country choice made for this source is part of the source, not a
         // one-off view: every later refresh keeps only those countries too.
         val allowed = app.slipnet.domain.model.CountryFacets.parseFilter(preview.source.countryFilter)
         val scoped = if (allowed.isEmpty()) preview else preview.copy(profiles = preview.profiles.filter { (_, profile) ->
             app.slipnet.domain.model.CountryFacets.codeOf(profile) in allowed
         })
-        require(scoped.profiles.isNotEmpty() || preview.canApplyEmptyFree) { "PUBLIC_FEED_EMPTY" }
+        require(scoped.profiles.isNotEmpty() || preview.canApplyEmpty || sourceKeys?.isNotEmpty() == true) { "PUBLIC_FEED_EMPTY" }
         require(scoped.unsupported == 0 || scoped.reviewedUnsupported) { "REVIEW_REQUIRED" }
         mutex.withLock {
             if (scoped.expectedSource == null) {
@@ -503,18 +520,19 @@ class SubscriptionRepository @Inject constructor(
             } else {
                 app.slipnet.service.TunnelOperations.mutex.withLock {
                     require(connection.connectionState.value.isDisconnected && app.slipnet.service.TunnelOperations.owner == 0L) { "DISCONNECT_TO_UPDATE" }
-                    applyTransaction(scoped, addition = false, reviewedSourceKeys = reviewedSourceKeys)
+                    applyTransaction(scoped, addition = false, sourceKeys = sourceKeys, reviewedRemovals = reviewedRemovals)
                 }
             }
         }
     }
 
     private suspend fun applyTransaction(preview: SubscriptionPreview, addition: Boolean,
-        reviewedSourceKeys: Set<String>? = null) = db.withTransaction {
+        sourceKeys: Set<String>? = null, reviewedRemovals: Boolean = false) = db.withTransaction {
         val current = db.subscriptionDao().get(preview.source.id)
         require(current == preview.expectedSource) { "SOURCE_CHANGED" }
         if (!current?.signedTrustState.isNullOrEmpty()) require(preview.verifiedTrustUpdate != null) { "UNTRUSTED_TRUST" }
         if (preview.source.id == RovunetFreeCatalog.sourceId) {
+            require(app.slipnet.BuildConfig.ROVUNET_FREE_PREVIEW) { "SOURCE_CHANGED" }
             require(preview.verifiedTrustUpdate != null) { "ROVUNET_FREE_UNVERIFIED" }
         }
         val address = PublicProviders.canonical(url(sourceUrl(preview.source)).toString())
@@ -547,6 +565,11 @@ class SubscriptionRepository @Inject constructor(
                 return@forEach
             }
             val row = saved?.let { db.profileDao().getProfileById(it.getLong("id")) }
+            if (saved != null && row == null) {
+                // The user removed this card. Keep its remote key even across future snapshots.
+                members.put(saved)
+                return@forEach
+            }
             val local = row?.let(mapper::toDomain)
             // A locally edited/locked row is retained in full, never silently overwritten.
             // The digest covers the exported link, so a new export format changes it for
@@ -575,22 +598,21 @@ class SubscriptionRepository @Inject constructor(
             }
         }
         val incoming = preview.profiles.map { it.first }.toSet()
-        val publicSource = PublicProviders.hidesAddress(preview.source.id, address)
-        val reviewedPrivateSource = reviewedSourceKeys != null && !publicSource &&
-            current != null && PublicProviders.canonical(sourceUrl(current)) == address
-        val referenced = if (publicSource || reviewedPrivateSource) db.profileDao().chainSnapshots().flatMap { chain ->
+        val canReplace = sourceKeys != null && current != null &&
+            (reviewedRemovals || PublicProviders.canonical(sourceUrl(current)) == address)
+        val referenced = if (canReplace || preview.canAutoApplyFree) db.profileDao().chainSnapshots().flatMap { chain ->
             val ids = JSONArray(chain.profileIdsJson)
             (0 until ids.length()).map { ids.getLong(it) }
         }.toSet() else emptySet()
-        // A reviewed refresh of the same private source can remove unchanged
-        // rows that are absent from its unfiltered response.
+        // Only a valid snapshot may retire unchanged rows missing from this source.
         previous.filterKeys { it !in incoming }.forEach { (key, saved) ->
             require(connection.connectionState.value.isDisconnected) { "DISCONNECT_TO_UPDATE" }
             val row = db.profileDao().getProfileById(saved.getLong("id"))
-            if (row != null && row.collectionId == preview.source.id) {
+            if (row == null || (!canReplace && !preview.canAutoApplyFree) || key in sourceKeys.orEmpty()) {
+                members.put(saved)
+            } else if (row.collectionId == preview.source.id) {
                 val local = mapper.toDomain(row)
-                val removable = publicSource || (reviewedPrivateSource && key !in reviewedSourceKeys.orEmpty() &&
-                    saved.optString("v") == ConfigExporter.VERSION)
+                val removable = saved.optString("v") == ConfigExporter.VERSION || preview.canAutoApplyFree
                 if (removable && row.id !in referenced && !local.needsCredentials && !local.isLocked &&
                     !local.isPinned && digest(local) == saved.getString("digest")) {
                     db.profileDao().deleteProfile(row.id)
@@ -618,10 +640,10 @@ class SubscriptionRepository @Inject constructor(
         }
     }
     suspend fun refresh(id: String) {
+        if (!app.slipnet.BuildConfig.ROVUNET_FREE_PREVIEW && id == RovunetFreeCatalog.sourceId) return
         val row = db.subscriptionDao().get(id) ?: return
         try {
             val preview = prepare(row.name, sourceUrl(row), row.id, row.autoUpdate)
-            require(preview.canAutoApplyFree || preview.removed == 0 && !row.id.startsWith("public:")) { "REVIEW_REQUIRED" }
             // This source was accepted before; entries it cannot run are counted and skipped,
             // never applied, so a refresh does not need the review sheet again.
             apply(preview.copy(reviewedUnsupported = true))
@@ -633,15 +655,61 @@ class SubscriptionRepository @Inject constructor(
             throw IllegalStateException(code)
         }
     }
-    suspend fun detach(id: String) = mutex.withLock { db.subscriptionDao().delete(id) }
+    suspend fun detach(id: String) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            app.slipnet.service.TunnelOperations.mutex.withLock {
+                require(connection.connectionState.value.isDisconnected) { "DISCONNECT_TO_UPDATE" }
+                db.withTransaction {
+                    db.profileDao().subscriptionProfiles(listOf(id, "$id:retained")).forEach {
+                        db.profileDao().deleteProfile(it.id)
+                    }
+                    db.subscriptionDao().delete(id)
+                }
+            }
+        }
+    }
+
+    private suspend fun retireOfficialFree() = withContext(Dispatchers.IO) {
+        if (app.slipnet.BuildConfig.ROVUNET_FREE_PREVIEW) return@withContext
+        val id = RovunetFreeCatalog.sourceId
+        mutex.withLock {
+            app.slipnet.service.TunnelOperations.mutex.withLock retirement@{
+                if (!connection.connectionState.value.isDisconnected) return@retirement
+                db.withTransaction {
+                    val idsToRemove = db.subscriptionDao().all().filter { row ->
+                        row.id == id || runCatching { PublicProviders.isRetiredRovunet(sourceUrl(row)) }.getOrDefault(false)
+                    }.map { it.id }.toSet() + id
+                    val referenced = db.profileDao().chainSnapshots().flatMap { chain ->
+                        val ids = JSONArray(chain.profileIdsJson)
+                        List(ids.length()) { ids.getLong(it) }
+                    }.toSet()
+                    for (source in idsToRemove) {
+                        val profiles = db.profileDao().subscriptionProfiles(listOf(source, "$source:retained"))
+                        for (profile in profiles) {
+                            if (profile.id in referenced) {
+                                // Retire the linked credential without breaking the chain record.
+                                if (profile.expirationDate != 1L) db.profileDao().updateProfile(profile.copy(expirationDate = 1L))
+                            } else db.profileDao().deleteProfileRow(profile.id)
+                        }
+                        db.subscriptionDao().delete(source)
+                    }
+                }
+            }
+        }
+    }
     suspend fun setAutomatic(id: String, enabled: Boolean) = mutex.withLock {
         db.subscriptionDao().get(id)?.let { db.subscriptionDao().put(it.copy(autoUpdate = enabled && !PublicProviders.hidesAddress(id, sourceUrl(it)))) }
     }
-    suspend fun refreshAutomatic() {
-        if (!connection.connectionState.value.isDisconnected) return
-        db.subscriptionDao().all().filter {
-            (it.autoUpdate && !it.id.startsWith("public:")) || it.id == RovunetFreeCatalog.sourceId
-        }.forEach { row ->
-        try { refresh(row.id) } catch (e: CancellationException) { throw e } catch (_: Exception) { /* Per-source safe code persisted. */ }
-    } }
+    suspend fun refreshAutomatic(onOpen: Boolean = false) {
+        if (!connection.connectionState.value.isDisconnected || !refreshCycle.tryLock()) return
+        try {
+            retireOfficialFree()
+            db.subscriptionDao().all().filter { it.id != RovunetFreeCatalog.sourceId && (onOpen || it.autoUpdate) }
+                .forEach { row ->
+                    if (!connection.connectionState.value.isDisconnected) return
+                    try { refresh(row.id) } catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { /* The source retains its last valid snapshot. */ }
+                }
+        } finally { refreshCycle.unlock() }
+    }
 }

@@ -14,7 +14,7 @@
   <string name="subscription_edit_source">"Изменить источник"</string>
   <string name="subscription_auto_off">"Отключить автообновление"</string>
   <string name="subscription_auto_on">"Включить автообновление"</string>
-  <string name="subscription_detach">"Удалить подписку, сохранить профили"</string>
+  <string name="subscription_detach">"Удалить подписку"</string>
   <string name="subscription_preview_summary">"Получено профилей: %1$d. Удалено из источника: %2$d. Локальные правки сохраняются. Удалённые источником профили остаются в локальной коллекции; обновление их не стирает."</string>
   <string name="subscription_https_required">"Введите корректный HTTPS URL без встроенного логина и фрагмента."</string>
   <string name="subscription_invalid_feed">"Подписка пуста, неполна или не поддерживается. Старые профили сохранены."</string>
