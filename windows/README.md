@@ -2,9 +2,9 @@
 
 # Rovunet · Windows
 
-**0.2.6 · Windows x64**
+**0.2.7 · Windows x64**
 
-[Download x64 / دریافت](https://github.com/msVPNco/rovunet-app/releases/download/windows-v0.2.6/Rovunet-Windows-0.2.6-x64-Setup.exe) · [Release / توضیحات](https://github.com/msVPNco/rovunet-app/releases/tag/windows-v0.2.6) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/windows-v0.2.6/SHA256.txt)
+[Download x64 / دریافت](https://github.com/msVPNco/rovunet-app/releases/download/windows-v0.2.7/Rovunet-Windows-0.2.7-x64-Setup.exe) · [Release / توضیحات](https://github.com/msVPNco/rovunet-app/releases/tag/windows-v0.2.7) · [SHA-256](https://github.com/msVPNco/rovunet-app/releases/download/windows-v0.2.7/SHA256.txt)
 
 Setup includes OpenVPN Community, the Interactive Service and DCO. · پیش‌نیاز OpenVPN، سرویس Interactive و DCO داخل نصاب است.
 
@@ -20,9 +20,9 @@ Setup includes OpenVPN Community, the Interactive Service and DCO. · پیش‌�
 
 اشتراک دلخواه با یک دکمهٔ چسباندن، منابع مهسا و انونیموس، ویرایش پروفایل‌ها، وضعیت حساب، پراکسی محلی HTTP/SOCKS5 و پراکسی اختیاری ویندوز در دسترس‌اند. گزینهٔ Local فقط نشانی IPv4 شبکه را انتخاب می‌کند؛ نبود IPv4 ورودی قبلی را پاک نمی‌کند. نشانی منابع آماده پنهان می‌ماند. گواهی Slipstream از سرور اشتراک و پس از بررسی هویت و هش دریافت می‌شود؛ سرور باید مسیر گواهی معتبر را ارائه کند. خطا، داده و گواهی قبلی را پاک نمی‌کند.
 
-روونت رایگان در پریویو ۲۰ با ۱۲ ورودی احراز اصالت‌شده و یک آزمون زندهٔ HTTPS بررسی شده است. ناشر جداگانهٔ کاتالوگ به تنظیمات امضای مالک نیاز دارد؛ دسترسی آتی تابع وضعیت کاتالوگ است.
+Rovunet Free قدیمی در ۰٫۲٫۷ کنار گذاشته شد. مهسا و انونیموس در منابع عمومی هستند. افزودن اشتراک شخصی از منوی افزودن انجام می‌شود. تازه‌سازی موفق، فهرست همان اشتراک را جایگزین می‌کند. خطای دریافت، آخرین فهرست سالم را حفظ می‌کند.
 
-پریویو ۲۰ در CI روی Windows Server 2025 آزمون TUN واقعی، UDP مربوط به DNS و غیر DNS در WARP و ارتقا از پریویو ۱۱ را گذرانده است. حالت‌های Psiphon، UDP خام را رد می‌کنند. آزمون Windows 10/11 واقعی و kill switch در این اجرا تأیید نشده؛ نصاب امضای Authenticode ندارد.
+WARP در حالت TUN روی VM ویندوز با HTTPS و DNS در هر دو حالت UDP روشن و خاموش پاس شد. حالت UDP روشن ترافیک UDP غیرِ DNS را هم عبور داد. نصب روی نسخهٔ قبلی و قطع اتصال آزموده شدند. Psiphon مستقل در حالت TUN آزمون عبور ترافیک را نگذراند. نصاب امضای Authenticode ندارد.
 
 [راهنما](docs/USER-GUIDE-FA.txt) · [وضعیت و محدودیت‌ها](docs/STATUS.md) · [آزمون‌ها](docs/TESTING.md) · [تاریخچهٔ تغییرات LIVE35](docs/LIVE35.md) · [ساخت](docs/BUILDING.md)
 
@@ -34,9 +34,9 @@ Quick tests use TCP or authenticated HY2, TUIC and WireGuard/AmneziaWG protocol 
 
 Includes one subscription Paste action, managed Mahsa/Anonymous sources, profile editors, account status, local HTTP/SOCKS5 and optional Windows system proxy. Local resolver discovery selects IPv4 only and preserves the previous input when none is found; manual IPv6 remains supported. Managed source addresses stay hidden. Automatic Slipstream certificates require a valid same-source companion, bound identity and DER hash; failures preserve previous data and pins.
 
-The official Rovunet Free catalog was verified in Preview 20 with 12 authenticated entries and one live HTTPS check. The separate catalog publisher needs owner-managed signing configuration; continued availability depends on the catalog.
+The old Rovunet Free catalog is retired in 0.2.7. The Public sources page offers Mahsa and Anonymous. Add opens personal subscription import. A valid refresh replaces the saved paths for that subscription. A failed refresh keeps the last valid list.
 
-Preview 20 passed real TUN, WARP DNS and non-DNS UDP and upgrade from Preview 11 on Windows Server 2025 CI. Psiphon modes reject raw UDP; physical Windows 10/11 and kill switch are not qualified. The installer is unsigned (no Authenticode).
+WARP TUN passed HTTPS and DNS on a Windows VM with UDP off and on. The UDP run also passed non-DNS traffic. In-place installation and disconnect cleanup were verified. Standalone Psiphon did not pass the TUN traffic checks. The installer has no Authenticode signature.
 
 [Status](docs/STATUS.md) · [Testing](docs/TESTING.md) · [Historical LIVE35 scope](docs/LIVE35.md) · [Build](docs/BUILDING.md) · [Historical README](docs/README-HISTORY-BEFORE-0.1.4.md)
 
@@ -48,9 +48,9 @@ Preview 20 passed real TUN, WARP DNS and non-DNS UDP and upgrade from Preview 11
 
 支持单一订阅粘贴按钮、Mahsa/Anonymous、配置编辑、账户状态、本地 HTTP/SOCKS5 和可选的 Windows 系统代理。Local 仅选择 IPv4；未找到时保留原输入，手动 IPv6 仍受支持。自动获取 Slipstream 证书需要服务器提供同源证书文件，并通过身份与哈希验证；失败时保留原有数据和证书。
 
-Preview 20 已验证官方 Rovunet Free 目录中的 12 个认证条目和一次实时 HTTPS 检查。独立目录发布器需要所有者管理的签名配置；后续可用性取决于目录。
+0.2.7 已停用旧版 Rovunet Free 目录。公共来源提供 Mahsa 和 Anonymous，个人订阅可从添加菜单导入。刷新成功后会替换该订阅的旧节点列表，失败时保留最后一次有效结果。
 
-Preview 20 在 Windows Server 2025 CI 通过实际 TUN、WARP DNS 和非 DNS UDP、从 Preview 11 升级测试。Psiphon 模式拒绝原始 UDP；本次未验证实体 Windows 10/11 或断网保护。安装包无 Authenticode 签名。
+Windows 虚拟机中，WARP TUN 在开启和关闭 UDP 时均通过 HTTPS 和 DNS 测试。开启 UDP 时也通过了非 DNS UDP 测试。已验证覆盖安装和断开后的清理。独立 Psiphon 未通过 TUN 流量测试。安装包未使用 Authenticode 签名。
 
 ## Русский
 
@@ -60,9 +60,9 @@ Preview 20 在 Windows Server 2025 CI 通过实际 TUN、WARP DNS 和非 DNS UDP
 
 Доступны одна кнопка вставки подписки, Mahsa/Anonymous, редакторы профилей, состояние счёта, локальные HTTP/SOCKS5 и необязательный системный прокси Windows. Local выбирает только IPv4; если адрес не найден, прежний ввод сохраняется. Ручной IPv6 поддерживается. Для автоматического сертификата Slipstream сервер должен предоставить файл с того же источника; проверяются привязка личности и хеш DER. Ошибка не удаляет прежние данные и сертификаты.
 
-В Preview 20 проверены официальный каталог Rovunet Free, 12 аутентифицированных записей и один реальный HTTPS-запрос. Отдельному издателю каталога нужна настройка подписи владельцем; доступность зависит от каталога.
+В 0.2.7 старый каталог Rovunet Free выведен из эксплуатации. Mahsa и Anonymous доступны в общедоступных источниках, личные подписки добавляются через меню добавления. Успешное обновление заменяет список путей подписки. При ошибке сохраняется последний рабочий список.
 
-В Preview 20 проверены реальный TUN, DNS и другой UDP через WARP, обновление с Preview 11 в CI на Windows Server 2025. Режимы Psiphon отклоняют обычный UDP; физические Windows 10/11 и kill switch в этом запуске не проверены. Установщик не подписан Authenticode.
+На виртуальной машине Windows режим WARP TUN прошёл проверки HTTPS и DNS с включённым и выключенным UDP. При включённом UDP также прошла проверка трафика, отличного от DNS. Проверены установка поверх предыдущей версии и очистка после отключения. Отдельный режим Psiphon не прошёл проверку трафика через TUN. Установщик не подписан Authenticode.
 
 ## Source and licences
 
