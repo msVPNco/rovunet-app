@@ -1,4 +1,7 @@
 {
+  "MAC_FREE_ADD": "होम पर जोड़ें",
+  "MAC_FREE_OPEN": "कार्ड देखें",
+  "MAC_WARP_CONFIRM": "क्या इस सत्र में बिना TUN और Kill Switch के केवल स्थानीय प्रॉक्सी से WARP जोड़ें?",
   "MAC_WARP_LOCAL": "WARP के लिए TUN बंद करके प्रॉक्सी इस्तेमाल करें।",
   "FREE_DETAILS": "साझा कोटे का विवरण",
   "FREE_UNKNOWN": "शेष अज्ञात है",

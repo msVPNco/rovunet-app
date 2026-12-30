@@ -1,4 +1,7 @@
 {
+  "MAC_FREE_ADD": "ہوم پر شامل کریں",
+  "MAC_FREE_OPEN": "کارڈ دیکھیں",
+  "MAC_WARP_CONFIRM": "اس بار TUN اور Kill Switch کے بغیر صرف مقامی پراکسی سے WARP چلائیں؟",
   "MAC_WARP_LOCAL": "WARP کے لیے TUN بند کریں اور پراکسی استعمال کریں۔",
   "FREE_DETAILS": "مشترکہ کوٹے کی تفصیل",
   "FREE_UNKNOWN": "باقی مقدار نامعلوم",

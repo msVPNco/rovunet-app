@@ -1,4 +1,7 @@
 {
+  "MAC_FREE_ADD": "添加到首页",
+  "MAC_FREE_OPEN": "查看卡片",
+  "MAC_WARP_CONFIRM": "本次仅使用本地代理连接 WARP，不启用 TUN 和断网保护？",
   "MAC_WARP_LOCAL": "使用 WARP 时请关闭 TUN 并使用代理。",
   "FREE_DETAILS": "共享额度详情",
   "FREE_UNKNOWN": "剩余额度未知",

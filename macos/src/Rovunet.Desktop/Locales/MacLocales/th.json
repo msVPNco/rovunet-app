@@ -1,4 +1,7 @@
 {
+  "MAC_FREE_ADD": "เพิ่มไปหน้าหลัก",
+  "MAC_FREE_OPEN": "ดูการ์ด",
+  "MAC_WARP_CONFIRM": "เชื่อมต่อ WARP ผ่านพร็อกซีภายในเท่านั้น โดยไม่ใช้ TUN และ Kill Switch ในครั้งนี้หรือไม่",
   "MAC_WARP_LOCAL": "ปิด TUN แล้วใช้พร็อกซีเพื่อเชื่อมต่อ WARP",
   "FREE_DETAILS": "รายละเอียดโควตาร่วม",
   "FREE_UNKNOWN": "ไม่ทราบยอดคงเหลือ",

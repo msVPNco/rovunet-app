@@ -1,4 +1,7 @@
 {
+  "MAC_FREE_ADD": "Tambahkan",
+  "MAC_FREE_OPEN": "Lihat kartu",
+  "MAC_WARP_CONFIRM": "Gunakan WARP hanya melalui proksi lokal tanpa TUN dan Kill Switch untuk sesi ini?",
   "MAC_WARP_LOCAL": "Matikan TUN dan gunakan proksi untuk WARP.",
   "FREE_DETAILS": "Detail kuota bersama",
   "FREE_UNKNOWN": "Sisa tidak diketahui",

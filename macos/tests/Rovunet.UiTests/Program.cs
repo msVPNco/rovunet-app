@@ -45,6 +45,11 @@ if(args is [_, "--warp-ui"]){
         T Find<T>(string name) where T:Control=>window.GetVisualDescendants().OfType<T>().Single(c=>c.Name==name);
         void Click(string name){Find<Button>(name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Settle(window);}
         Capture(window,$"free-{lang}-{width}");
+        Check(!window.GetVisualDescendants().Any(x=>x is Button{Name:"WarpSelect"}),"picker-only-on-home");
+        Click("WarpImport");
+        Check(Current().Profiles.Count==1&&Current().Profiles[0].Raw==MacProtocols.Warp,"warp-import-home");
+        Invoke(window,"ShowPublic");Settle(window);Click("WarpImport");
+        Check(Current().Profiles.Count==1,"warp-no-duplicate");
         Click("WarpSelect");
         var list=Find<ListBox>("WarpCountries");
         Check(list.ItemCount>=240&&list.Items[0]?.ToString()==L.Text("CORE_AUTO"),"auto-first-and-iso-list");
@@ -56,6 +61,26 @@ if(args is [_, "--warp-ui"]){
         Check(Current().Copy().WarpCountry=="DE","warp-saved-choice");
         Capture(window,$"picked-{lang}-{width}");
         Click("WarpAuto");Check(Current().WarpCountry=="","warp-reset-auto");
+        Invoke(window,"ShowPublic");Settle(window);Click("TorImport");
+        Check(Current().Profiles.Count==2&&Current().Profiles.Any(p=>p.Protocol=="Tor"),"tor-import-independent");
+        Invoke(window,"ShowPublic");Settle(window);Click("TorImport");
+        Check(Current().Copy().Profiles.Count==2,"tor-no-duplicate");
+        Capture(window,$"home-{lang}-{width}");
+        var warp=Current().Profiles.Single(p=>p.Raw==MacProtocols.Warp);
+        Current().SystemTun=true;
+        var connect=(Task)Invoke(window,"ConnectCollection",warp)!;
+        Settle(window);
+        void Answer(string key){
+            var dialog=window.OwnedWindows.Single();Settle(dialog);
+            dialog.GetVisualDescendants().OfType<Button>().Single(b=>b.Content as string==L.Text(key)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Settle(window);
+        }
+        Answer("CANCEL");
+        Check(connect.IsCompletedSuccessfully&&Current().SystemTun,"cancel-keeps-tun");
+        var remove=(Task)Invoke(window,"DeleteProfiles",new List<Profile>{warp})!;
+        Settle(window);Answer("CONFIRM");
+        Check(remove.IsCompletedSuccessfully&&Current().Copy().Profiles.Single().Protocol=="Tor","warp-delete-only");
+        Invoke(window,"ShowPublic");Settle(window);
+        Check(Find<Button>("WarpImport").Content as string==L.Text("MAC_FREE_ADD")&&Current().Profiles.Count==1,"deleted-not-readded");
         typeof(MainWindow).GetField("exiting",BindingFlags.NonPublic|BindingFlags.Instance)!.SetValue(window,true);window.Close();
     }
     Console.WriteLine($"Warp UI: {checks} checks, {failures} failures");return failures==0?0:1;
@@ -1117,7 +1142,7 @@ try {
             var choices=window.GetVisualDescendants().OfType<Button>().ToList();
             Check(PublicFeed.Presets.Select(p=>p.Key).SequenceEqual(new[]{"mahsa","anonymous"})&&
                 choices.Count(b=>b.IsEnabled&&b.Content as string==L.Text("REVIEW_IMPORT"))==2&&
-                choices.Any(b=>b.Name=="AetherWarp"&&b.IsEnabled)&&choices.Any(b=>b.Name=="TorConnect"&&b.IsEnabled)&&
+                choices.Any(b=>b.Name=="WarpImport"&&b.IsEnabled)&&choices.Any(b=>b.Name=="TorImport"&&b.IsEnabled)&&
                 !window.GetVisualDescendants().OfType<Control>().Any(c=>c.Name=="RovunetFreeSource"),
                 "separate-warp-tor-no-retired-source-"+language+"-"+theme+"-"+width);
             foreach(string source in new[]{PublicFeed.MahsaUrl,PublicFeed.LegacyMahsaUrl,PublicFeed.Presets.Single(p=>p.Key=="anonymous").Url,PublicFeed.PatternihaUrl}){

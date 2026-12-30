@@ -41,33 +41,28 @@ public sealed partial class MainWindow
     Border FreeRoute(bool warp)
     {
         string title=warp?"Aether · WARP":"Tor";
-        var action=IconButton("CONNECT","M12,2 V12 M6,5 A9,9 0 1 0 18,5",()=>_=Guard(async()=>{
-            RequireIdle();
-            if(warp&&data.SystemTun)throw new SafeError("MAC_WARP_LOCAL");
-            var candidate=warp?MacProtocols.Single(MacProtocols.Warp):MacProfileEditing.Native("snowflake","Tor","");
-            var row=data.Profiles.FirstOrDefault(x=>x.SourceId.Length==0&&x.Raw==candidate.Raw);
-            if(row==null){row=candidate;Commit(d=>d.Profiles.Add(candidate));}
-            GoHome();await ConnectProfile(row);
-        }),42);
-        action.Name=warp?"AetherWarp":"TorConnect";
-        AutomationProperties.SetName(action,L.Text("CONNECT")+" "+title);
-        action.CornerRadius=new(21);
-        var icon=VectorIcon("M12,2 V12 M6,5 A9,9 0 1 0 18,5",20);
-        icon.Stroke=Brushes.White;action.Content=icon;
-        ButtonSurface(action,Brush.Parse(warp?"#16765F":"#7452A4"),Brushes.White);
-        var content=new StackPanel{Spacing=12};
+        var candidate=warp?MacProtocols.Single(MacProtocols.Warp):MacProfileEditing.Native("snowflake","Tor","");
+        bool added=data.Profiles.Any(x=>x.SourceId.Length==0&&x.Raw==candidate.Raw);
+        string key=added?"MAC_FREE_OPEN":"MAC_FREE_ADD";
+        var action=ActionButton(key,()=>{
+            if(busy)throw new SafeError("MAC_OPERATION_BUSY");
+            Commit(next=>{
+                var existing=next.Profiles.FirstOrDefault(x=>x.SourceId.Length==0&&x.Raw==candidate.Raw);
+                if(existing==null)next.Profiles.Insert(0,candidate);
+                if(activeId.Length==0)next.SelectedId=(existing??candidate).Id;
+            });
+            GoHome();
+            homeScroll.Offset=default;
+            var target=data.Profiles.FirstOrDefault(x=>x.SourceId.Length==0&&x.Raw==candidate.Raw);
+            if(target!=null&&collectionConnections.TryGetValue(CollectionViewState.Key(target),out var button))
+                Avalonia.Threading.Dispatcher.UIThread.Post(()=>button.BringIntoView(),Avalonia.Threading.DispatcherPriority.Loaded);
+        });
+        action.Name=warp?"WarpImport":"TorImport";
+        AutomationProperties.SetName(action,L.Text(key)+" "+title);
+        action.FontSize=12;action.MinHeight=36;action.Padding=new(10,4);action.CornerRadius=new(12);
+        var content=new StackPanel{Spacing=8};
         content.Children.Add(SourceHeader(title,warp?"warp":"tor",action));
         var card=Card(content,20,new(0,4));card.Padding=new(14,12);
-        if(!warp)return card;
-        card.Background=new LinearGradientBrush{
-            StartPoint=new RelativePoint(0,0,RelativeUnit.Relative),
-            EndPoint=new RelativePoint(1,1,RelativeUnit.Relative),
-            GradientStops=new(){
-                new(Color.Parse(palette.Dark?"#34313A":"#FFF2E5"),0),
-                new(Color.Parse(palette.Dark?"#203740":"#E3F4F2"),1)
-            }};
-        content.Children.Add(WarpPicker());
-        if(data.SystemTun)content.Children.Add(Label(L.Text("MAC_WARP_LOCAL"),12,"Muted"));
         return card;
     }
 

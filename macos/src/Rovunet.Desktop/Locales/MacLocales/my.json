@@ -1,4 +1,7 @@
 {
+  "MAC_FREE_ADD": "ထည့်ရန်",
+  "MAC_FREE_OPEN": "ကတ်ကြည့်ရန်",
+  "MAC_WARP_CONFIRM": "ယခုအကြိမ် TUN နှင့် Kill Switch မသုံးဘဲ local proxy ဖြင့်သာ WARP ချိတ်မလား။",
   "MAC_WARP_LOCAL": "WARP အတွက် TUN ကိုပိတ်ပြီး ပရောက်စီကို အသုံးပြုပါ။",
   "FREE_DETAILS": "မျှဝေထားသော ပမာဏ အသေးစိတ်",
   "FREE_UNKNOWN": "လက်ကျန် မသိရပါ",

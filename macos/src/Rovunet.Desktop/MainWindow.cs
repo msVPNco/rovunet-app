@@ -341,7 +341,12 @@ public sealed partial class MainWindow : Window
                     .ThenByDescending(p=>p.Id==last).ThenBy(p=>data.Profiles.IndexOf(p)).ToList();
             var first=members.FirstOrDefault()??allMembers[0];string key=group.Key;bool expanded=data.Expanded.GetValueOrDefault(key,false);string toggleKey=expanded?"HIDE_PATHS":"SHOW_PATHS";var body=new StackPanel{Spacing=0};
             var header=new Grid{ColumnDefinitions=new("*,Auto"),MinHeight=44,Margin=new(8,3,6,3),FlowDirection=L.Direction};
-            var names=new StackPanel();names.Children.Add(new OverflowMarquee(Label(CollectionDisplayName(first,allMembers),16),20));names.Children.Add(new OverflowMarquee(Label(L.Text(first.SourceId.Length>0?"COLLECTION_SUBSCRIPTION":"COLLECTION_MANUAL")+" · "+string.Format(L.Text("PATH_COUNT"),probeMembers.Count),11,"Muted"),16));
+            string detail=L.Text(first.SourceId.Length>0?"COLLECTION_SUBSCRIPTION":"COLLECTION_MANUAL")+" · "+string.Format(L.Text("PATH_COUNT"),probeMembers.Count);
+            if(first.SourceId.Length==0&&allMembers.Count==1){
+                if(first.Raw==MacProtocols.Warp)detail="MASQUE · SOCKS5";
+                else if(first.Protocol=="Tor"&&first.Raw==MacProfileEditing.Native("snowflake","Tor","").Raw)detail="Snowflake";
+            }
+            var names=new StackPanel();names.Children.Add(new OverflowMarquee(Label(CollectionDisplayName(first,allMembers),16),20));names.Children.Add(new OverflowMarquee(Label(detail,11,"Muted"),16));
             var identity=names;
             var open=ActionButton(toggleKey,()=>{ToggleCollection(key);});open.Content=identity;open.HorizontalAlignment=HorizontalAlignment.Stretch;open.HorizontalContentAlignment=HorizontalAlignment.Stretch;open.Padding=new(4,0);open.MinHeight=40;header.Children.Add(open);
             var actions=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center,FlowDirection=L.Direction};var toggle=IconButton(toggleKey,expanded?"M4,16 L12,8 L20,16":"M4,8 L12,16 L20,8",()=>{ToggleCollection(key);});toggle.Name="CollectionToggle";bool testing=collectionStop!=null&&collectionTestKey==key;var test=IconButton(testing?collectionStop!.IsCancellationRequested?"CANCELLING":"STOP_TEST":"MAC_QUICK_PING",testing?"M6,6 H18 V18 H6 Z":Icons.PathFor("QUICK_PING"),()=>{if(collectionStop!=null&&collectionTestKey==key)StopCollectionTest();else _=TestCollection(probeMembers,tcp:true,phased:true);});test.Name="CollectionTest";testActions[key]=test;test.IsEnabled=probeMembers.Count>0&&collectionStop==null&&!busy||testing&&!collectionStop!.IsCancellationRequested;if(testing)test.Foreground=Tone("Red");actions.Children.Add(test);actions.Children.Add(toggle);var connect=IconButton("CONNECT","M12,2 V11 M6,5 A9,9 0 1 0 18,5",()=>_=ConnectCollection(members.FirstOrDefault()??first));
@@ -358,11 +363,29 @@ public sealed partial class MainWindow : Window
                 ToolTip.SetTip(update,L.Text(SubscriptionUpdateKey(first.SourceId)));
                 update.Padding=new(0);actions.Children.Add(update);
             }
+            actions.Spacing=4;
             actions.Children.Add(More(()=>FilteredCollectionMenu(probeMembers,allMembers)));
             foreach(var button in actions.Children.OfType<Button>()){
-                button.MinWidth=button.Width=Width<366?35:41;button.MinHeight=button.Height=40;button.Margin=new(0);button.Padding=new(3);button.HorizontalContentAlignment=HorizontalAlignment.Center;button.VerticalContentAlignment=VerticalAlignment.Center;
+                double side=Width<366?32:37;
+                button.MinWidth=button.Width=button.MinHeight=button.Height=side;
+                button.Margin=new(0);button.Padding=new(4);button.CornerRadius=new(11);
+                button.HorizontalContentAlignment=HorizontalAlignment.Center;
+                button.VerticalContentAlignment=VerticalAlignment.Center;
+                FrameAction(button);
+                if(button.Content is ShapePath glyph){
+                    glyph.Width=glyph.Height=button==test?20:18;
+                    if(button==toggle){glyph.Width=15;glyph.Height=8;}
+                    if(button==actions.Children.Last()){glyph.Width=4;glyph.Height=18;}
+                    glyph.StrokeLineCap=PenLineCap.Round;
+                    glyph.StrokeThickness=1.65;
+                }
             }
             Grid.SetColumn(actions,1);header.Children.Add(actions);body.Children.Add(header);
+            if(allMembers.Any(x=>x.Raw==MacProtocols.Warp)){
+                var picker=WarpPicker();
+                picker.Margin=new(12,2,12,10);
+                body.Children.Add(picker);
+            }
             var summaryLabel=Label(ResultSummary(probeMembers),11,"Muted");resultSummaries[AutomaticPathPolicy.Collection(first)]=summaryLabel;var summary=new OverflowMarquee(summaryLabel,17){Margin=new(12,0,10,3)};
             if(probeMembers.Count==0)body.Children.Add(Label(L.Text("COUNTRY_NO_MATCH"),12,"Muted"));
             if(testing||probeMembers.Any(p=>GroupMeasurements(probeMembers).ContainsKey(p.Id)))body.Children.Add(summary);
@@ -423,8 +446,12 @@ public sealed partial class MainWindow : Window
             var background=connected?Tone("PowerSurface"):connecting?Tone("PendingSurface"):Brushes.Transparent;
             var foreground=connected||connecting?Brush.Parse("#1B263D"):Tone(failed?"Red":"Ink");
             ButtonSurface(button,background,foreground);
-            button.BorderBrush=connected?Tone("Green"):connecting?Tone("Pending"):failed?Tone("Red"):Brushes.Transparent;
-            button.BorderThickness=new(connected||connecting||failed?1:0);
+            button.BorderBrush=connected?Tone("Green"):connecting?Tone("Pending"):failed?Tone("Red"):Tone("ControlOutline");
+            button.BorderThickness=new(1);
+            if(!connected&&!connecting&&!failed){
+                button.Resources["ButtonBackgroundPointerOver"]=Tone("Selected");
+                button.Resources["ButtonBackgroundPressed"]=Tone("Soft");
+            }
             if(button.Content is ShapePath icon)
                 icon.Data=Geometry.Parse(connecting?"M6,6 H18 V18 H6 Z":"M12,2 V11 M6,5 A9,9 0 1 0 18,5");
         }
@@ -549,7 +576,14 @@ public sealed partial class MainWindow : Window
         if(data.RetiredLayer(profile)||profile.SourceId.Length>0&&!data.Profiles.Any(row=>row.Id==profile.Id&&row.SourceId==profile.SourceId&&row.Raw==profile.Raw)){
             message=L.Text("LAB_MISSING");messageTone="Yellow";UpdateStatus();return;
         }
-        if(profile.Raw==MacProtocols.Warp&&data.SystemTun){message=L.Text("MAC_WARP_LOCAL");messageTone="Yellow";UpdateStatus();return;}
+        if(profile.Raw==MacProtocols.Warp&&data.SystemTun&&activeId!=profile.Id){
+            if(automatic||state.State=="connected"){
+                message=L.Text(automatic?"MAC_WARP_LOCAL":"MAC_DISCONNECT_FIRST");messageTone="Yellow";UpdateStatus();return;
+            }
+            long revision=connectionRevision;
+            if(!await Confirm(L.Text("MAC_WARP_CONFIRM"),cancellation)||revision!=connectionRevision||
+                exiting||busy||pendingStop!=null||!data.Profiles.Any(x=>x.Id==profile.Id&&x.Raw==profile.Raw))return;
+        }
         if(DonationClosed(profile)){message=L.Text(data.DonationPaths[profile.Id].Used==RovunetFreeCatalog.QuotaBytes?"LAB_QUOTA":"LAB_EXPIRED");messageTone="Red";UpdateStatus();return;}
         collectionStop?.Cancel();if(state.State=="connected"&&activeId==profile.Id){await DisconnectCore();return;}
         await DisconnectCore();if(exiting||busy||cancellation.IsCancellationRequested)return;connectionRevision++;busy=true;failedId="";connectingId=profile.Id;state=new(){State="connecting"};message="";UpdateStatus();connectStop=CancellationTokenSource.CreateLinkedTokenSource(cancellation);
@@ -598,7 +632,7 @@ public sealed partial class MainWindow : Window
         var effective=GlobalResolvers.ForConnection(profile,data.GlobalResolverEnabled,data.GlobalResolverList);if(effective.Notice.Length>0){message=L.Text(effective.Notice);SafeDiagnostics.Record("resolver-override",effective.Notice);}var selected=await ApplyDnsPool(effective.Effective,ct);
         byte[] key=data.SystemProxy&&!data.SystemTun?store?.AcquireSessionKey()??[]:[];
         byte[] authorization=[];
-        try{authorization=data.SystemProxy&&!data.SystemTun?proxyAuthorization.Export():[];return await client!.Send(new(){Action="connect",Profile=selected,WarpCountry=profile.Raw==MacProtocols.Warp?data.WarpCountry:"",TlsCertificatePin=MacTlsPolicy.ApprovedPin(data,profile),SystemProxy=data.SystemProxy&&!data.SystemTun,SystemTun=data.SystemTun,TunKillSwitch=data.TunKillSwitch,BypassLan=data.BypassLan,DnsLeakProtection=data.DnsLeakProtection,SplitTunnelApps=data.SplitTunnelApps,ProxyStoreKey=key,ProxyAuthorization=authorization,HostKey=data.SshKeys.GetValueOrDefault(SshHostKey.Scope(profile),""),SlipCertificate=StoredSlipCertificate(profile),LocalHttpPort=data.LocalHttpPort,LocalSocksPort=data.LocalSocksPort},ct);}
+        try{authorization=data.SystemProxy&&!data.SystemTun?proxyAuthorization.Export():[];return await client!.Send(new(){Action="connect",Profile=selected,WarpCountry=profile.Raw==MacProtocols.Warp?data.WarpCountry:"",TlsCertificatePin=MacTlsPolicy.ApprovedPin(data,profile),SystemProxy=data.SystemProxy&&!data.SystemTun,SystemTun=data.SystemTun&&profile.Raw!=MacProtocols.Warp,TunKillSwitch=data.TunKillSwitch,BypassLan=data.BypassLan,DnsLeakProtection=data.DnsLeakProtection,SplitTunnelApps=data.SplitTunnelApps,ProxyStoreKey=key,ProxyAuthorization=authorization,HostKey=data.SshKeys.GetValueOrDefault(SshHostKey.Scope(profile),""),SlipCertificate=StoredSlipCertificate(profile),LocalHttpPort=data.LocalHttpPort,LocalSocksPort=data.LocalSocksPort},ct);}
         finally{CryptographicOperations.ZeroMemory(key);CryptographicOperations.ZeroMemory(authorization);}
     }
     Task? pendingStop;

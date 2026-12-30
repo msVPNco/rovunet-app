@@ -1,4 +1,7 @@
 {
+  "MAC_FREE_ADD": "Добавить",
+  "MAC_FREE_OPEN": "К карточке",
+  "MAC_WARP_CONFIRM": "Подключить WARP только через локальный прокси без TUN и Kill Switch на этот сеанс?",
   "MAC_WARP_LOCAL": "Для WARP отключите TUN и используйте прокси.",
   "FREE_DETAILS": "Общие лимиты",
   "FREE_UNKNOWN": "Остаток неизвестен",

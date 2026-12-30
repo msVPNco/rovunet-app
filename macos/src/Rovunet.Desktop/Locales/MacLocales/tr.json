@@ -1,4 +1,7 @@
 {
+  "MAC_FREE_ADD": "Ekle",
+  "MAC_FREE_OPEN": "Kartı gör",
+  "MAC_WARP_CONFIRM": "Bu oturumda WARP sadece yerel proxy ile TUN ve Kill Switch olmadan bağlansın mı?",
   "MAC_WARP_LOCAL": "WARP için TUN’u kapatın ve vekil sunucu kullanın.",
   "FREE_DETAILS": "Ortak kota ayrıntıları",
   "FREE_UNKNOWN": "Kalan bilinmiyor",

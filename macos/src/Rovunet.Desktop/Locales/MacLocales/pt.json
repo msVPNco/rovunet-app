@@ -1,4 +1,7 @@
 {
+  "MAC_FREE_ADD": "Adicionar",
+  "MAC_FREE_OPEN": "Ver cartão",
+  "MAC_WARP_CONFIRM": "Usar o WARP apenas com o proxy local, sem TUN nem Kill Switch nesta sessão?",
   "MAC_WARP_LOCAL": "Para usar o WARP, desative o TUN e use o proxy.",
   "FREE_DETAILS": "Detalhes das cotas compartilhadas",
   "FREE_UNKNOWN": "Saldo desconhecido",

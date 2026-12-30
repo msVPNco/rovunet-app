@@ -58,6 +58,9 @@ public sealed partial class MainWindow
     }
     async Task ConnectProfile(Profile profile)
     {
+        if(profile.Raw==MacProtocols.Warp&&data.SystemTun&&state.State=="connected"&&activeId!=profile.Id){
+            message=L.Text("MAC_DISCONNECT_FIRST");messageTone="Yellow";UpdateStatus();return;
+        }
         await StopAutomatic();
         await ConnectProfileCore(profile,false,CancellationToken.None);
     }
@@ -82,6 +85,7 @@ public sealed partial class MainWindow
         if(busy)return;
         members=CollectionProbeMembers(AutomaticPathPolicy.Collection(representative),members);
         if(members.Count==0)return;
+        if(members.Count==1&&members[0].Raw==MacProtocols.Warp){await ConnectProfile(members[0]);return;}
         var mode=SelectionMode(representative);
         if(mode==PathSelectionMode.Manual){await ConnectProfile(PreferredPath(members));return;}
         await StopAutomatic();

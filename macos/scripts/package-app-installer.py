@@ -26,7 +26,7 @@ def main():
     a.output.parent.mkdir(parents=True,exist_ok=True)
     component=a.output.parent/'Rovunet-App.pkg'
     assert not component.exists(),'Use a fresh output folder'
-    args=[str(a.tool),'build',str(a.app.parent),str(component),'--identifier','org.rovunet.macos.development.pkg','--version','0.1.7.39','--install-location','/Applications','--ownership','recommended','--no-bundle-relocation','--compression','gzip','--min-os-version','15.0','--auth','root','--source-date-epoch','1794355200','--filter','a^']
+    args=[str(a.tool),'build',str(a.app.parent),str(component),'--identifier','org.rovunet.macos.development.pkg','--version','0.1.7.40','--install-location','/Applications','--ownership','recommended','--no-bundle-relocation','--compression','gzip','--min-os-version','15.0','--auth','root','--source-date-epoch','1794355200','--filter','a^']
     native=[]
     for file in sorted(a.app.rglob('*')):
         if not file.is_file():continue

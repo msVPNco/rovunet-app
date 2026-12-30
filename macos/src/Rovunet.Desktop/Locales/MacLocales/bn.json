@@ -1,4 +1,7 @@
 {
+  "MAC_FREE_ADD": "হোমে যোগ করুন",
+  "MAC_FREE_OPEN": "কার্ড দেখুন",
+  "MAC_WARP_CONFIRM": "এই সেশনে TUN ও Kill Switch ছাড়া শুধু স্থানীয় প্রক্সিতে WARP চালাবেন?",
   "MAC_WARP_LOCAL": "WARP ব্যবহার করতে TUN বন্ধ করে প্রক্সি ব্যবহার করুন।",
   "FREE_DETAILS": "যৌথ কোটার বিবরণ",
   "FREE_UNKNOWN": "অবশিষ্ট অজানা",

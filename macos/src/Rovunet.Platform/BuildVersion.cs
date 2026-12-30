@@ -1,2 +1,2 @@
 namespace Rovunet.Platform;
-public static class BuildVersion { public const string Text="0.1.7.39"; public const string SemVer="0.2.1-beta.36"; }
+public static class BuildVersion { public const string Text="0.1.7.40"; public const string SemVer="0.2.1-beta.36"; }

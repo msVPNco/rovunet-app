@@ -1,4 +1,7 @@
 {
+  "MAC_FREE_ADD": "Thêm",
+  "MAC_FREE_OPEN": "Xem thẻ",
+  "MAC_WARP_CONFIRM": "Chỉ dùng proxy cục bộ cho WARP, không bật TUN và Kill Switch trong phiên này?",
   "MAC_WARP_LOCAL": "Tắt TUN và dùng proxy để kết nối WARP.",
   "FREE_DETAILS": "Chi tiết hạn mức dùng chung",
   "FREE_UNKNOWN": "Chưa rõ lưu lượng còn lại",

@@ -1,4 +1,7 @@
 {
+  "MAC_FREE_ADD": "Añadir al inicio",
+  "MAC_FREE_OPEN": "Ver tarjeta",
+  "MAC_WARP_CONFIRM": "¿Usar WARP solo con el proxy local, sin TUN ni bloqueo de tráfico en esta sesión?",
   "MAC_WARP_LOCAL": "Para usar WARP, desactiva TUN y usa el proxy.",
   "FREE_DETAILS": "Detalle de cuotas compartidas",
   "FREE_UNKNOWN": "Saldo desconocido",

@@ -1,4 +1,7 @@
 {
+  "MAC_FREE_ADD": "Ajouter",
+  "MAC_FREE_OPEN": "Voir la carte",
+  "MAC_WARP_CONFIRM": "Utiliser WARP via le proxy local uniquement, sans TUN ni coupe-circuit pour cette session ?",
   "MAC_WARP_LOCAL": "Pour utiliser WARP, désactivez TUN et utilisez le proxy.",
   "FREE_DETAILS": "Détail des quotas partagés",
   "FREE_UNKNOWN": "Solde inconnu",
