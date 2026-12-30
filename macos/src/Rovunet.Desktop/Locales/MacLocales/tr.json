@@ -1,4 +1,5 @@
 {
+  "MAC_WARP_LOCAL": "WARP için TUN’u kapatın ve vekil sunucu kullanın.",
   "FREE_DETAILS": "Ortak kota ayrıntıları",
   "FREE_UNKNOWN": "Kalan bilinmiyor",
   "FREE_REPORT": "Kullanım raporu",
@@ -369,7 +370,6 @@
   "MAC_IMPORT_REVIEW_AGAIN": "Önizlemeyi yenile",
   "MAC_IMPORT_LOADING": "İndiriliyor ve inceleniyor…",
   "MAC_IMPORT_APPLIED": "Kullanılabilir yollar eklendi.",
-  "MAC_ROVUNET_FREE_CATALOG_PENDING": "İmzalı katalog yayımlanıp yapılandırıldığında kullanılabilir.",
   "MAC_SOURCE_PATTERNIHA": "Patterniha",
   "MAC_TLS_ADD_EXCEPTION": "Belirli bir TLS sertifikasına güven…",
   "MAC_TLS_REMOVE_EXCEPTION": "Sertifika istisnasını kaldır",

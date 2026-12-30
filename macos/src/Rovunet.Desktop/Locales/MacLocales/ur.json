@@ -1,4 +1,5 @@
 {
+  "MAC_WARP_LOCAL": "WARP کے لیے TUN بند کریں اور پراکسی استعمال کریں۔",
   "FREE_DETAILS": "مشترکہ کوٹے کی تفصیل",
   "FREE_UNKNOWN": "باقی مقدار نامعلوم",
   "FREE_REPORT": "استعمال کی رپورٹ",
@@ -369,7 +370,6 @@
   "MAC_IMPORT_REVIEW_AGAIN": "پیش نظارہ تازہ کریں",
   "MAC_IMPORT_LOADING": "ڈاؤن لوڈ اور جائزہ لیا جا رہا ہے…",
   "MAC_IMPORT_APPLIED": "قابلِ استعمال راستے شامل ہو گئے۔",
-  "MAC_ROVUNET_FREE_CATALOG_PENDING": "دستخط شدہ کیٹلاگ شائع اور ترتیب دینے کے بعد دستیاب ہوگا۔",
   "MAC_SOURCE_PATTERNIHA": "Patterniha",
   "MAC_TLS_ADD_EXCEPTION": "ایک مخصوص TLS سرٹیفکیٹ پر اعتماد کریں…",
   "MAC_TLS_REMOVE_EXCEPTION": "سرٹیفکیٹ استثنا منسوخ کریں",

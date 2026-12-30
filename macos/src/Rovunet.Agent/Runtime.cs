@@ -17,18 +17,20 @@ public sealed class Runtime(bool probeOnly = false) : IDisposable
     ProxyGuardian? systemProxy;
     SystemTunLease? tun;
     string naiveFailure="NAIVE_START_FAILED";
-    string? torDirectory;
+    string? sessionDirectory;
     Process? core, transport, naive, slip; EphemeralConfig? ephemeral; ProcessJob? job; int httpPort, socksPort; bool verified; TimeSpan probeBudget = TimeSpan.FromSeconds(15);
     public event Action? UnexpectedExit;
     public event Action<AgentReply>? StageChanged;
     void OnCoreExit(object? sender, EventArgs args) => UnexpectedExit?.Invoke();
-    public async Task<AgentReply> Connect(Profile profile, bool applyProxy, CancellationToken ct, string hostKey = "", string slipCertificate = "", int? slipInterval = null,string sshTlsCa="",int localHttpPort=0,int localSocksPort=0,byte[]? proxyStoreKey=null,bool systemTun=false,string tlsCertificatePin="",byte[]? proxyAuthorization=null,bool tunKillSwitch=false,bool bypassLan=true,bool dnsProtection=true,List<string>? splitApps=null)
+    public async Task<AgentReply> Connect(Profile profile, bool applyProxy, CancellationToken ct, string hostKey = "", string slipCertificate = "", int? slipInterval = null,string sshTlsCa="",int localHttpPort=0,int localSocksPort=0,byte[]? proxyStoreKey=null,bool systemTun=false,string tlsCertificatePin="",byte[]? proxyAuthorization=null,bool tunKillSwitch=false,bool bypassLan=true,bool dnsProtection=true,List<string>? splitApps=null,string warpCountry="")
     {
         if (core != null || transport != null) throw new SafeError("ALREADY_CONNECTED");
         // Reparse untrusted IPC; derived fields such as BlockReason are not an authorization.
         profile = MacProtocols.Single(profile.Raw);
         if(tlsCertificatePin.Length>0&&!MacTlsPolicy.Supports(profile.Raw))throw new SafeError("MAC_TLS_EXCEPTION_INVALID");
         if (!profile.CanConnect) throw new SafeError(profile.BlockReason);
+        bool warp=profile.Raw==MacProtocols.Warp;
+        if(systemTun&&warp)throw new SafeError("MAC_WARP_LOCAL");
         if(systemTun&&profile.Protocol=="TrustTunnel")throw new SafeError("TRUST_TUN_UNVERIFIED");
         if(systemTun&&MacProtocols.Extended(profile.Raw)?.Protocol=="DoH · DNS only")throw new SafeError("DNS_ONLY_NOT_VPN");
         if(TransportPlan.UsesNaive(profile.Raw)||SshHostKey.Required(profile))probeBudget=TimeSpan.FromSeconds(25);
@@ -50,10 +52,21 @@ public sealed class Runtime(bool probeOnly = false) : IDisposable
             second.Start();socksPort=((IPEndPoint)second.LocalEndpoint).Port;
             job = new ProcessJob();
             int helperPort = 0, upstreamPort = 0;string helperUser="",helperPassword="";
+            if(warp){
+                sessionDirectory=Path.Combine(PrivateStore.Root,"warp-session-"+Guid.NewGuid().ToString("N"));
+                if(!OperatingSystem.IsMacOS())throw new SafeError("MACOS_REQUIRED");
+                Directory.CreateDirectory(sessionDirectory,UnixFileMode.UserRead|UnixFileMode.UserWrite|UnixFileMode.UserExecute);
+                transport=Aether.Start(sessionDirectory,warpCountry);
+                job.Assign(transport);
+                StageChanged?.Invoke(new(){State="engine-started"});
+                helperPort=await Aether.Listen(transport,ct);
+                transport.EnableRaisingEvents=true;
+                transport.Exited+=OnCoreExit;
+            }
             if(MacProtocols.Extended(profile.Raw)?.Protocol=="Tor"){
                 var reserved=new TcpListener(IPAddress.Loopback,0);reserved.Start();helperPort=((IPEndPoint)reserved.LocalEndpoint).Port;reserved.Stop();
                 string directory=Path.Combine(OperatingSystem.IsMacOS()?PrivateStore.Root:Path.GetTempPath(),"tor-session-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(directory);if(!OperatingSystem.IsWindows())File.SetUnixFileMode(directory,UnixFileMode.UserRead|UnixFileMode.UserWrite|UnixFileMode.UserExecute);
-                torDirectory=directory;transport=EngineProcess.Start(new ProcessStartInfo(EnginePaths.Require("tor")){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,ArgumentList={"-f","-"}})??throw new SafeError("CORE_START_FAILED");job.Assign(transport);_=Drain(transport.StandardError);
+                sessionDirectory=directory;transport=EngineProcess.Start(new ProcessStartInfo(EnginePaths.Require("tor")){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,ArgumentList={"-f","-"}})??throw new SafeError("CORE_START_FAILED");job.Assign(transport);_=Drain(transport.StandardError);
                 await transport.StandardInput.WriteAsync(TorRuntime.Config(profile.Raw,helperPort,directory).AsMemory(),ct);transport.StandardInput.Close();StageChanged?.Invoke(new(){State="engine-started"});using var bootstrap=CancellationTokenSource.CreateLinkedTokenSource(ct);bootstrap.CancelAfter(TimeSpan.FromMinutes(3));bool ready=false;
                 while(await transport.StandardOutput.ReadLineAsync(bootstrap.Token) is {} line){if(line.Contains("Bootstrapped 100%",StringComparison.Ordinal)){ready=true;break;}if(transport.HasExited)break;}if(!ready)throw new SafeError("TOR_BOOTSTRAP_FAILED");_=Drain(transport.StandardOutput);transport.EnableRaisingEvents=true;transport.Exited+=OnCoreExit;probeBudget=TimeSpan.FromSeconds(40);
             }
@@ -163,6 +176,13 @@ public sealed class Runtime(bool probeOnly = false) : IDisposable
             await core.StandardInput.WriteAsync(config.AsMemory(), ct); core.StandardInput.Close();
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct); deadline.CancelAfter(TimeSpan.FromSeconds(10));
             await WaitListener(httpPort, core, deadline.Token); await WaitListener(socksPort, core, deadline.Token);
+            if(warp){
+                try{await Aether.Verify(httpPort,warpCountry,ct);}
+                catch(HttpRequestException){throw new SafeError("PROBE_FAILED");}
+                catch(OperationCanceledException) when(!ct.IsCancellationRequested){throw new SafeError("PROBE_FAILED");}
+                if(transport!.HasExited||core.HasExited)throw new SafeError("CORE_EXITED");
+                verified=true;
+            }
             if(applyProxy)systemProxy=await ProxyGuardian.Start(httpPort,socksPort,core,proxyStoreKey??[],ct,proxyAuthorization);
             if(systemTun){
                 // A kill switch without a resolved endpoint cannot permit the
@@ -181,7 +201,7 @@ public sealed class Runtime(bool probeOnly = false) : IDisposable
             }
             // DNS helpers report ready only after their authenticated remote handshake.
             // This is distinct from HTTPS verification and from a local listener starting.
-            return new() { State = "connected", HttpPort = httpPort, SocksPort = socksPort, TunInterface=tun?.InterfaceName??"",SystemProxyActive=systemProxy?.IsAlive==true,TunActive=tun?.IsAlive==true,ElapsedMs = clock.ElapsedMilliseconds,HandshakeMs=serverReadyMs,TunnelEstablished=authenticatedDns,SshEstablished=authenticatedSsh,ProbeStage=tun!=null?"system-tun":systemProxy!=null?"system-proxy":"local-proxy" };
+            return new() { State = "connected", Verified=verified, HttpPort = httpPort, SocksPort = socksPort, TunInterface=tun?.InterfaceName??"",SystemProxyActive=systemProxy?.IsAlive==true,TunActive=tun?.IsAlive==true,ElapsedMs = clock.ElapsedMilliseconds,HandshakeMs=serverReadyMs,TunnelEstablished=authenticatedDns,SshEstablished=authenticatedSsh,ProbeStage=tun!=null?"system-tun":systemProxy!=null?"system-proxy":"local-proxy" };
         }
         catch(SocketException error)when(error.SocketErrorCode==SocketError.AddressAlreadyInUse){Stop();throw new SafeError("LOCAL_PROXY_PORT_BUSY");}
         catch { Stop(); throw; }
@@ -377,7 +397,7 @@ public sealed class Runtime(bool probeOnly = false) : IDisposable
             if (naive != null) { try { if (!naive.HasExited) { EngineProcess.Terminate(naive); naive.WaitForExit(2000); } } catch { } naive.Dispose(); naive = null; }
             if (slip != null) { try { if (!slip.HasExited) { EngineProcess.Terminate(slip); slip.WaitForExit(2000); } } catch { } slip.Dispose(); slip = null; }
             slipLogs?.Dispose(); slipLogs=null; ephemeral?.Dispose(); ephemeral = null;
-            if(torDirectory!=null){try{string parent=OperatingSystem.IsMacOS()?PrivateStore.Root:Path.GetTempPath();if(Path.GetFullPath(torDirectory).StartsWith(Path.GetFullPath(parent).TrimEnd(Path.DirectorySeparatorChar)+Path.DirectorySeparatorChar,StringComparison.Ordinal))Directory.Delete(torDirectory,true);}catch{}torDirectory=null;}
+            if(sessionDirectory!=null){try{string parent=OperatingSystem.IsMacOS()?PrivateStore.Root:Path.GetTempPath();if(Path.GetFullPath(sessionDirectory).StartsWith(Path.GetFullPath(parent).TrimEnd(Path.DirectorySeparatorChar)+Path.DirectorySeparatorChar,StringComparison.Ordinal))Directory.Delete(sessionDirectory,true);}catch{}sessionDirectory=null;}
             job?.Dispose(); job = null; core?.Dispose(); core = null; httpPort = socksPort = 0; verified = false; probeBudget = TimeSpan.FromSeconds(15); }
         if (error.Length > 0) throw new SafeError(error);
         return new() { State = "disconnected", ElapsedMs = clock.ElapsedMilliseconds, TrafficAvailable=lastTraffic!=null, UploadedBytes=lastTraffic?.Uploaded??0, DownloadedBytes=lastTraffic?.Downloaded??0 };

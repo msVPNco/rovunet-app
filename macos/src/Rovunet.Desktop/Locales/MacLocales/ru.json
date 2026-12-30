@@ -1,4 +1,5 @@
 {
+  "MAC_WARP_LOCAL": "Для WARP отключите TUN и используйте прокси.",
   "FREE_DETAILS": "Общие лимиты",
   "FREE_UNKNOWN": "Остаток неизвестен",
   "FREE_REPORT": "Время отчёта",
@@ -369,7 +370,6 @@
   "MAC_IMPORT_REVIEW_AGAIN": "Обновить просмотр",
   "MAC_IMPORT_LOADING": "Загрузка и проверка…",
   "MAC_IMPORT_APPLIED": "Рабочие профили добавлены.",
-  "MAC_ROVUNET_FREE_CATALOG_PENDING": "Станет доступно после публикации и настройки подписанного каталога.",
   "MAC_SOURCE_PATTERNIHA": "Patterniha",
   "MAC_TLS_ADD_EXCEPTION": "Доверять конкретному сертификату TLS…",
   "MAC_TLS_REMOVE_EXCEPTION": "Отозвать доверие сертификату",

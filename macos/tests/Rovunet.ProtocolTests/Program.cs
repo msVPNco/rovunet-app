@@ -5,6 +5,18 @@ using System.Diagnostics;
 using Rovunet.Core;
 using Rovunet.Platform;
 int checks=0,failures=0;var results=new List<object>();void Check(bool good,string name){checks++;results.Add(new{name,passed=good});if(!good){failures++;Console.WriteLine("FAIL "+name);}}void Reject(Action action,string name){try{action();Check(false,name);}catch(SafeError){Check(true,name);}catch(ImportFailure){Check(true,name);}}
+Check(WarpEvidence.IsWarp(System.Net.HttpStatusCode.OK,"loc=DE\nwarp=on","DE"),"warp-matching-country");
+Check(!WarpEvidence.IsWarp(System.Net.HttpStatusCode.OK,"loc=DE\nwarp=on","US"),"warp-wrong-country");
+Check(!WarpEvidence.IsWarp(System.Net.HttpStatusCode.OK,"warp=on","DE"),"warp-missing-country");
+Check(!WarpEvidence.ValidChoice("!DE")&&!WarpEvidence.ValidChoice("US,DE")&&!WarpEvidence.ValidChoice("XX"),"warp-invalid-region");
+const string listener="[2026-01-01T00:00:00Z INFO  aether::socks] [+] socks5 server listening on 127.0.0.1:12345";
+Check(WarpEvidence.Listener(listener)==12345,"aether-dynamic-port");
+Check(WarpEvidence.Listener(listener.Replace("127.0.0.1","0.0.0.0"))==0&&WarpEvidence.Listener(listener+"0")==0,"aether-reject-foreign-or-invalid-port");
+Check(WarpEvidence.IsWarp(System.Net.HttpStatusCode.OK,"fl=test\nwarp=on\n")&&WarpEvidence.IsWarp(System.Net.HttpStatusCode.OK,"warp=plus"),"warp-positive-traces");
+foreach(var body in new[]{"","warp=off","warp=only","warp=off\nwarp=on","<html>warp=on</html>"})
+    Check(!WarpEvidence.IsWarp(System.Net.HttpStatusCode.OK,body),"warp-reject-invalid-trace");
+Check(!WarpEvidence.IsWarp(System.Net.HttpStatusCode.Redirect,"warp=on"),"warp-reject-redirect");
+Reject(()=>MacProtocols.Runtime(MacProtocols.Single(MacProtocols.Warp),1080,1081),"warp-no-direct-fallback");
 string key16=Convert.ToBase64String(Enumerable.Range(0,16).Select(n=>(byte)n).ToArray()),key32=Convert.ToBase64String(Enumerable.Range(0,32).Select(n=>(byte)(n+1)).ToArray());
 foreach(var pair in new[]{("2022-blake3-aes-128-gcm",key16),("2022-blake3-aes-256-gcm",key32),("2022-blake3-chacha20-poly1305",key32)}){
  string raw="ss://"+Convert.ToBase64String(Encoding.UTF8.GetBytes(pair.Item1+":"+pair.Item2))+"@server.example.invalid:443#SS2022";var p=MacImport.Read(raw).Single();var config=JsonNode.Parse(MacProtocols.Runtime(p,18080,10808))!;Check(p.Raw==raw&&config["outbounds"]![0]!["settings"]!["servers"]![0]!["method"]!.ToString()==pair.Item1,"ss2022-method-preserved-"+pair.Item1);

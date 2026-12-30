@@ -279,6 +279,12 @@ public sealed partial class MainWindow
             var scheduled=new CheckBox{Content=L.Text("LAB_AUTO"),IsChecked=data.ScheduledSources.Contains(sub.Id)};
             scheduled.IsCheckedChanged+=(_,_)=>Commit(next=>{if(scheduled.IsChecked==true)next.ScheduledSources.Add(sub.Id);else next.ScheduledSources.Remove(sub.Id);});
             body.Children.Add(scheduled);body.Children.Add(SubscriptionUpdateButton(sub.Id));
+            var editButton=ActionButton("EDIT",()=>SubscriptionEditor(sub.Url,sub.Name,sub.Id));
+            editButton.Name="EditSubscription";
+            var remove=ActionButton("DELETE_COLLECTION",()=>_=Guard(()=>DeleteSource(sub.Id)));
+            remove.Name="DeleteSubscription";
+            body.Children.Add(editButton);
+            body.Children.Add(remove);
             if(data.Refreshes.TryGetValue(sub.Id,out var r))
                 body.Children.Add(Label(string.Format(L.Text("LAB_AGG"),r.Added,r.Changed,r.Removed)+" · "+r.At.ToLocalTime().ToString("g"),12,"Muted"));
             if(sub.StatusBody.Length>0)body.Children.Add(Label(PanelUsageText(sub),12,"Muted"));

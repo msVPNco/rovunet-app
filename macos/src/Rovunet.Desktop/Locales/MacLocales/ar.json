@@ -1,4 +1,5 @@
 {
+  "MAC_WARP_LOCAL": "أوقف TUN لاستخدام WARP عبر الوكيل.",
   "FREE_DETAILS": "تفاصيل الحصة المشتركة",
   "FREE_UNKNOWN": "المتبقي غير معروف",
   "FREE_REPORT": "وقت تقرير الاستهلاك",
@@ -369,7 +370,6 @@
   "MAC_IMPORT_REVIEW_AGAIN": "تحديث المعاينة",
   "MAC_IMPORT_LOADING": "جارٍ التنزيل والمراجعة…",
   "MAC_IMPORT_APPLIED": "أُضيفت المسارات القابلة للاستخدام.",
-  "MAC_ROVUNET_FREE_CATALOG_PENDING": "يتاح بعد نشر الفهرس الموقّع وإعداده.",
   "MAC_SOURCE_PATTERNIHA": "باترنيها",
   "MAC_TLS_ADD_EXCEPTION": "الوثوق بشهادة TLS محددة…",
   "MAC_TLS_REMOVE_EXCEPTION": "إلغاء استثناء الشهادة",

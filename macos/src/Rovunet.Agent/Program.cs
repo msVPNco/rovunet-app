@@ -27,7 +27,7 @@ internal static class Program
                 operation=new CancellationTokenSource();using var linked=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token,operation.Token);
                 try {
                     AgentReply reply=command.Action switch {
-                        "connect" when command.Profile!=null=>await runtime.Connect(command.Profile,command.SystemProxy,linked.Token,command.HostKey,command.SlipCertificate,command.SlipInterval,command.SshTlsCa,command.LocalHttpPort,command.LocalSocksPort,command.ProxyStoreKey,command.SystemTun,command.TlsCertificatePin,command.ProxyAuthorization,command.TunKillSwitch,command.BypassLan,command.DnsLeakProtection,command.SplitTunnelApps),
+                        "connect" when command.Profile!=null=>await runtime.Connect(command.Profile,command.SystemProxy,linked.Token,command.HostKey,command.SlipCertificate,command.SlipInterval,command.SshTlsCa,command.LocalHttpPort,command.LocalSocksPort,command.ProxyStoreKey,command.SystemTun,command.TlsCertificatePin,command.ProxyAuthorization,command.TunKillSwitch,command.BypassLan,command.DnsLeakProtection,command.SplitTunnelApps,command.WarpCountry),
                         "stop" or "cancel"=>runtime.Stop(),
                         "proxy-recover"=>RecoverProxy(command.ProxyStoreKey,command.ProxyAuthorization),
                         "status"=>runtime.Status(),

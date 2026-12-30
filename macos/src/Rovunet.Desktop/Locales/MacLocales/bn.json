@@ -1,4 +1,5 @@
 {
+  "MAC_WARP_LOCAL": "WARP ব্যবহার করতে TUN বন্ধ করে প্রক্সি ব্যবহার করুন।",
   "FREE_DETAILS": "যৌথ কোটার বিবরণ",
   "FREE_UNKNOWN": "অবশিষ্ট অজানা",
   "FREE_REPORT": "ব্যবহারের রিপোর্ট",
@@ -369,7 +370,6 @@
   "MAC_IMPORT_REVIEW_AGAIN": "প্রিভিউ রিফ্রেশ করুন",
   "MAC_IMPORT_LOADING": "ডাউনলোড ও পর্যালোচনা চলছে…",
   "MAC_IMPORT_APPLIED": "ব্যবহারযোগ্য পথ যোগ করা হয়েছে।",
-  "MAC_ROVUNET_FREE_CATALOG_PENDING": "স্বাক্ষরিত ক্যাটালগ প্রকাশ ও কনফিগার করার পর উপলব্ধ হবে।",
   "MAC_SOURCE_PATTERNIHA": "Patterniha",
   "MAC_TLS_ADD_EXCEPTION": "নির্দিষ্ট TLS সার্টিফিকেট বিশ্বাস করুন…",
   "MAC_TLS_REMOVE_EXCEPTION": "সার্টিফিকেট ব্যতিক্রম প্রত্যাহার করুন",

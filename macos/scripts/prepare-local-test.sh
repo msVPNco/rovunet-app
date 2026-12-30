@@ -9,13 +9,13 @@ if [[ $(uname -s) != Darwin || ! -d "$app/Contents/MacOS" ]]; then
 fi
 mac="$app/Contents/MacOS"
 entitlements="$app/Contents/Resources/Rovunet.entitlements"
-for executable in Rovunet Rovunet.Agent engines/xray engines/naive engines/rovunet-transports engines/rovunet-supervisor engines/slipstream-client engines/rovunet-awg engines/rovunet-openvpn engines/rovunet-tun engines/rovunet-extra engines/rovunet-slip-trust engines/tor/tor engines/tor/pluggable_transports/lyrebird; do
+for executable in Rovunet Rovunet.Agent engines/aether engines/xray engines/naive engines/rovunet-transports engines/rovunet-supervisor engines/slipstream-client engines/rovunet-awg engines/rovunet-openvpn engines/rovunet-tun engines/rovunet-extra engines/rovunet-slip-trust engines/tor/tor engines/tor/pluggable_transports/lyrebird; do
   chmod u+x "$mac/$executable"
 done
 while IFS= read -r -d '' library; do
   /usr/bin/codesign --force --options runtime --sign - "$library"
 done < <(/usr/bin/find "$mac" -type f -name '*.dylib' -print0)
-for executable in xray naive rovunet-transports rovunet-supervisor slipstream-client rovunet-awg rovunet-openvpn rovunet-tun rovunet-extra rovunet-slip-trust tor/tor tor/pluggable_transports/lyrebird; do
+for executable in aether xray naive rovunet-transports rovunet-supervisor slipstream-client rovunet-awg rovunet-openvpn rovunet-tun rovunet-extra rovunet-slip-trust tor/tor tor/pluggable_transports/lyrebird; do
   /usr/bin/codesign --force --options runtime --sign - "$mac/engines/$executable"
 done
 "$python" "$base/package-tun-service.py" "$mac/engines/rovunet-tun" "$app/Contents/Resources/Rovunet-TUN.pkg"

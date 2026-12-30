@@ -55,7 +55,9 @@ public sealed partial class MainWindow
         return null;
     }
 
-    SubscriptionPlan PrepareSubscription(Uri uri,ImportReview review,string name,SubscriptionUsage20? usage,string provider,SubscriptionClient.Payload? status,SubscriptionClient.Payload? feed=null)
+    SubscriptionPlan PrepareSubscription(Uri uri,ImportReview review,string name,SubscriptionUsage20? usage,string provider,SubscriptionClient.Payload? status,SubscriptionClient.Payload? feed=null)=>
+        PlanSource(uri,review,name,usage,provider,status,feed,null);
+    SubscriptionPlan PlanSource(Uri uri,ImportReview review,string name,SubscriptionUsage20? usage,string provider,SubscriptionClient.Payload? status,SubscriptionClient.Payload? feed=null,string? editing=null)
     {
         var existing=data.Subscriptions.FirstOrDefault(s=>s.Url==uri.AbsoluteUri);
         string? stableSource=null;
@@ -91,6 +93,16 @@ public sealed partial class MainWindow
                     throw new SafeError("FETCH_STATUS_UNAVAILABLE");
                 existing=prior[0];stableSource=existing.Id;
             }
+        }
+        if(editing!=null){
+            var original=data.Subscriptions.SingleOrDefault(x=>x.Id==editing)??throw new SafeError("SOURCE_CHANGED");
+            if(existing!=null&&existing.Id!=editing)throw new SafeError("MAC_PANEL_STATUS_CONFLICT");
+            if(original.Url!=uri.AbsoluteUri&&stableSource!=editing&&
+                (original.StatusBody.Length>0||PublicFeed.IsKnown(original.Url)||PublicFeed.IsKnown(uri.AbsoluteUri)||
+                 MacPanelStatus.StatusUri(uri)!=null||!MacPanelStatus.SameAuthority(uri,new Uri(original.Url))))
+                throw new SafeError("MAC_PANEL_STATUS_CONFLICT");
+            stableSource=editing;
+            existing=original;
         }
         bool free=PublicFeed.KeyOf(uri.AbsoluteUri)=="rovunet";
         if(review.Profiles.Any(p=>p.Protocol=="OpenVPN"||p.OvpnConfig.Length>0)){

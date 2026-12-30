@@ -1,4 +1,5 @@
 {
+  "MAC_WARP_LOCAL": "Tắt TUN và dùng proxy để kết nối WARP.",
   "FREE_DETAILS": "Chi tiết hạn mức dùng chung",
   "FREE_UNKNOWN": "Chưa rõ lưu lượng còn lại",
   "FREE_REPORT": "Báo cáo sử dụng",
@@ -369,7 +370,6 @@
   "MAC_IMPORT_REVIEW_AGAIN": "Làm mới bản xem trước",
   "MAC_IMPORT_LOADING": "Đang tải và xem xét…",
   "MAC_IMPORT_APPLIED": "Đã thêm các tuyến dùng được.",
-  "MAC_ROVUNET_FREE_CATALOG_PENDING": "Có thể dùng sau khi danh mục có chữ ký được phát hành và cấu hình.",
   "MAC_SOURCE_PATTERNIHA": "Patterniha",
   "MAC_TLS_ADD_EXCEPTION": "Tin tưởng một chứng chỉ TLS cụ thể…",
   "MAC_TLS_REMOVE_EXCEPTION": "Thu hồi ngoại lệ chứng chỉ",

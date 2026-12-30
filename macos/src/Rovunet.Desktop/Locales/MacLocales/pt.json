@@ -1,4 +1,5 @@
 {
+  "MAC_WARP_LOCAL": "Para usar o WARP, desative o TUN e use o proxy.",
   "FREE_DETAILS": "Detalhes das cotas compartilhadas",
   "FREE_UNKNOWN": "Saldo desconhecido",
   "FREE_REPORT": "Consumo informado",
@@ -369,7 +370,6 @@
   "MAC_IMPORT_REVIEW_AGAIN": "Atualizar pré-visualização",
   "MAC_IMPORT_LOADING": "A transferir e rever…",
   "MAC_IMPORT_APPLIED": "Caminhos utilizáveis adicionados.",
-  "MAC_ROVUNET_FREE_CATALOG_PENDING": "Disponível após publicar e configurar o catálogo assinado.",
   "MAC_SOURCE_PATTERNIHA": "Patterniha",
   "MAC_TLS_ADD_EXCEPTION": "Confiar num certificado TLS específico…",
   "MAC_TLS_REMOVE_EXCEPTION": "Revogar a exceção de certificado",

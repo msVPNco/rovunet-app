@@ -1,3 +1,7 @@
+## Beta 36 · build 39 · local review
+
+Based on macOS dd1bc5eb, compared with Android release/android-code73-warp at 13e9d607. Windows 0.2.7 was unavailable at review time. Only macOS files changed. No production signing or release. The Apple Silicon session failed at gateway identity verification. Do not mark the feature live or release until verified on a real network.
+
 ## macOS 0.2.1 Beta 35 · local candidate
 
 Build 0.1.7.38 is for local Apple Silicon review. It includes the earlier shutdown, disconnect and latency work, offline country labels, source-scoped startup refresh, and per-row shared balances. The installed TUN helper and routing policy are unchanged. The GitHub builds are authorized. VPS acceptance of new quota-only donations, tagging and public release are deferred. See [the review notes](BETA35-FA.md).

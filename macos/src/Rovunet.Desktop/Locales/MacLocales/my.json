@@ -1,4 +1,5 @@
 {
+  "MAC_WARP_LOCAL": "WARP အတွက် TUN ကိုပိတ်ပြီး ပရောက်စီကို အသုံးပြုပါ။",
   "FREE_DETAILS": "မျှဝေထားသော ပမာဏ အသေးစိတ်",
   "FREE_UNKNOWN": "လက်ကျန် မသိရပါ",
   "FREE_REPORT": "အသုံးပြုမှု အစီရင်ခံချိန်",
@@ -369,7 +370,6 @@
   "MAC_IMPORT_REVIEW_AGAIN": "အစမ်းကြည့်မှု ပြန်လည်ဆန်းသစ်",
   "MAC_IMPORT_LOADING": "ဒေါင်းလုဒ်လုပ်ပြီး ပြန်စစ်နေသည်…",
   "MAC_IMPORT_APPLIED": "အသုံးပြုနိုင်သော လမ်းကြောင်းများ ထည့်ပြီး။",
-  "MAC_ROVUNET_FREE_CATALOG_PENDING": "လက်မှတ်ထိုးထားသော စာရင်းကို ထုတ်ဝေပြီး ပြင်ဆင်သတ်မှတ်သောအခါ ရရှိနိုင်မည်။",
   "MAC_SOURCE_PATTERNIHA": "Patterniha",
   "MAC_TLS_ADD_EXCEPTION": "သီးခြား TLS လက်မှတ်တစ်ခုကို ယုံ…",
   "MAC_TLS_REMOVE_EXCEPTION": "လက်မှတ်ခြွင်းချက် ရုပ်သိမ်း",

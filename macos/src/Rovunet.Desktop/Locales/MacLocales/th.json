@@ -1,4 +1,5 @@
 {
+  "MAC_WARP_LOCAL": "ปิด TUN แล้วใช้พร็อกซีเพื่อเชื่อมต่อ WARP",
   "FREE_DETAILS": "รายละเอียดโควตาร่วม",
   "FREE_UNKNOWN": "ไม่ทราบยอดคงเหลือ",
   "FREE_REPORT": "รายงานการใช้งาน",
@@ -369,7 +370,6 @@
   "MAC_IMPORT_REVIEW_AGAIN": "รีเฟรชตัวอย่าง",
   "MAC_IMPORT_LOADING": "กำลังดาวน์โหลดและตรวจสอบ…",
   "MAC_IMPORT_APPLIED": "เพิ่มเส้นทางที่ใช้ได้แล้ว",
-  "MAC_ROVUNET_FREE_CATALOG_PENDING": "ใช้งานได้เมื่อเผยแพร่และตั้งค่าแค็ตตาล็อกที่ลงลายมือชื่อแล้ว",
   "MAC_SOURCE_PATTERNIHA": "Patterniha",
   "MAC_TLS_ADD_EXCEPTION": "เชื่อถือใบรับรอง TLS ที่ระบุ…",
   "MAC_TLS_REMOVE_EXCEPTION": "เพิกถอนข้อยกเว้นใบรับรอง",

@@ -4,9 +4,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <Version>0.2.1-beta.35</Version>
-    <AssemblyVersion>0.1.7.38</AssemblyVersion>
-    <FileVersion>0.1.7.38</FileVersion>
+    <Version>0.2.1-beta.36</Version>
+    <AssemblyVersion>0.1.7.39</AssemblyVersion>
+    <FileVersion>0.1.7.39</FileVersion>
     <Authors>Rovunet contributors</Authors>
     <Deterministic>true</Deterministic>
     <PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))=/_/rovunet</PathMap>

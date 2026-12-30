@@ -1,3 +1,9 @@
+## Beta 36 · macOS
+
+Run the FeedTests, ProtocolTests, UpdateTests and UiTests projects using separate temporary output folders. Repeat UiTests with an output folder and --warp-ui for the country picker and --open-review followed by the engine directory for stored state, flags and network-return fixtures. Check the two Aether archives with scripts/prepare-aether.py for osx-arm64 and osx-x64. Verify the AGPL-3.0-only license, notices, architecture and executable before signing. [Corresponding upstream source](https://github.com/CluvexStudio/Aether/tree/v2.5.0).
+
+On direct Wi-Fi, two Apple Silicon agent attempts returned MAC_UDP_TLS_FAILED. Both ended disconnected. Proxy, DNS, interface list and default route matched before and after each attempt. A separate cancellation returned CANCELLED. No successful live WARP traffic, physical network handoff or Intel runtime result. Never treat a listener, test fixture or architecture check as a successful connection.
+
 ## OpenVPN and status dock, build 0.1.7.38
 
 Run `python3 scripts/build-openvpn.py --source "$MIHOMO" --output "$OUT/rovunet-openvpn"` with CGO disabled on the target architecture. The isolated overlay runs document and certificate tests including a different CA, wrong CN, missing server EKU, minimum TLS, the panel TCP template and forbidden directives. Other engines build from the untouched pinned checkout.

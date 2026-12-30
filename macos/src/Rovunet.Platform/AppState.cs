@@ -58,6 +58,7 @@ public sealed class AppState
     public Dictionary<string,PanelSlipPin> PanelSlipPins {get;set;}=[];
     public Dictionary<string,bool> Expanded {get;set;}=[];
     public Dictionary<string,string> CollectionCountryFilters {get;set;}=[];
+    public string WarpCountry {get;set;}="";
     public string CountryFilter {get;set;}="";
     public Dictionary<string,Measurement> Measurements {get;set;}=[];
     public Dictionary<string,Measurement> QuickMeasurements {get;set;}=[];

@@ -105,6 +105,8 @@ if($IsMacOS){
         if($LASTEXITCODE -ne 0){throw "Cannot sign relocated engine file: $relative"}
     }
 }
+& $Python (Join-Path $PSScriptRoot 'prepare-aether.py') $Rid $engineRoot $CacheRoot
+if($LASTEXITCODE -ne 0){throw 'Aether verification failed'}
 & (Join-Path $PSScriptRoot 'write-engine-manifest.ps1') -EngineRoot $engineRoot -Rid $Rid
 Push-Location $macRoot
 try {
@@ -137,7 +139,7 @@ New-Item -ItemType Directory -Path $bundledEngines -Force|Out-Null
 Get-ChildItem -LiteralPath $engineRoot -Force|ForEach-Object{Copy-Item -LiteralPath $_.FullName -Destination $bundledEngines -Recurse -Force}
 Copy-Item -LiteralPath (Join-Path $macRoot 'packaging/Info.plist') -Destination (Join-Path $app 'Contents/Info.plist') -Force
 Copy-Item -LiteralPath (Join-Path $macRoot 'packaging/Rovunet.entitlements') -Destination $resources -Force
-@{version='0.2.1-beta.35';rid=$Rid;macSourceCommit=$macSourceCommit;minimumMacOS='15.0';macRuntimeValidated=$false;developerIdSigned=$false;notarized=$false;networkMode='system-proxy-optional; system-tun-opt-in; local per-app proxy; TrustTunnel system TUN blocked pending native acceptance';nativeEngineBuild=if($SkipNativeBuild){'Existing engines reused; not a native rebuild'}else{'Built from pinned sources and verified upstream assets'}}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $resources 'BUILD-INFO.json') -Encoding utf8
+@{version='0.2.1-beta.36';rid=$Rid;macSourceCommit=$macSourceCommit;minimumMacOS='15.0';macRuntimeValidated=$false;developerIdSigned=$false;notarized=$false;networkMode='system-proxy-optional; system-tun-opt-in; local per-app proxy; TrustTunnel system TUN blocked pending native acceptance';nativeEngineBuild=if($SkipNativeBuild){'Existing engines reused; not a native rebuild'}else{'Built from pinned sources and verified upstream assets'}}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $resources 'BUILD-INFO.json') -Encoding utf8
 Copy-Item -LiteralPath (Join-Path $repoRoot 'LICENSE'),(Join-Path $repoRoot 'NOTICE.md') -Destination $resources -Force
 $licenses=Join-Path $resources 'licenses'
 New-Item -ItemType Directory -Path $licenses -Force|Out-Null

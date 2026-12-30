@@ -12,18 +12,25 @@ public static class PublicFeed
 {
     public sealed record Preset(string Key, string Name, string Url, bool Expand);
 
-    static readonly Preset[] ExistingPresets =
+    public static readonly Preset[] Presets =
     [
         new("mahsa", "Mahsa", MahsaUrl, false),
         new("anonymous", "Anonymous", "https://raw.githubusercontent.com/4n0nymou3/multi-proxy-config-fetcher/refs/heads/main/configs/proxy_configs.txt", false),
     ];
-    public static readonly Preset[] Presets = RovunetFreeCatalog.Enabled
-        ? [..ExistingPresets, new("rovunet", "Rovunet Free", RovunetFreeCatalog.Url, false)]
-        : ExistingPresets;
-
     public const string PatternihaUrl="https://raw.githubusercontent.com/patterniha/Free-Configs/refs/heads/main/configs.txt";
     public const string MahsaUrl="https://raw.githubusercontent.com/mahsanet/MahsaFreeConfig/main/app/sub.txt";
     public const string LegacyMahsaUrl="https://raw.githubusercontent.com/hiddify/hiddify-app/refs/heads/main/test.configs/mahsa";
+    public static bool Retired(string url)
+    {
+        if(!Uri.TryCreate(url.Trim(),UriKind.Absolute,out var u)||!u.IsDefaultPort||
+            u.Host!="raw.githubusercontent.com"||u.UserInfo.Length!=0)return false;
+        string path=u.AbsolutePath.Replace("/refs/heads/","/",StringComparison.Ordinal);
+        const string prefix="/msVPNco/rovunet-app/";
+        if(!path.StartsWith(prefix,StringComparison.OrdinalIgnoreCase))return false;
+        return path[prefix.Length..] is "feature/free-v2-encrypted-single-configs/free/v2/catalog.json"
+            or "feature/free-v2-encrypted-single-configs/free/rotation-2026-12/v2/catalog.json"
+            or "main/free/catalog.json" or "main/free/v2/catalog.json";
+    }
     static string SourceKey(string url)
     {
         if(!Uri.TryCreate(url,UriKind.Absolute,out var uri)||uri.Scheme!="https"||uri.Host!="raw.githubusercontent.com"||!uri.IsDefaultPort||uri.UserInfo.Length>0)return "";
@@ -40,10 +47,11 @@ public static class PublicFeed
     /// <summary>Canonical source identity for a stored subscription URL; empty when unrecognised.</summary>
     public static string KeyOf(string url)=>SourceKey(url);
     public static bool IsMahsa(string url)=>SourceKey(url)=="mahsa";
-    public static string NameFor(string url)=>SourceKey(url) switch{"mahsa"=>"Mahsa","anonymous"=>"Anonymous","patterniha"=>"Patterniha","rovunet"=>"Rovunet Free",_=>""};
-    public static string DisplayName(string url)=>SourceKey(url) switch{"mahsa"=>L.Text("MAC_SOURCE_MAHSA"),"anonymous"=>L.Text("MAC_SOURCE_ANONYMOUS"),"patterniha"=>L.Text("MAC_SOURCE_PATTERNIHA"),"rovunet"=>"Rovunet Free",_=>""};
+    public static string NameFor(string url)=>SourceKey(url) switch{"mahsa"=>"Mahsa","anonymous"=>"Anonymous","patterniha"=>"Patterniha",_=>""};
+    public static string DisplayName(string url)=>SourceKey(url) switch{"mahsa"=>L.Text("MAC_SOURCE_MAHSA"),"anonymous"=>L.Text("MAC_SOURCE_ANONYMOUS"),"patterniha"=>L.Text("MAC_SOURCE_PATTERNIHA"),_=>""};
     public static async Task<SubscriptionClient.Payload> Fetch(string url,CancellationToken cancellation=default,int proxyPort=0,Func<Uri,int,CancellationToken,Task<SubscriptionClient.Payload>>? download=null)
     {
+        if(Retired(url))throw new SafeError("SOURCE_CHANGED");
         string key=SourceKey(url);
         if(key=="rovunet")
             return await RovunetFreeCatalog.Fetch((uri, stop, port)=>download==null

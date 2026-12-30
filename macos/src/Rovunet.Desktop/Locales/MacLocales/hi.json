@@ -1,4 +1,5 @@
 {
+  "MAC_WARP_LOCAL": "WARP के लिए TUN बंद करके प्रॉक्सी इस्तेमाल करें।",
   "FREE_DETAILS": "साझा कोटे का विवरण",
   "FREE_UNKNOWN": "शेष अज्ञात है",
   "FREE_REPORT": "उपयोग की रिपोर्ट",
@@ -369,7 +370,6 @@
   "MAC_IMPORT_REVIEW_AGAIN": "पूर्वावलोकन ताज़ा करें",
   "MAC_IMPORT_LOADING": "डाउनलोड और समीक्षा हो रही है…",
   "MAC_IMPORT_APPLIED": "उपयोगी पथ जोड़े गए।",
-  "MAC_ROVUNET_FREE_CATALOG_PENDING": "हस्ताक्षरित कैटलॉग प्रकाशित और कॉन्फ़िगर होने पर उपलब्ध होगा।",
   "MAC_SOURCE_PATTERNIHA": "Patterniha",
   "MAC_TLS_ADD_EXCEPTION": "किसी विशिष्ट TLS प्रमाणपत्र पर भरोसा करें…",
   "MAC_TLS_REMOVE_EXCEPTION": "प्रमाणपत्र अपवाद रद्द करें",

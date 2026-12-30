@@ -1,7 +1,6 @@
 using Rovunet.Platform;
 using System.Globalization;
 using System.Net.Http;
-using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -42,79 +41,23 @@ internal static class RovunetFreeCatalog
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     static readonly byte[] SpkiPrefix = [0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00];
 
-    static string Metadata(string key) => Assembly.GetExecutingAssembly()
-        .GetCustomAttributes<AssemblyMetadataAttribute>()
-        .FirstOrDefault(a => a.Key == key)?.Value ?? "";
-
-    // Test seam for the offline harnesses that link this file into their own
-    // assembly. The shipped application never assigns these, so its trust
-    // anchor is always the value compiled into the build.
+    // Retained for offline contract regression fixtures only. There is no
+    // production key, environment, disk or assembly metadata fallback.
     internal static string? OverrideAddress = null;
     internal static string? OverridePublicKey = null;
     internal static string? OverrideAesKey = null;
     internal static string? OverrideKeyId = null;
+    internal static string Url => OverrideAddress??"";
+    internal static bool IsOfficialAddress(string address) => Enabled && address == Url;
+    static string PublicKeyText => OverridePublicKey??"";
+    static string KeyIdText => OverrideKeyId??"";
 
-    /// <summary>
-    /// Debug builds may read the shared debug values from a local, gitignored file
-    /// instead of compiling them into the binary, so no package ever carries the
-    /// key. Release builds compile this path out and never look at the file.
-    /// </summary>
-    internal static string DebugSecretsPath { get; set; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Rovunet", "DebugSecrets", "free-v2.local.json");
-
-    static readonly Lazy<(string KeyId, string Aes, string Public, string Address)> DebugSecrets = new(ReadDebugSecrets);
-
-    static (string KeyId, string Aes, string Public, string Address) ReadDebugSecrets()
-    {
-#if DEBUG
-        try
-        {
-            string path = DebugSecretsPath;
-            if (File.Exists(path) && new FileInfo(path).Length is > 0 and <= 8192)
-            {
-                using var document = JsonDocument.Parse(File.ReadAllText(path));
-                string Value(string name) => document.RootElement.TryGetProperty(name, out var node) &&
-                                             node.ValueKind == JsonValueKind.String
-                    ? (node.GetString() ?? "").Trim() : "";
-                return (Value("key_id"), Value("aes_key_base64"), Value("public_key_base64"), Value("catalog_address"));
-            }
-        }
-        catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException
-                                          or ArgumentException or NotSupportedException) { }
-#endif
-        return ("", "", "", "");
-    }
-
-    static string Pick(params string?[] values)
-    {
-        foreach (var value in values) if (!string.IsNullOrWhiteSpace(value)) return value.Trim();
-        return "";
-    }
-
-    /// <summary>Address compiled into this build; empty when the operator did not publish one.</summary>
-    internal static string Url => Pick(OverrideAddress, DebugSecrets.Value.Address, Metadata("RovunetFreeCatalogAddress"));
-
-    internal const string LegacyUrl = "https://raw.githubusercontent.com/msVPNco/rovunet-app/feature/free-v2-encrypted-single-configs/free/v2/catalog.json";
-
-    internal static bool IsOfficialAddress(string address) =>
-        Enabled && (address == Url || address == LegacyUrl);
-
-    static string PublicKeyText => Pick(OverridePublicKey, DebugSecrets.Value.Public, Metadata("RovunetFreeEd25519PublicKey"));
-
-    // The key id names which AES key an envelope was sealed with. When the build
-    // pins one, envelopes that name a different key are skipped instead of being
-    // tried against the wrong secret; empty means the contract key is unregistered.
-    static string KeyIdText => Pick(OverrideKeyId, DebugSecrets.Value.KeyId, Metadata("RovunetFreeKeyId"));
-
-    /// <summary>The quick path needs all three pinned values; otherwise it stays hidden.</summary>
     internal static bool Enabled
     {
         get
         {
-            // The trust values come from the build (public Release package) or from
-            // the owner's local Debug secrets file; with neither, the source is
-            // hidden instead of fetching a catalog the client cannot verify.
+            // Historical contract tests only. Never read build or debug credentials.
+            if(OverrideAddress==null||OverrideAesKey==null||OverridePublicKey==null)return false;
             try { return Url.Length > 0 && PublicKey().Length == 32 && AesKey().Length == 32; }
             catch { return false; }
         }
@@ -137,7 +80,7 @@ internal static class RovunetFreeCatalog
     {
         try
         {
-            byte[] key = Convert.FromBase64String(Pick(OverrideAesKey, DebugSecrets.Value.Aes, Metadata("RovunetFreeAesKey")));
+            byte[] key = Convert.FromBase64String(OverrideAesKey??"");
             return key.Length == 32 ? key : throw new SafeError("ROVUNET_FREE_UNVERIFIED");
         }
         catch (FormatException) { throw new SafeError("ROVUNET_FREE_UNVERIFIED"); }

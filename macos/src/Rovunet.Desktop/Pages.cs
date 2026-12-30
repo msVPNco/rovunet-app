@@ -178,7 +178,8 @@ public sealed partial class MainWindow
             var source=new ZXing.RGBLuminanceSource(bitmap.Bytes,bitmap.Width,bitmap.Height,ZXing.RGBLuminanceSource.BitmapFormat.BGRA32);var result=new ZXing.BarcodeReaderGeneric{Options=new(){PossibleFormats=[ZXing.BarcodeFormat.QR_CODE],TryHarder=true}}.Decode(source);if(result==null)throw new SafeError("INVALID_IMPORT");ShowImport(result.Text);
         });
     }
-    void ShowSubscription(string url="",string name="")
+    void ShowSubscription(string url="",string name="")=>SubscriptionEditor(url,name,null);
+    void SubscriptionEditor(string url,string name,string? editing)
     {
         var panel=Page();bool known=PublicFeed.IsKnown(url);var sourceHint=Label(known?PublicFeed.DisplayName(url):"",16,"Accent");sourceHint.Name="PublicSourceIdentity";sourceHint.IsVisible=known;panel.Children.Add(sourceHint);
         var title=Field(panel,"COLLECTION_NAME",known&&name.Length==0?PublicFeed.DisplayName(url):name);
@@ -196,6 +197,7 @@ public sealed partial class MainWindow
             using var cancellation=new CancellationTokenSource();pending=cancellation;subscriptionPreviewStop=cancellation;RefreshImport();
             try{
                 var uri=SubscriptionUrls.Validate(enteredUrl);
+                if(PublicFeed.Retired(uri.AbsoluteUri))throw new SafeError("SOURCE_CHANGED");
                 var payload=PublicFeed.IsKnown(uri.AbsoluteUri)?await PublicFeed.Fetch(uri.AbsoluteUri,cancellation.Token,state.HttpPort,subscriptionFetcher):await subscriptionFetcher(uri,state.HttpPort,cancellation.Token);
                 if(cancellation.IsCancellationRequested||expectedRevision!=revision||route!="ADD_SUBSCRIPTION")return;
                 var review=ReadSnapshot(uri,payload);RenderImportReview(preview,review,false);if(review.Profiles.Count==0)return;
@@ -204,7 +206,7 @@ public sealed partial class MainWindow
                 _=SubscriptionMerge.Apply(data,uri,review.Profiles,enteredName,usage,provider);
                 var status=await ReadPanelStatus(uri,cancellation.Token);
                 if(cancellation.IsCancellationRequested||expectedRevision!=revision||route!="ADD_SUBSCRIPTION")return;
-                accept.Content=L.Text(review.TlsAdjustedCount>0?"MAC_TLS_IMPORT_CONSENT":"MAC_IMPORT_ACCEPT_PARTIAL");draft=(uri,review,enteredName,usage,provider,status,PrepareSubscription(uri,review,enteredName,usage,provider,status,payload));preview.Children.Add(Label(UsageText(usage),13,"Muted",true));accept.IsVisible=review.RequiresConsent;
+                accept.Content=L.Text(review.TlsAdjustedCount>0?"MAC_TLS_IMPORT_CONSENT":"MAC_IMPORT_ACCEPT_PARTIAL");draft=(uri,review,enteredName,usage,provider,status,PlanSource(uri,review,enteredName,usage,provider,status,payload,editing));preview.Children.Add(Label(UsageText(usage),13,"Muted",true));accept.IsVisible=review.RequiresConsent;
             }catch(SafeError error)when(cancellation.IsCancellationRequested&&error.Code=="CANCELLED"){}
             catch(OperationCanceledException)when(cancellation.IsCancellationRequested){}
             finally{if(ReferenceEquals(subscriptionPreviewStop,cancellation))subscriptionPreviewStop=null;pending=null;busy=false;RefreshImport();}
@@ -255,8 +257,7 @@ public sealed partial class MainWindow
         using var cancellation=new CancellationTokenSource(TimeSpan.FromSeconds(30));
         void Recheck(){
             cancellation.Token.ThrowIfCancellationRequested();
-            if(exiting||automatic&&(!CanRefreshInBackground()||epoch!=networkEpoch||revision!=connectionRevision||
-                !data.Subscriptions.Any(s=>s.Id==source&&s.Url==url)||
+            if(exiting||!data.Subscriptions.Any(s=>s.Id==source&&s.Url==url)||automatic&&(!CanRefreshInBackground()||epoch!=networkEpoch||revision!=connectionRevision||
                 (onOpen?data.SkipRefreshOnOpen.Contains(source):!data.ScheduledSources.Contains(source))))
                 throw new OperationCanceledException();
         }
@@ -265,7 +266,7 @@ public sealed partial class MainWindow
         refreshStop=cancellation;updatingSource=source;subscriptionUpdates[source]="pending";
         try{
             BuildCards();
-            var uri=SubscriptionUrls.Validate(url);
+            var uri=SubscriptionUrls.Validate(url);if(PublicFeed.Retired(uri.AbsoluteUri))throw new SafeError("SOURCE_CHANGED");
             SubscriptionClient.Payload payload;
             try{
                 payload=PublicFeed.IsKnown(url)?await PublicFeed.Fetch(url,cancellation.Token,state.HttpPort,subscriptionFetcher):await subscriptionFetcher(uri,state.HttpPort,cancellation.Token);
@@ -320,13 +321,20 @@ public sealed partial class MainWindow
     }
     void ShowPublic()
     {
-        var p=Page();p.Children.Add(Label(L.Text("PUBLIC_CONSENT"),14,"Muted"));
+        var p=Page();
+        p.Children.Add(FreeRoute(true));
+        p.Children.Add(FreeRoute(false));
+        var caution=Label(L.Text("PUBLIC_CONSENT"),12,"Muted");
+        caution.Margin=new(6,8,6,2);
+        p.Children.Add(caution);
         foreach(var preset in PublicFeed.Presets){
             string sourceKey=PublicFeed.KeyOf(preset.Url);
             var sources=data.Subscriptions.Where(subscription=>PublicFeed.KeyOf(subscription.Url)==sourceKey).Select(subscription=>subscription.Id).ToHashSet(StringComparer.Ordinal);
             var paths=sources.Count==0?new List<Profile>():data.Profiles.Where(profile=>sources.Contains(profile.SourceId)).ToList();
             var body=new StackPanel{Spacing=8};
-            body.Children.Add(Label(PublicFeed.DisplayName(preset.Url),17));
+            var import=ActionButton("REVIEW_IMPORT",()=>ShowSubscription(preset.Url,PublicFeed.DisplayName(preset.Url)));
+            import.FontSize=12;import.MinHeight=36;import.Padding=new(10,4);import.CornerRadius=new(12);
+            body.Children.Add(SourceHeader(PublicFeed.DisplayName(preset.Url),sourceKey,import));
             if(paths.Count>0){
                 AddFreeSummary(body,paths,true);
                 var countries=paths.GroupBy(CountryOf).Select(group=>(Code:group.Key,Count:group.Count()))
@@ -347,15 +355,7 @@ public sealed partial class MainWindow
                     body.Children.Add(pick);
                 }
             }
-            if(sourceKey=="rovunet"&&sources.Count==1)body.Children.Add(SubscriptionUpdateButton(sources.Single()));
-            else body.Children.Add(ActionButton("REVIEW_IMPORT",()=>ShowSubscription(preset.Url,PublicFeed.DisplayName(preset.Url))));
             p.Children.Add(Card(body));
-        }
-        if(!RovunetFreeCatalog.Enabled){
-            var rovunetFree=new StackPanel{Spacing=8,Name="RovunetFreeSource"};
-            rovunetFree.Children.Add(Label("Rovunet Free",17));
-            rovunetFree.Children.Add(Label(L.Text("MAC_ROVUNET_FREE_CATALOG_PENDING"),14,"Muted",true));
-            p.Children.Add(Card(rovunetFree));
         }
         Navigate("PUBLIC_SOURCES",p);
     }

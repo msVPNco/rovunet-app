@@ -10,14 +10,14 @@ $app=Join-Path $macRoot "artifacts/bundles/$Rid/Rovunet.app"
 if(!$Output){$Output=Join-Path $macRoot 'artifacts/delivery'}
 New-Item -ItemType Directory -Path $Output -Force|Out-Null
 $label=if($Rid -eq 'osx-arm64'){'AppleSilicon-arm64'}else{'Intel-x64'}
-$image=Join-Path $Output "Rovunet-macOS-0.2.1-beta.35-$label.dmg"
+$image=Join-Path $Output "Rovunet-macOS-0.2.1-beta.36-$label.dmg"
 if(Test-Path -LiteralPath $image){throw 'Output already exists; choose a fresh review directory'}
 & (Join-Path $PSScriptRoot 'sign-development.ps1') -App $app -Rid $Rid -Rcodesign $Rcodesign -Python $Python -Report (Join-Path $Output "signature-$Rid.json")
 $finder=Join-Path $macRoot "artifacts/finder/$Rid"
 New-Item -ItemType Directory -Path $finder -Force|Out-Null
 & $Dotnet run --project (Join-Path $macRoot 'tools/Rovunet.Packaging') -c Release -- (Join-Path $finder '.background')
 if($LASTEXITCODE -ne 0){throw 'Finder background failed'}
-$volume=if($Rid -eq 'osx-arm64'){'Rovunet 0.2.1 Beta 35 Apple Silicon'}else{'Rovunet 0.2.1 Beta 35 Intel'}
+$volume=if($Rid -eq 'osx-arm64'){'Rovunet 0.2.1 Beta 36 Apple Silicon'}else{'Rovunet 0.2.1 Beta 36 Intel'}
 & $Python (Join-Path $macRoot 'packaging/finder-layout.py') $finder --volume $volume
 if($LASTEXITCODE -ne 0){throw 'Finder metadata failed'}
 & $DmgTool --app $app --finder $finder --out $image --volume $volume

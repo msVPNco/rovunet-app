@@ -323,6 +323,8 @@ static class OpenReview
             check(calls==4&&Disk().Profiles.Count==32&&w.OwnedWindows.Count==0,"late-response-after-connection-cannot-change-paths");
             Set(w,"state",new AgentReply());Invoke(w,"ShowManagement");Dispatcher.UIThread.RunJobs();
             var choices=w.GetVisualDescendants().OfType<CheckBox>().Where(c=>c.Name=="RefreshOnOpen").ToList();
+            var buttons=w.GetVisualDescendants().OfType<Button>().ToList();
+            check(buttons.Count(b=>b.Name=="EditSubscription")==2&&buttons.Count(b=>b.Name=="DeleteSubscription")==2,"manage-edit-and-delete-per-source");
             check(choices.Count==2&&choices.Count(c=>c.IsChecked==true)==1,"on-open-option-per-source");
         }finally{Close(w);root.Delete(true);}
     }

@@ -1,6 +1,12 @@
-# Rovunet for macOS · 0.2.1 Beta 35
+# Rovunet for macOS · 0.2.1 Beta 36
 
-Local review build **0.1.7.38** for macOS 15 or newer. [Beta 34](https://github.com/msVPNco/rovunet-app/releases/tag/macos-v0.2.1-beta.34) remains the published version. Beta 35 has no public download.
+Local review build **0.1.7.39** for macOS 15 or newer. [Beta 35](https://github.com/msVPNco/rovunet-app/releases/tag/macos-v0.2.1-beta.35) remains the published version.
+
+## Free connections
+
+Choose Aether · WARP or Tor separately. WARP requires proxy mode. Auto accepts the exit chosen by WARP. Choosing a country restricts accepted exits to that country, so a connection can fail if it is unavailable. Successful HTTPS with a matching Cloudflare trace is required before the connection is shown as active. **Live WARP verification remains blocked on the test network by gateway certificate rejection.** TLS verification stays enabled.
+
+Mahsa, Anonymous and personal subscriptions remain available. Manage subscriptions to edit, refresh, delete or disable opening refresh. The retired official feed and its two known v2 locations are removed by URL during migration.
 
 ## OpenVPN and the connection card
 
@@ -15,7 +21,6 @@ The macOS package contains its own OpenVPN client. For panel TCP profiles, refre
 
 ## Changes since Beta 34
 
-- Free shows one shared quota per donation. Check the report time, remaining volume, consumed percentage and expiry in the quota details. Unknown usage stays unknown.
 - Saved sources can refresh on launch and on return from the menu bar. Control this per source in Manage collections. Launch at login is optional.
 - Search by localized country, code or flag. Missing labels can use offline IP ranges after the engine manifest has been verified.
 - Quick and HTTPS checks retain independent results. The network monitor tracks loss, jitter and spikes. Real transfer checks decide automatic health.

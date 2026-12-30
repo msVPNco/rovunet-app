@@ -1,3 +1,11 @@
+## Beta 36 · macOS
+
+| Feature | Scope |
+| --- | --- |
+| Aether · WARP | MASQUE H2, TLS verification, ephemeral SOCKS, HTTP trace through the final proxy. A location selection filters accepted exits. Live TLS failed. |
+| Free sources | Separate Tor, Mahsa and Anonymous. Official Rovunet Free removed. No standalone Psiphon. |
+| Management | Update, edit with identity checks and delete saved subscriptions, including empty ones. Preserve existing startup queue and stale-response protection. |
+
 ## 0.2.1 Beta 35
 
 | Area | Evidence and limits |

@@ -8,6 +8,7 @@ namespace Rovunet.Core;
 public sealed class AgentCommand
 {
     public string TlsCertificatePin {get;set;}="";
+    public string WarpCountry {get;set;}="";
     public string Action {get;set;}="";
     public Profile? Profile {get;set;}
     public bool SystemProxy {get;set;}

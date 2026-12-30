@@ -1,4 +1,5 @@
 {
+  "MAC_WARP_LOCAL": "使用 WARP 时请关闭 TUN 并使用代理。",
   "FREE_DETAILS": "共享额度详情",
   "FREE_UNKNOWN": "剩余额度未知",
   "FREE_REPORT": "用量报告时间",
@@ -369,7 +370,6 @@
   "MAC_IMPORT_REVIEW_AGAIN": "刷新预览",
   "MAC_IMPORT_LOADING": "正在下载和检查…",
   "MAC_IMPORT_APPLIED": "已添加可用配置。",
-  "MAC_ROVUNET_FREE_CATALOG_PENDING": "签名目录发布并配置后即可使用。",
   "MAC_SOURCE_PATTERNIHA": "Patterniha",
   "MAC_TLS_ADD_EXCEPTION": "信任指定 TLS 证书…",
   "MAC_TLS_REMOVE_EXCEPTION": "撤销证书例外",

@@ -114,6 +114,13 @@ public sealed partial class MainWindow : Window
         }
     }
     void PrepareState(){
+        if(RemoveRetiredSources(data)&&storeHealthy&&!fixture){
+            try{store!.Save(data);}
+            catch(Exception e){
+                storeHealthy=false;storageFailure=e is SafeError error?error.Code:"PRIVATE_STORE_FAILED";
+                SafeDiagnostics.Error("storage",storageFailure,e);
+            }
+        }
         // Host ICMP receipts from .17 are not UDP protocol handshakes.
         foreach(string id in data.QuickMeasurements.Where(p=>p.Value.Stage=="icmp").Select(p=>p.Key).ToArray())data.QuickMeasurements.Remove(id);
         foreach(var profile in data.Profiles)MacProtocols.RefreshCapabilities(profile);
@@ -542,6 +549,7 @@ public sealed partial class MainWindow : Window
         if(data.RetiredLayer(profile)||profile.SourceId.Length>0&&!data.Profiles.Any(row=>row.Id==profile.Id&&row.SourceId==profile.SourceId&&row.Raw==profile.Raw)){
             message=L.Text("LAB_MISSING");messageTone="Yellow";UpdateStatus();return;
         }
+        if(profile.Raw==MacProtocols.Warp&&data.SystemTun){message=L.Text("MAC_WARP_LOCAL");messageTone="Yellow";UpdateStatus();return;}
         if(DonationClosed(profile)){message=L.Text(data.DonationPaths[profile.Id].Used==RovunetFreeCatalog.QuotaBytes?"LAB_QUOTA":"LAB_EXPIRED");messageTone="Red";UpdateStatus();return;}
         collectionStop?.Cancel();if(state.State=="connected"&&activeId==profile.Id){await DisconnectCore();return;}
         await DisconnectCore();if(exiting||busy||cancellation.IsCancellationRequested)return;connectionRevision++;busy=true;failedId="";connectingId=profile.Id;state=new(){State="connecting"};message="";UpdateStatus();connectStop=CancellationTokenSource.CreateLinkedTokenSource(cancellation);
@@ -590,7 +598,7 @@ public sealed partial class MainWindow : Window
         var effective=GlobalResolvers.ForConnection(profile,data.GlobalResolverEnabled,data.GlobalResolverList);if(effective.Notice.Length>0){message=L.Text(effective.Notice);SafeDiagnostics.Record("resolver-override",effective.Notice);}var selected=await ApplyDnsPool(effective.Effective,ct);
         byte[] key=data.SystemProxy&&!data.SystemTun?store?.AcquireSessionKey()??[]:[];
         byte[] authorization=[];
-        try{authorization=data.SystemProxy&&!data.SystemTun?proxyAuthorization.Export():[];return await client!.Send(new(){Action="connect",Profile=selected,TlsCertificatePin=MacTlsPolicy.ApprovedPin(data,profile),SystemProxy=data.SystemProxy&&!data.SystemTun,SystemTun=data.SystemTun,TunKillSwitch=data.TunKillSwitch,BypassLan=data.BypassLan,DnsLeakProtection=data.DnsLeakProtection,SplitTunnelApps=data.SplitTunnelApps,ProxyStoreKey=key,ProxyAuthorization=authorization,HostKey=data.SshKeys.GetValueOrDefault(SshHostKey.Scope(profile),""),SlipCertificate=StoredSlipCertificate(profile),LocalHttpPort=data.LocalHttpPort,LocalSocksPort=data.LocalSocksPort},ct);}
+        try{authorization=data.SystemProxy&&!data.SystemTun?proxyAuthorization.Export():[];return await client!.Send(new(){Action="connect",Profile=selected,WarpCountry=profile.Raw==MacProtocols.Warp?data.WarpCountry:"",TlsCertificatePin=MacTlsPolicy.ApprovedPin(data,profile),SystemProxy=data.SystemProxy&&!data.SystemTun,SystemTun=data.SystemTun,TunKillSwitch=data.TunKillSwitch,BypassLan=data.BypassLan,DnsLeakProtection=data.DnsLeakProtection,SplitTunnelApps=data.SplitTunnelApps,ProxyStoreKey=key,ProxyAuthorization=authorization,HostKey=data.SshKeys.GetValueOrDefault(SshHostKey.Scope(profile),""),SlipCertificate=StoredSlipCertificate(profile),LocalHttpPort=data.LocalHttpPort,LocalSocksPort=data.LocalSocksPort},ct);}
         finally{CryptographicOperations.ZeroMemory(key);CryptographicOperations.ZeroMemory(authorization);}
     }
     Task? pendingStop;

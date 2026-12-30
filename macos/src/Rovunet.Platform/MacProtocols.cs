@@ -9,6 +9,7 @@ namespace Rovunet.Platform;
 // Original sharing text and native restriction/credential envelopes are retained.
 public static class MacProtocols
 {
+    public const string Warp="aether://warp";
     const string Seed="vless://00000000-0000-4000-8000-000000000001@server.example.invalid:443?type=tcp&security=tls";
     public static Profile Single(string raw)
     {
@@ -29,6 +30,7 @@ public static class MacProtocols
     static string ValidationEnvelope(string raw){var fields=Importer.Fields(raw);if(fields[1]=="xray")return Substitute(raw,Seed);var wire=Importer.Decode(raw[(raw.IndexOf("://",StringComparison.Ordinal)+3)..]).Split('|');wire[1]="socks5";wire[3]="127.0.0.1";wire[40]="1080";return raw[..(raw.IndexOf("://",StringComparison.Ordinal)+3)]+Convert.ToBase64String(Encoding.UTF8.GetBytes(string.Join('|',wire)));}
     public static ParsedLink? Extended(string raw)
     {
+        if(raw==Warp)return new("Aether · WARP","WARP",new JsonObject{["protocol"]="socks"});
         if(raw.Length>131072)throw new SafeError("IMPORT_TOO_LARGE");
         if(ProfileEditing.IsNative(raw)){
             var fields=Importer.Fields(raw);
@@ -113,6 +115,7 @@ public static class MacProtocols
         var parsed=Extended(profile.Raw);if(parsed==null)return TunInbound(MacTlsPolicy.XrayRuntime(CoreLinks.Runtime(profile,http,socks,helper,stats),tlsCertificatePin),tunUser,tunPassword);
         var seed=Importer.Single(Seed);var root=JsonNode.Parse(CoreLinks.Runtime(seed,http,socks,0,stats))!.AsObject();
         if(parsed.Protocol=="DoH · DNS only")root["dns"]=new JsonObject{["queryStrategy"]="UseIP",["servers"]=new JsonArray(new JsonObject{["address"]=Importer.Fields(profile.Raw)[21],["skipFallback"]=true})};
+        if(parsed.Protocol=="WARP"&&helper<=0)throw new SafeError("ENGINE_NOT_READY");
         if(parsed.Protocol=="TrustTunnel"&&(helper<=0||helperUser.Length!=64||helperPassword.Length!=64))throw new SafeError("CORE_AUTH_REQUIRED");
         var outbound=helper>0?CoreLinks.Socks(profile.Name,"127.0.0.1",helper,helperUser,helperPassword).Outbound:parsed.Outbound.DeepClone().AsObject();outbound["tag"]="proxy";root["outbounds"]=new JsonArray(outbound);return TunInbound(MacTlsPolicy.XrayRuntime(root.ToJsonString(),tlsCertificatePin),tunUser,tunPassword);
     }

@@ -1,3 +1,8 @@
+## Beta 36 release blockers
+
+- Recheck [Aether 2.5.0](https://github.com/CluvexStudio/Aether/releases/tag/v2.5.0) gateway compatibility with upstream. Keep TLS verification and pins intact. Require two HTTPS bodies, a matching country, reconnection, real network change and clean disconnect. Run on physical Intel separately.
+- WARP is proxy only. A dedicated TUN acceptance and egress policy review must precede any WARP TUN support. Retire the obsolete Free metadata step in the external CI workflow before a future release run. This change does not edit workflows.
+
 ## Beta 35 acceptance still pending
 
 - Wait for the owner's new panel deployment. Check signed meter samples shared across one donation, null expiry, exhaustion with source retirement, and failure recovery on the live VPS.

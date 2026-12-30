@@ -7,22 +7,6 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
     <PackageReference Include="ZXing.Net" Version="0.16.11" />
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
-    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
-      <_Parameter1>RovunetFreeEd25519PublicKey</_Parameter1>
-      <_Parameter2>$(RovunetFreePublicKey)</_Parameter2>
-    </AssemblyAttribute>
-    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
-      <_Parameter1>RovunetFreeAesKey</_Parameter1>
-      <_Parameter2>$(RovunetFreeAesKey)</_Parameter2>
-    </AssemblyAttribute>
-    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
-      <_Parameter1>RovunetFreeCatalogAddress</_Parameter1>
-      <_Parameter2>$(RovunetFreeCatalogAddress)</_Parameter2>
-    </AssemblyAttribute>
-    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
-      <_Parameter1>RovunetFreeKeyId</_Parameter1>
-      <_Parameter2>$(RovunetFreeKeyId)</_Parameter2>
-    </AssemblyAttribute>
     <EmbeddedResource Include="../../../windows/src/Rovunet.Desktop/Locales/*.json" Exclude="../../../windows/src/Rovunet.Desktop/Locales/._*" Link="Locales/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Locales/**/*.json" Exclude="Locales/**/._*" />
     <AvaloniaResource Include="../../../windows/src/Rovunet.Desktop/Assets/rovunet.ico" Link="Assets/rovunet.ico" />

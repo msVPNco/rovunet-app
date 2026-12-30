@@ -1,4 +1,5 @@
 {
+  "MAC_WARP_LOCAL": "WARP uses a proxy. Turn off TUN to use this route.",
   "FREE_DETAILS": "Shared quota details",
   "FREE_UNKNOWN": "Balance unknown",
   "FREE_REPORT": "Usage reported",
@@ -369,7 +370,6 @@
   "MAC_IMPORT_REVIEW_AGAIN": "Refresh preview",
   "MAC_IMPORT_LOADING": "Downloading and reviewing…",
   "MAC_IMPORT_APPLIED": "Usable paths added.",
-  "MAC_ROVUNET_FREE_CATALOG_PENDING": "Available when the signed Rovunet Free catalog is published and configured.",
   "MAC_SOURCE_PATTERNIHA": "Patterniha",
   "MAC_TLS_ADD_EXCEPTION": "Trust a specific TLS certificate…",
   "MAC_TLS_REMOVE_EXCEPTION": "Revoke certificate exception",

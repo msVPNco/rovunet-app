@@ -22,6 +22,44 @@ void Check(bool value,string name){checks++;if(!value){failures++;Console.WriteL
 object? Invoke(MainWindow window,string method,params object?[] parameters)=>typeof(MainWindow).GetMethod(method,BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(window,parameters);
 void Settle(Window window){for(int i=0;i<3;i++){Dispatcher.UIThread.RunJobs();window.UpdateLayout();}}
 void Capture(Window window,string filename){Settle(window);using var bitmap=new RenderTargetBitmap(new PixelSize((int)window.Bounds.Width,(int)window.Bounds.Height),new Vector(96,96));bitmap.Render(window);bitmap.Save(Path.Combine(output,filename+".png"),PngBitmapEncoderOptions.Default);}
+{
+    var model=new AppState();
+    string root="https://raw.githubusercontent.com/msVPNco/rovunet-app/feature/free-v2-encrypted-single-configs/free/";
+    foreach(var address in new[]{root+"v2/catalog.json",root+"rotation-2026-12/v2/catalog.json",PublicFeed.MahsaUrl,
+        PublicFeed.Presets.Single(p=>p.Key=="anonymous").Url,"https://owner.invalid/sub"}){
+        model=SubscriptionMerge.Apply(model,new Uri(address),[MacProtocols.Single("vless://00000000-0000-4000-8000-000000000001@test.invalid:443?security=tls#test")],"Rovunet Free",null);
+    }
+    var manual=MacProtocols.Single(MacProtocols.Warp);model.Profiles.Add(manual);model.SelectedId=model.Profiles[0].Id;
+    var migrate=typeof(MainWindow).GetMethod("RemoveRetiredSources",BindingFlags.Static|BindingFlags.NonPublic)!;
+    Check((bool)migrate.Invoke(null,[model])!&&model.Subscriptions.Count==3&&model.Profiles.Count==4&&model.SelectedId==""&&model.Profiles.Contains(manual),"retire-known-addresses-only");
+    var restart=model.Copy();
+    Check(!(bool)migrate.Invoke(null,[restart])!&&restart.Profiles.Count==4,"retired-sources-stay-gone");
+    typeof(MainWindow).GetMethod("RemoveSource",BindingFlags.Static|BindingFlags.NonPublic)!.Invoke(null,[restart,restart.Subscriptions[0].Id]);
+    Check(restart.Copy().Subscriptions.Count==2&&restart.Profiles.All(x=>x.SourceId==""||restart.Subscriptions.Any(sub=>sub.Id==x.SourceId)),"source-delete-persists");
+    Check(manual.CanConnect&&manual.Protocol=="WARP"&&MacProtocols.Runtime(manual,1234,1235,1236).Contains("1236"),"warp-loopback-outbound");
+}
+if(args is [_, "--warp-ui"]){
+    foreach(var lang in new[]{"fa","en"})foreach(var width in new[]{360,460}){
+        var window=new MainWindow(new AppState{Language=lang,Theme="dark"},true){Width=width,Height=690};
+        window.Show();Invoke(window,"ShowPublic");Settle(window);
+        T Find<T>(string name) where T:Control=>window.GetVisualDescendants().OfType<T>().Single(c=>c.Name==name);
+        void Click(string name){Find<Button>(name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Settle(window);}
+        Capture(window,$"free-{lang}-{width}");
+        Click("WarpSelect");
+        var list=Find<ListBox>("WarpCountries");
+        Check(list.ItemCount>=240&&list.Items[0]?.ToString()==L.Text("CORE_AUTO"),"auto-first-and-iso-list");
+        Capture(window,$"chooser-{lang}-{width}");
+        Find<TextBox>("WarpSearch").Text="Germany";Settle(window);
+        Check(list.ItemCount==1&&list.Items[0]!.ToString()!.Contains("DE"),"warp-search");
+        list.SelectedIndex=0;Settle(window);
+        AppState Current()=>(AppState)typeof(MainWindow).GetField("data",BindingFlags.NonPublic|BindingFlags.Instance)!.GetValue(window)!;
+        Check(Current().Copy().WarpCountry=="DE","warp-saved-choice");
+        Capture(window,$"picked-{lang}-{width}");
+        Click("WarpAuto");Check(Current().WarpCountry=="","warp-reset-auto");
+        typeof(MainWindow).GetField("exiting",BindingFlags.NonPublic|BindingFlags.Instance)!.SetValue(window,true);window.Close();
+    }
+    Console.WriteLine($"Warp UI: {checks} checks, {failures} failures");return failures==0?0:1;
+}
 if(args is [_, "--open-review",var countryReviewRoot]){
     OpenReview.Run(countryReviewRoot,Check,Capture);
     Console.WriteLine($"Open review: {checks} checks, {failures} failures");
@@ -1076,20 +1114,12 @@ try {
             var bodyField=typeof(MainWindow).GetField("currentBody",BindingFlags.Instance|BindingFlags.NonPublic)!;var activeUpdate=bodyField.GetValue(window);
             using(var operation=new CancellationTokenSource()){var stopField=typeof(MainWindow).GetField("updateStop",BindingFlags.Instance|BindingFlags.NonPublic)!;stopField.SetValue(window,operation);Invoke(window,"GoHome");Invoke(window,"ShowUpdates");Settle(window);Check(ReferenceEquals(activeUpdate,bodyField.GetValue(window)),"ongoing-update-reopens-same-progress-view-"+language+"-"+theme+"-"+width);stopField.SetValue(window,null);}
             Invoke(window,"ShowPublic");Settle(window);
-            // The caller chooses the expected release variant independently of the app.
-            bool expectFree=args.Contains("--free-enabled");
-            string[] keys=expectFree?["mahsa","anonymous","rovunet"]:["mahsa","anonymous"];
-            var importActions=window.GetVisualDescendants().OfType<Button>().Where(b=>(b.Content as string)?.Contains(L.Text("REVIEW_IMPORT"))==true).ToArray();
-            int placeholders=window.GetVisualDescendants().OfType<Control>().Count(c=>c.Name=="RovunetFreeSource");
-            Check(PublicFeed.Presets.Select(p=>p.Key).SequenceEqual(keys)&&importActions.Length==keys.Length&&
-                importActions.All(b=>b.IsEnabled)&&placeholders==(expectFree?0:1),
-                (expectFree?"three-ready-public-sources-with-free-":"two-ready-public-sources-and-free-pending-")+language+"-"+theme+"-"+width);
-            if(expectFree){
-                importActions[2].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Settle(window);
-                Check(window.GetVisualDescendants().OfType<TextBlock>().Any(t=>t.Name=="PublicSourceIdentity"&&t.Text==PublicFeed.DisplayName(PublicFeed.Presets[2].Url))&&
-                    !window.GetVisualDescendants().OfType<TextBox>().Any(t=>t.Text==PublicFeed.Presets[2].Url),
-                    "free-source-in-app-review-without-address-"+language+"-"+theme+"-"+width);
-            }
+            var choices=window.GetVisualDescendants().OfType<Button>().ToList();
+            Check(PublicFeed.Presets.Select(p=>p.Key).SequenceEqual(new[]{"mahsa","anonymous"})&&
+                choices.Count(b=>b.IsEnabled&&b.Content as string==L.Text("REVIEW_IMPORT"))==2&&
+                choices.Any(b=>b.Name=="AetherWarp"&&b.IsEnabled)&&choices.Any(b=>b.Name=="TorConnect"&&b.IsEnabled)&&
+                !window.GetVisualDescendants().OfType<Control>().Any(c=>c.Name=="RovunetFreeSource"),
+                "separate-warp-tor-no-retired-source-"+language+"-"+theme+"-"+width);
             foreach(string source in new[]{PublicFeed.MahsaUrl,PublicFeed.LegacyMahsaUrl,PublicFeed.Presets.Single(p=>p.Key=="anonymous").Url,PublicFeed.PatternihaUrl}){
                 Invoke(window,"ShowSubscription",source,"");Settle(window);
                 Check(!window.GetVisualDescendants().OfType<TextBox>().Any(t=>t.IsEffectivelyVisible&&t.Text==source),"public-source-url-not-visible-"+PublicFeed.NameFor(source)+"-"+language+"-"+theme+"-"+width);
