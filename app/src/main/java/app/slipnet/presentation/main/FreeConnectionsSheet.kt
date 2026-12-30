@@ -1,14 +1,11 @@
 package app.slipnet.presentation.main
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -34,7 +31,6 @@ internal fun FreeConnectionsSheet(
     val context = LocalContext.current
     val warpAvailable = remember(context) { AetherWarp.available(context) }
     var showPublic by remember { mutableStateOf(false) }
-    var showRovunet by remember { mutableStateOf(false) }
     var provider by remember { mutableStateOf<PublicProviders.Provider?>(null) }
     ModalBottomSheet(onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -50,10 +46,6 @@ internal fun FreeConnectionsSheet(
             HorizontalDivider()
             Text(stringResource(R.string.alpha17_public_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.alpha17_public_consent), style = MaterialTheme.typography.bodySmall)
-            if (BuildConfig.ROVUNET_FREE_PREVIEW) OutlinedButton(
-                onClick = { showRovunet = true }, modifier = Modifier.fillMaxWidth().testTag("free-rovunet")) {
-                Text(stringResource(R.string.rovunet_free_title))
-            }
             OutlinedButton(onClick = { provider = PublicProviders.Provider.ANONYMOUS; showPublic = true }, modifier = Modifier.fillMaxWidth().testTag("free-anonymous")) { Text(stringResource(R.string.review02_anonymous)) }
             OutlinedButton(onClick = { provider = PublicProviders.Provider.MAHSA; showPublic = true }, modifier = Modifier.fillMaxWidth().testTag("free-mahsa")) { Text(stringResource(R.string.review02_mahsa)) }
             Button(onClick = { provider = null; showPublic = true }, modifier = Modifier.fillMaxWidth().testTag("public-source")) { Text(stringResource(R.string.alpha17_free_other)) }
@@ -61,139 +53,7 @@ internal fun FreeConnectionsSheet(
         }
     }
     // Keep the sheet window and its scroll position while the dialog takes focus.
-    if (showRovunet) RovunetFreeDialog(repository, onDismiss = { showRovunet = false }, onImported = onDismiss)
     if (showPublic) PublicSourceDialog(repository, provider = provider, onDismiss = { showPublic = false }, onImported = onDismiss)
-}
-
-@Composable
-private fun RovunetFreeDialog(repository: SubscriptionRepository, onDismiss: () -> Unit, onImported: () -> Unit) {
-    val name = stringResource(R.string.rovunet_free_title)
-    val saved by produceState<Boolean?>(null, repository) { value = repository.hasRovunetFreeCatalog() }
-    // Two ways in, matching how Mahsa / Anonymous behave for the quick path:
-    //  - quick: the catalog address compiled into this build, no typing
-    //  - manual: the user pastes the address and the pinned public key
-    val cachedUsage by produceState(emptyList<app.slipnet.data.subscription.FreeUsageReading>(), repository) {
-        value = repository.savedRovunetFreeUsage()
-    }
-    val quickAddress = app.slipnet.BuildConfig.ROVUNET_FREE_CATALOG_ADDRESS
-    val quickAvailable = quickAddress.isNotBlank()
-    var manual by remember { mutableStateOf(false) }
-    var address by remember { mutableStateOf("") }
-    var key by remember { mutableStateOf("") }
-    var consent by remember { mutableStateOf(false) }
-    var preview by remember { mutableStateOf<SubscriptionPreview?>(null) }
-    // Countries kept from this import; empty means every country.
-    var countries by remember { mutableStateOf(emptySet<String>()) }
-    var failure by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    var job by remember { mutableStateOf<Job?>(null) }
-    fun close() { job?.cancel(); onDismiss() }
-
-    val canStart = !busy && consent && saved != null && when {
-        saved == true -> true
-        manual -> address.isNotBlank() && key.isNotBlank()
-        // Quick path needs the compiled address; without it the button explains why.
-        else -> quickAvailable
-    }
-
-    AlertDialog(onDismissRequest = ::close,
-        title = { Text(if (saved == false) stringResource(R.string.rovunet_free_setup) else name) },
-        text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            val ready = preview
-            val readings = ready?.freeUsage ?: cachedUsage
-            val number = java.text.NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }
-            for (reading in readings) {
-                val remaining = number.format(reading.remainingBytes.toDouble() / (1L shl 30))
-                Text(stringResource(R.string.rovunet_free_quota_remaining, remaining, reading.sampledAt.toString()),
-                    style = MaterialTheme.typography.bodySmall)
-            }
-            if (ready == null) {
-                Text(stringResource(R.string.rovunet_free_setup_hint))
-                if (saved == false) {
-                    if (!manual) {
-                        // Quick fetch: one button, no fields.
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Button(enabled = !busy && quickAvailable && consent,
-                                modifier = Modifier.fillMaxWidth().testTag("rovunet-free-quick"),
-                                onClick = {
-                                    busy = true; failure = null
-                                    job = scope.launch {
-                                        try {
-                                            preview = repository.prepareRovunetFree(name, quickAddress, null).also {
-                                                countries = app.slipnet.domain.model.CountryFacets.parseFilter(it.source.countryFilter)
-                                            }
-                                        } catch (cancelled: CancellationException) { throw cancelled }
-                                        catch (error: Exception) { failure = error.message ?: "ROVUNET_FREE_UNAVAILABLE" }
-                                        finally { busy = false }
-                                    }
-                                }) { Text(stringResource(R.string.rovunet_free_quick)) }
-                            if (!quickAvailable) Text(stringResource(R.string.rovunet_free_quick_unset),
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        TextButton(onClick = { manual = true }, enabled = !busy,
-                            modifier = Modifier.testTag("rovunet-free-manual")) {
-                            Text(stringResource(R.string.rovunet_free_manual))
-                        }
-                    } else {
-                        OutlinedTextField(address, { address = it.take(2048) }, enabled = !busy,
-                            label = { Text(stringResource(R.string.rovunet_free_catalog_address)) },
-                            modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(key, { key = it.take(256) }, enabled = !busy,
-                            label = { Text(stringResource(R.string.rovunet_free_catalog_key)) },
-                            modifier = Modifier.fillMaxWidth())
-                        if (quickAvailable) TextButton(onClick = { manual = false }, enabled = !busy) {
-                            Text(stringResource(R.string.rovunet_free_quick))
-                        }
-                    }
-                }
-                Row {
-                    Checkbox(consent, { consent = it }, enabled = !busy)
-                    Text(stringResource(R.string.alpha17_public_ack))
-                }
-            } else {
-                Text(stringResource(R.string.alpha17_public_summary, keptCount(ready, countries), ready.unsupported, ready.duplicates))
-                val facets = remember(ready) {
-                    app.slipnet.domain.model.CountryFacets.facets(ready.profiles.map { it.second }) { null }
-                }
-                if (facets.any { it.code != app.slipnet.domain.model.CountryFacets.UNKNOWN }) {
-                    CountryMultiChips(
-                        facets = facets,
-                        selected = countries,
-                        onToggle = { code ->
-                            countries = if (code in countries) countries - code else countries + code
-                        },
-                        onAll = { countries = emptySet() }
-                    )
-                    Text(stringResource(R.string.probe_import_filter_hint), style = MaterialTheme.typography.bodySmall)
-                }
-                PublicImportDetails(ready)
-                Text(stringResource(R.string.alpha17_public_refresh_warning), style = MaterialTheme.typography.bodySmall)
-            }
-            failure?.let { Text(freeFailureText(it), color = MaterialTheme.colorScheme.error) }
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        } },
-        confirmButton = { TextButton(
-            enabled = canStart && (preview == null || preview?.profiles?.isNotEmpty() == true || preview?.canApplyEmptyFree == true),
-            onClick = {
-                busy = true
-                failure = null
-                job = scope.launch {
-                    try {
-                        val ready = preview
-                        if (ready == null) preview = repository.prepareRovunetFree(name,
-                            if (manual || saved == true) address.takeIf { manual && saved == false } else quickAddress,
-                            key.takeIf { manual && saved == false }).also {
-                                countries = app.slipnet.domain.model.CountryFacets.parseFilter(it.source.countryFilter)
-                            }
-                        else { repository.apply(withCountries(ready, countries).copy(reviewedUnsupported = true)); onImported() }
-                    } catch (cancelled: CancellationException) { throw cancelled }
-                    catch (error: Exception) { failure = error.message ?: "ROVUNET_FREE_UNAVAILABLE" }
-                    finally { busy = false }
-                }
-            }) { Text(stringResource(if (preview == null) R.string.subscription_preview else R.string.alpha17_public_import)) }
-        },
-        dismissButton = { TextButton(onClick = ::close) { Text(stringResource(android.R.string.cancel)) } })
 }
 
 /** How many of the preview's profiles survive the country choice. */
@@ -208,17 +68,6 @@ private fun keptCount(item: SubscriptionPreview, countries: Set<String>): Int =
  */
 private fun withCountries(item: SubscriptionPreview, countries: Set<String>): SubscriptionPreview =
     item.copy(source = item.source.copy(countryFilter = countries.sorted().joinToString(",")))
-
-/** Maps Free v2 failure codes to a sentence the user can act on. */@Composable
-private fun freeFailureText(code: String): String = stringResource(when (code) {
-    "ROVUNET_FREE_UNVERIFIED" -> R.string.rovunet_free_unverified
-    "ROVUNET_FREE_EXPIRED" -> R.string.rovunet_free_expired
-    "ROVUNET_FREE_UNAVAILABLE" -> R.string.rovunet_free_unavailable
-    "SOURCE_CHANGED" -> R.string.subscription_source_changed
-    "DISCONNECT_TO_UPDATE" -> R.string.subscription_disconnect
-    "HTTPS_REQUIRED" -> R.string.subscription_https_required
-    else -> R.string.subscription_failed
-})
 
 @Composable
 internal fun PublicSourceDialog(repository: SubscriptionRepository, provider: PublicProviders.Provider? = null,

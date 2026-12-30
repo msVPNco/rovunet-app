@@ -222,13 +222,7 @@ class SubscriptionRepository @Inject constructor(
 
     internal suspend fun prepareOnTransport(name: String, address: String, existingId: String?, auto: Boolean,
         selectedTransport: OkHttpClient? = null): SubscriptionPreview = withContext(Dispatchers.IO) {
-        if (existingId == RovunetFreeCatalog.sourceId) {
-            require(app.slipnet.BuildConfig.ROVUNET_FREE_PREVIEW) { "SOURCE_CHANGED" }
-            val saved = db.subscriptionDao().get(existingId) ?: error("SOURCE_CHANGED")
-            require(sourceUrl(saved) == address) { "SOURCE_CHANGED" }
-            return@withContext prepareRovunetFree(name, null, null, selectedTransport)
-        }
-        require(app.slipnet.BuildConfig.ROVUNET_FREE_PREVIEW || !PublicProviders.isRetiredRovunet(address)) { "SOURCE_CHANGED" }
+        require(existingId != RovunetFreeCatalog.sourceId && !PublicProviders.isRetiredRovunet(address)) { "SOURCE_CHANGED" }
         val route = downloadRoute()
         val transport = selectedTransport ?: downloadTransport()
         val preview = prepareUsing(name, address, existingId, auto) { target, limit ->
@@ -281,7 +275,7 @@ class SubscriptionRepository @Inject constructor(
     }
 
     suspend fun preparePublic(name: String, address: String, updateExisting: Boolean = false): SubscriptionPreview = withContext(Dispatchers.IO) {
-        require(app.slipnet.BuildConfig.ROVUNET_FREE_PREVIEW || !PublicProviders.isRetiredRovunet(address)) { "SOURCE_CHANGED" }
+        require(!PublicProviders.isRetiredRovunet(address)) { "SOURCE_CHANGED" }
         val existing = findSource(address)
         require(existing?.id != RovunetFreeCatalog.sourceId) { "SOURCE_EXISTS" }
         require(existing == null || (updateExisting && PublicProviders.hidesAddress(existing.id, sourceUrl(existing)))) { "SOURCE_EXISTS" }
@@ -299,25 +293,6 @@ class SubscriptionRepository @Inject constructor(
     }
 
     internal suspend fun hasRovunetFreeCatalog(): Boolean = db.subscriptionDao().get(RovunetFreeCatalog.sourceId) != null
-
-    internal suspend fun savedRovunetFreeUsage(): List<FreeUsageReading> = withContext(Dispatchers.IO) {
-        val id = RovunetFreeCatalog.sourceId
-        val row = db.subscriptionDao().get(id) ?: return@withContext emptyList()
-        runCatching { RovunetFreeCatalog.State.decode(DeviceSecrets.open(row.signedTrustState, "rovunet-free:$id")).usage }
-            .getOrDefault(emptyList())
-    }
-
-    internal suspend fun prepareRovunetFree(name: String, address: String?, key: String?,
-        selectedTransport: OkHttpClient? = null): SubscriptionPreview = withContext(Dispatchers.IO) {
-        val route = downloadRoute()
-        val transport = selectedTransport ?: downloadTransport()
-        prepareRovunetFreeUsing(name, address, key) { target, limit ->
-            require(downloadRoute() == route) { "DISCONNECT_TO_UPDATE" }
-            val result = fetchDocument(target, limit, false, transport, exactUrl = true).text
-            require(downloadRoute() == route) { "DISCONNECT_TO_UPDATE" }
-            result
-        }
-    }
 
     /**
      * Free v2 flow from free/v2/CONTRACT.md:
@@ -640,7 +615,7 @@ class SubscriptionRepository @Inject constructor(
         }
     }
     suspend fun refresh(id: String) {
-        if (!app.slipnet.BuildConfig.ROVUNET_FREE_PREVIEW && id == RovunetFreeCatalog.sourceId) return
+        if (id == RovunetFreeCatalog.sourceId) return
         val row = db.subscriptionDao().get(id) ?: return
         try {
             val preview = prepare(row.name, sourceUrl(row), row.id, row.autoUpdate)
@@ -670,7 +645,6 @@ class SubscriptionRepository @Inject constructor(
     }
 
     private suspend fun retireOfficialFree() = withContext(Dispatchers.IO) {
-        if (app.slipnet.BuildConfig.ROVUNET_FREE_PREVIEW) return@withContext
         val id = RovunetFreeCatalog.sourceId
         mutex.withLock {
             app.slipnet.service.TunnelOperations.mutex.withLock retirement@{

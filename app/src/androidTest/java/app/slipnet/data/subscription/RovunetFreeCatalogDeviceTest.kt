@@ -2,6 +2,7 @@ package app.slipnet.data.subscription
 
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
+import app.slipnet.data.local.DeviceSecrets
 import app.slipnet.data.local.database.SlipNetDatabase
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -144,6 +145,45 @@ class RovunetFreeCatalogDeviceTest {
             repo.apply(retirement)
             assertEquals("[]", requireNotNull(db.subscriptionDao().get(sourceId)).membersJson)
             assertEquals(null, db.profileDao().getProfileById(profileId))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test fun automaticRefreshRetiresSavedOfficialFreeWithoutTouchingOtherSubscriptions() = runBlocking<Unit> {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, SlipNetDatabase::class.java).build()
+        try {
+            val repo = StatusReviewHarness.repository(context, db)
+            val documents = fixture(1, mapOf(1 to profile1))
+            val retired = repo.prepareRovunetFreeUsing("Rovunet Free", source, publicKey) { address, _ ->
+                documents.getValue(address)
+            }
+            repo.apply(retired)
+            val retiredId = retired.source.id
+            val oldProfiles = db.profileDao().subscriptionProfiles(listOf(retiredId))
+            assertEquals(1, oldProfiles.size)
+            val legacyId = "legacy-free-alias"
+            val legacyAddress = PublicProviders.legacyRovunetFreeAddress
+            db.subscriptionDao().put(SubscriptionEntity(legacyId, "Legacy Free",
+                DeviceSecrets.seal(legacyAddress, "subscription:$legacyId"), autoUpdate = true))
+
+            val regular = repo.prepareDocument("Private", "https://example.invalid/subscription", null, false, profile2)
+            repo.apply(regular)
+            val privateId = regular.source.id
+            val privateSource = requireNotNull(db.subscriptionDao().get(privateId))
+            val privateProfiles = db.profileDao().subscriptionProfiles(listOf(privateId))
+            assertEquals(1, privateProfiles.size)
+
+            assertEquals("SOURCE_CHANGED", runCatching { repo.preparePublic("Free", legacyAddress) }.exceptionOrNull()?.message)
+            assertEquals("SOURCE_CHANGED", runCatching { repo.prepare("Free", source, retiredId) }.exceptionOrNull()?.message)
+            repeat(2) { repo.refreshAutomatic() }
+
+            assertNull(db.subscriptionDao().get(retiredId))
+            assertNull(db.subscriptionDao().get(legacyId))
+            assertTrue(db.profileDao().subscriptionProfiles(listOf(retiredId, "$retiredId:retained")).isEmpty())
+            assertEquals(privateSource, db.subscriptionDao().get(privateId))
+            assertEquals(privateProfiles, db.profileDao().subscriptionProfiles(listOf(privateId)))
         } finally {
             db.close()
         }
