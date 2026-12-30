@@ -460,6 +460,7 @@
   "MAC_UDP_UNCONFIRMED": "Handshake tidak terkonfirmasi",
   "MAC_UDP_AUTH_FAILED": "Autentikasi ditolak",
   "MAC_UDP_TLS_FAILED": "Sertifikat ditolak",
+  "MAC_WARP_TLS_FAILED": "WARP: Sertifikat ditolak",
   "MAC_SLIP_COMPANION_INVALID": "Respons sertifikat dari sumber ini tidak valid. Sertifikat tersimpan dipertahankan.",
   "MAC_SLIP_BINDING_CONFLICT": "Sertifikat ini milik akun atau profil lain.",
   "MAC_SLIP_STATUS_REQUIRED": "Identitas akun tidak dapat diverifikasi. Sertifikat tersimpan dipertahankan. Coba perbarui sumber ini.",

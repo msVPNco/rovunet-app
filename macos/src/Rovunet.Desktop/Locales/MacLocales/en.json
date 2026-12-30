@@ -460,6 +460,7 @@
   "MAC_UDP_UNCONFIRMED": "Handshake not confirmed",
   "MAC_UDP_AUTH_FAILED": "Authentication rejected",
   "MAC_UDP_TLS_FAILED": "Certificate rejected",
+  "MAC_WARP_TLS_FAILED": "WARP gateway certificate verification failed. No connection established.",
   "MAC_SLIP_COMPANION_INVALID": "The certificate response from this source is invalid. The saved certificate was kept.",
   "MAC_SLIP_BINDING_CONFLICT": "This certificate belongs to a different account or profile.",
   "MAC_SLIP_STATUS_REQUIRED": "Account identity could not be verified. The saved certificate was kept. Try updating this source.",

@@ -460,6 +460,7 @@
   "MAC_UDP_UNCONFIRMED": "握手未确认",
   "MAC_UDP_AUTH_FAILED": "身份验证被拒绝",
   "MAC_UDP_TLS_FAILED": "证书被拒绝",
+  "MAC_WARP_TLS_FAILED": "WARP: 证书被拒绝",
   "MAC_SLIP_COMPANION_INVALID": "证书响应无效。已保留保存的证书。",
   "MAC_SLIP_BINDING_CONFLICT": "此证书属于其他账户或配置。",
   "MAC_SLIP_STATUS_REQUIRED": "无法验证账户身份。请更新来源；已保留证书。",

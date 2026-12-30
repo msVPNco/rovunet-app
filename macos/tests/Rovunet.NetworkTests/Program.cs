@@ -8,11 +8,36 @@ using System.Text;
 using System.Text.Json;
 using Rovunet.Core;
 using Rovunet.Platform;
+using Aether=Rovunet.Agent.Aether;
 using Runtime=Rovunet.Agent.Runtime;
 
 EnginePaths.Root=Path.GetFullPath(args[0]);string output=Path.GetFullPath(args[1]);Directory.CreateDirectory(output);
 int checks=0,failures=0;var rows=new List<object>();
 void Check(bool passed,string name){checks++;if(!passed){failures++;Console.WriteLine("FAIL "+name);}rows.Add(new{name,passed});}
+if(File.Exists(Path.Combine(EnginePaths.Root,"aether"))){
+    foreach(bool h3 in new[]{false,true}){
+        var info=Aether.Command(output,"DE",h3);
+        Check(info.ArgumentList.Contains(h3?"--h3":"--h2")&&info.ArgumentList.Contains("--tls-verify")&&
+            info.Environment["AETHER_TLS_VERIFY"]=="1"&&!info.Environment.ContainsKey("AETHER_INSECURE")&&
+            info.ArgumentList.Contains("127.0.0.1:0")&&info.ArgumentList.Last()=="DE","warp-secure-loopback-"+(h3?"h3":"h2"));
+    }
+}
+var attempts=new List<bool>();
+int result=await Aether.WithRetry(h3=>{
+    attempts.Add(h3);
+    return h3?Task.FromResult(12345):Task.FromException<int>(new SafeError("MAC_WARP_TLS_FAILED"));
+},CancellationToken.None);
+Check(result==12345&&attempts is [false,true],"warp-retry-on-pin-failure-only");
+foreach(string code in new[]{"MAC_WARP_TLS_FAILED","CORE_START_FAILED"}){
+    attempts.Clear();
+    try{await Aether.WithRetry(h3=>{attempts.Add(h3);throw new SafeError(code);},CancellationToken.None);Check(false,"warp-must-not-connect");}
+    catch(SafeError e){Check(e.Code==code&&attempts.Count==(code=="CORE_START_FAILED"?1:2),"warp-bounded-"+code);}
+}
+using(var cancel=new CancellationTokenSource()){
+    attempts.Clear();
+    try{await Aether.WithRetry(h3=>{attempts.Add(h3);cancel.Cancel();throw new SafeError("MAC_WARP_TLS_FAILED");},cancel.Token);Check(false,"warp-must-cancel");}
+    catch(OperationCanceledException){Check(attempts is [false],"warp-cancel-prevents-retry");}
+}
 Check(!await Runtime.CheckPayload(new ByteArrayContent([]),CancellationToken.None),"empty-200-is-not-traffic");
 Check(!HttpsProbeBody.ExpectedNoContent(new Uri("https://example.invalid/"),HttpStatusCode.NoContent),"unexpected-204-rejected");
 Check(HttpsProbeBody.ExpectedNoContent(new Uri("https://example.invalid/generate_204"),HttpStatusCode.NoContent),"expected-204-allowed");

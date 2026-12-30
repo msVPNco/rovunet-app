@@ -460,6 +460,7 @@
   "MAC_UDP_UNCONFIRMED": "El sıkışma doğrulanmadı",
   "MAC_UDP_AUTH_FAILED": "Kimlik doğrulama reddedildi",
   "MAC_UDP_TLS_FAILED": "Sertifika reddedildi",
+  "MAC_WARP_TLS_FAILED": "WARP: Sertifika reddedildi",
   "MAC_SLIP_COMPANION_INVALID": "Bu kaynaktan gelen sertifika yanıtı geçersiz. Kayıtlı sertifika korundu.",
   "MAC_SLIP_BINDING_CONFLICT": "Bu sertifika farklı bir hesaba veya profile ait.",
   "MAC_SLIP_STATUS_REQUIRED": "Hesap kimliği doğrulanamadı. Kayıtlı sertifika korundu. Bu kaynağı güncellemeyi deneyin.",

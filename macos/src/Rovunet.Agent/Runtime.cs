@@ -56,10 +56,22 @@ public sealed class Runtime(bool probeOnly = false) : IDisposable
                 sessionDirectory=Path.Combine(PrivateStore.Root,"warp-session-"+Guid.NewGuid().ToString("N"));
                 if(!OperatingSystem.IsMacOS())throw new SafeError("MACOS_REQUIRED");
                 Directory.CreateDirectory(sessionDirectory,UnixFileMode.UserRead|UnixFileMode.UserWrite|UnixFileMode.UserExecute);
-                transport=Aether.Start(sessionDirectory,warpCountry);
-                job.Assign(transport);
-                StageChanged?.Invoke(new(){State="engine-started"});
-                helperPort=await Aether.Listen(transport,ct);
+                var startup=Stopwatch.StartNew();
+                helperPort=await Aether.WithRetry(async h3=>{
+                    if(transport!=null){
+                        EngineProcess.Terminate(transport);
+                        if(!transport.WaitForExit(2000))throw new SafeError("CORE_START_FAILED");
+                        transport.Dispose();transport=null;
+                    }
+                    ct.ThrowIfCancellationRequested();
+                    var remaining=TimeSpan.FromSeconds(60)-startup.Elapsed;
+                    if(remaining<=TimeSpan.Zero)throw new SafeError("PROBE_FAILED");
+                    transport=Aether.Start(sessionDirectory,warpCountry,h3);
+                    job.Assign(transport);
+                    if(!h3)StageChanged?.Invoke(new(){State="engine-started"});
+                    return await Aether.Listen(transport,remaining,ct);
+                },ct);
+                if(transport==null)throw new SafeError("CORE_START_FAILED");
                 transport.EnableRaisingEvents=true;
                 transport.Exited+=OnCoreExit;
             }

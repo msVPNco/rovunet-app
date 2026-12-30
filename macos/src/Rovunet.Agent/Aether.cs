@@ -7,12 +7,12 @@ namespace Rovunet.Agent;
 
 internal static class Aether
 {
-    internal static Process Start(string dir,string country)
+    internal static ProcessStartInfo Command(string dir,string country,bool h3)
     {
         var info=new ProcessStartInfo(EnginePaths.Require("aether")){
             WorkingDirectory=dir,UseShellExecute=false,RedirectStandardInput=true,
             RedirectStandardOutput=true,RedirectStandardError=true,
-            ArgumentList={"--masque","--h2","--turbo","-4","--tls-verify",
+            ArgumentList={"--masque",h3?"--h3":"--h2","--turbo","-4","--tls-verify",
                 "--bind","127.0.0.1:0","--log-level","info",
                 "--config",Path.Combine(dir,"aether.toml"),"--masque-config",Path.Combine(dir,"masque.toml")}
         };
@@ -21,21 +21,40 @@ internal static class Aether
             info.ArgumentList.Add("--exit-loc");
             info.ArgumentList.Add(country);
         }
+        info.Environment.Clear();
+        info.Environment["PATH"]="/usr/bin:/bin";
         info.Environment["AETHER_TLS_VERIFY"]="1";
         info.Environment["HOME"]=dir;
-        return EngineProcess.Start(info)??throw new SafeError("CORE_START_FAILED");
+        return info;
     }
 
-    internal static async Task<int> Listen(Process child,CancellationToken ct)
+    internal static Process Start(string dir,string country,bool h3) =>
+        EngineProcess.Start(Command(dir,country,h3),isolated:true)??throw new SafeError("CORE_START_FAILED");
+
+    internal static async Task<int> WithRetry(Func<bool,Task<int>> attempt,CancellationToken ct)
+    {
+        try{return await attempt(false);}
+        catch(SafeError e) when(e.Code=="MAC_WARP_TLS_FAILED"){
+            ct.ThrowIfCancellationRequested();
+            // The alternate transport has the same gateway pins and HTTPS checks.
+            try{return await attempt(true);}
+            catch(SafeError fallback) when(fallback.Code=="PROBE_FAILED"){
+                ct.ThrowIfCancellationRequested();
+                throw new SafeError("MAC_WARP_TLS_FAILED");
+            }
+        }
+    }
+
+    internal static async Task<int> Listen(Process child,TimeSpan remaining,CancellationToken ct)
     {
         var port=new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
-        int rejected=0;
+
         async Task Read(StreamReader reader){
             try{
                 while(await reader.ReadLineAsync() is {} line){
                     if(port.Task.IsCompleted)continue;
                     if(line.Contains("tls pin:",StringComparison.Ordinal)&&line.Contains("none of the keys",StringComparison.Ordinal))
-                        Interlocked.Exchange(ref rejected,1);
+                        port.TrySetException(new SafeError("MAC_WARP_TLS_FAILED"));
                     var n=WarpEvidence.Listener(line);
                     if(n!=0)port.TrySetResult(n);
                 }
@@ -43,8 +62,9 @@ internal static class Aether
         }
         var drained=Task.WhenAll(Read(child.StandardOutput),Read(child.StandardError));
         Task ready;
-        try{ready=await Task.WhenAny(port.Task,drained).WaitAsync(TimeSpan.FromSeconds(60),ct);}
-        catch(TimeoutException){throw new SafeError(rejected==1?"MAC_UDP_TLS_FAILED":"PROBE_FAILED");}
+        try{ready=await Task.WhenAny(port.Task,drained).WaitAsync(remaining,ct);}
+        catch(TimeoutException){throw new SafeError("PROBE_FAILED");}
+        if(port.Task.IsFaulted)return await port.Task;
         if(ready!=port.Task||child.HasExited)throw new SafeError("CORE_START_FAILED");
         return await port.Task;
     }

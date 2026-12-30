@@ -460,6 +460,7 @@
   "MAC_UDP_UNCONFIRMED": "دست‌دهی تأیید نشد",
   "MAC_UDP_AUTH_FAILED": "احراز هویت رد شد",
   "MAC_UDP_TLS_FAILED": "گواهی رد شد",
+  "MAC_WARP_TLS_FAILED": "گواهی دروازهٔ WARP تأیید نشد. اتصال برقرار نشد.",
   "MAC_SLIP_COMPANION_INVALID": "پاسخ گواهی این منبع معتبر نیست. گواهی ذخیره‌شده حفظ شد.",
   "MAC_SLIP_BINDING_CONFLICT": "این گواهی متعلق به حساب یا کانفیگ دیگری است.",
   "MAC_SLIP_STATUS_REQUIRED": "هویت حساب تأیید نشد. گواهی قبلی حفظ شد؛ منبع را به‌روز کنید.",

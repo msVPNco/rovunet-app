@@ -460,6 +460,7 @@
   "MAC_UDP_UNCONFIRMED": "Chưa xác nhận bắt tay",
   "MAC_UDP_AUTH_FAILED": "Xác thực bị từ chối",
   "MAC_UDP_TLS_FAILED": "Chứng chỉ bị từ chối",
+  "MAC_WARP_TLS_FAILED": "WARP: Chứng chỉ bị từ chối",
   "MAC_SLIP_COMPANION_INVALID": "Phản hồi chứng chỉ từ nguồn này không hợp lệ. Chứng chỉ đã lưu được giữ.",
   "MAC_SLIP_BINDING_CONFLICT": "Chứng chỉ này thuộc về tài khoản hoặc hồ sơ khác.",
   "MAC_SLIP_STATUS_REQUIRED": "Không thể xác minh danh tính tài khoản. Chứng chỉ đã lưu được giữ. Hãy thử cập nhật nguồn này.",

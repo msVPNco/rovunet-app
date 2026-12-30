@@ -31,7 +31,7 @@ public static class EnginePaths
 public static class EngineProcess
 {
     [DllImport("libc")] static extern int kill(int pid,int signal);
-    public static Process? Start(ProcessStartInfo original)
+    public static Process? Start(ProcessStartInfo original,bool isolated=false)
     {
         if(!OperatingSystem.IsMacOS())return Process.Start(original); // Explicit Windows development fixtures only.
         var wrapped=new ProcessStartInfo(EnginePaths.Require("rovunet-supervisor")) {
@@ -42,6 +42,7 @@ public static class EngineProcess
         wrapped.ArgumentList.Add(original.FileName);
         if(original.Arguments.Length>0){if(original.Arguments!="run -c stdin:")throw new SafeError("INVALID_MESSAGE");foreach(string a in new[]{"run","-c","stdin:"})wrapped.ArgumentList.Add(a);}
         foreach(string a in original.ArgumentList)wrapped.ArgumentList.Add(a);
+        if(isolated)wrapped.Environment.Clear();
         foreach(var e in original.Environment)wrapped.Environment[e.Key]=e.Value;
         return Process.Start(wrapped);
     }

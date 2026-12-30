@@ -460,6 +460,7 @@
   "MAC_UDP_UNCONFIRMED": "لم تُؤكَّد المصافحة",
   "MAC_UDP_AUTH_FAILED": "رُفضت المصادقة",
   "MAC_UDP_TLS_FAILED": "رُفضت الشهادة",
+  "MAC_WARP_TLS_FAILED": "WARP: رُفضت الشهادة",
   "MAC_SLIP_COMPANION_INVALID": "استجابة الشهادة من هذا المصدر غير صالحة. وتم الاحتفاظ بالشهادة المحفوظة.",
   "MAC_SLIP_BINDING_CONFLICT": "تنتمي هذه الشهادة إلى حساب أو ملف شخصي مختلف.",
   "MAC_SLIP_STATUS_REQUIRED": "تعذّر التحقق من هوية الحساب. وتم الاحتفاظ بالشهادة المحفوظة. جرّب تحديث هذا المصدر.",

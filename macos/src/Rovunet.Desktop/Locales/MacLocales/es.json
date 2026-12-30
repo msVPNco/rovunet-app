@@ -460,6 +460,7 @@
   "MAC_UDP_UNCONFIRMED": "Handshake no confirmado",
   "MAC_UDP_AUTH_FAILED": "Autenticación rechazada",
   "MAC_UDP_TLS_FAILED": "Certificado rechazado",
+  "MAC_WARP_TLS_FAILED": "WARP: Certificado rechazado",
   "MAC_SLIP_COMPANION_INVALID": "La respuesta de certificado de esta fuente no es válida. Se conservó el certificado guardado.",
   "MAC_SLIP_BINDING_CONFLICT": "Este certificado pertenece a otra cuenta o perfil.",
   "MAC_SLIP_STATUS_REQUIRED": "No se pudo verificar la identidad de la cuenta. Se conservó el certificado guardado. Prueba a actualizar esta fuente.",

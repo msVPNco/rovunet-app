@@ -460,6 +460,7 @@
   "MAC_UDP_UNCONFIRMED": "Poignée de main non confirmée",
   "MAC_UDP_AUTH_FAILED": "Authentification rejetée",
   "MAC_UDP_TLS_FAILED": "Certificat rejeté",
+  "MAC_WARP_TLS_FAILED": "WARP: Certificat rejeté",
   "MAC_SLIP_COMPANION_INVALID": "La réponse de certificat de cette source est invalide. Le certificat enregistré a été conservé.",
   "MAC_SLIP_BINDING_CONFLICT": "Ce certificat appartient à un autre compte ou profil.",
   "MAC_SLIP_STATUS_REQUIRED": "L'identité du compte n'a pas pu être vérifiée. Le certificat enregistré a été conservé. Essayez de mettre à jour cette source.",
