@@ -51,7 +51,7 @@ internal static class Aether
     {
         if(line.Length>512)return null;
         var m=System.Text.RegularExpressions.Regex.Match(line,
-            @"^\[[^\]]+ INFO +aether::modes::masque\] \[\+\] \[masque\] MASQUE transport: HTTP/[23](?: \(QUIC\))? to ((?:[0-9]{1,3}\.){3}[0-9]{1,3}):([0-9]{1,5})(?: |$)");
+            @"^\[[^\]]+ INFO +aether::modes::masque\] \[\+\] \[masque\] MASQUE transport: HTTP/(?:2(?: \(TCP\))?|3(?: \(QUIC\))?) to ((?:[0-9]{1,3}\.){3}[0-9]{1,3}):([0-9]{1,5})(?: |$)");
         if(!m.Success||!ushort.TryParse(m.Groups[2].Value,out var port)||port==0||
             !IPAddress.TryParse(m.Groups[1].Value,out var address)||address.ToString()!=m.Groups[1].Value)return null;
         var b=address.GetAddressBytes();
@@ -60,16 +60,21 @@ internal static class Aether
         return address;
     }
 
-    internal static async Task<int> Listen(Process child,TimeSpan remaining,CancellationToken ct,Action<IPAddress> onGateway)
+    internal static async Task<int> Listen(Process child,TimeSpan remaining,CancellationToken ct,Action<IPAddress> onGateway,bool finalTransport)
     {
         var port=new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        int rejected=0;
         async Task Read(StreamReader reader){
             try{
                 while(await reader.ReadLineAsync() is {} line){
                     if(port.Task.IsCompleted)continue;
-                    if(line.Contains("tls pin:",StringComparison.Ordinal)&&line.Contains("none of the keys",StringComparison.Ordinal))
-                        port.TrySetException(new SafeError("MAC_WARP_TLS_FAILED"));
+                    if(line.Contains("tls pin:",StringComparison.Ordinal)&&line.Contains("none of the keys",StringComparison.Ordinal)){
+                        // Aether probes several peers. A failed pin rejects that peer, not
+                        // every candidate. Allow its native verified fallback on H3.
+                        Interlocked.Exchange(ref rejected,1);
+                        if(!finalTransport)port.TrySetException(new SafeError("MAC_WARP_TLS_FAILED"));
+                    }
                     if(Gateway(line) is {} gateway)onGateway(gateway);
                     var n=WarpEvidence.Listener(line);
                     if(n!=0)port.TrySetResult(n);
@@ -79,9 +84,9 @@ internal static class Aether
         var drained=Task.WhenAll(Read(child.StandardOutput),Read(child.StandardError));
         Task ready;
         try{ready=await Task.WhenAny(port.Task,drained).WaitAsync(remaining,ct);}
-        catch(TimeoutException){throw new SafeError("MAC_WARP_GATEWAY");}
+        catch(TimeoutException){throw new SafeError(Volatile.Read(ref rejected)!=0?"MAC_WARP_TLS_FAILED":"MAC_WARP_GATEWAY");}
         if(port.Task.IsFaulted)return await port.Task;
-        if(ready!=port.Task||child.HasExited)throw new SafeError("CORE_START_FAILED");
+        if(ready!=port.Task||child.HasExited)throw new SafeError(Volatile.Read(ref rejected)!=0?"MAC_WARP_TLS_FAILED":"CORE_START_FAILED");
         return await port.Task;
     }
 

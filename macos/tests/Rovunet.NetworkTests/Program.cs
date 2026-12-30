@@ -27,6 +27,23 @@ Check(Aether.Gateway(gatewayLog)?.ToString()=="162.159.197.1","warp-selected-pee
 foreach(string invalid in new[]{"127.0.0.1","10.1.2.3","0.0.0.0","169.254.0.1","224.0.0.8","192.168.1.1","172.16.2.3","100.64.0.1","256.1.2.3"})
     Check(Aether.Gateway(gatewayLog.Replace("162.159.197.1",invalid))==null,"warp-reject-nonpublic-"+invalid);
 Check(Aether.Gateway(gatewayLog.Replace("MASQUE transport","candidate"))==null&&Aether.Gateway(gatewayLog.Replace(":500",":65536"))==null,"warp-no-candidate-or-invalid-port");
+Check(Aether.Gateway(gatewayLog.Replace("3 (QUIC)","2 (TCP)"))?.ToString()=="162.159.197.1","warp-native-h2-tcp");
+Check(Aether.Gateway(gatewayLog.Replace("3 (QUIC)","3 (TCP)"))==null,"warp-wrong-transport");
+if(OperatingSystem.IsMacOS()){
+    foreach(var (final,success) in new[]{(false,true),(true,false),(true,true)}){
+        string events="tls pin: the gateway's key is none of the keys aether pins";
+        if(success)events+="\n"+gatewayLog+"\n[time INFO  aether::socks] [+] socks5 server listening on 127.0.0.1:12345";
+        using var mock=Process.Start(new ProcessStartInfo("/bin/sh"){RedirectStandardOutput=true,RedirectStandardError=true,UseShellExecute=false,
+            ArgumentList={"-c","echo \"$1\"; read answer","mock",events},RedirectStandardInput=true})!;
+        if(!success)mock.StandardInput.Close();
+        IPAddress? selected=null;
+        try{
+            int listener=await Aether.Listen(mock,TimeSpan.FromSeconds(2),CancellationToken.None,ip=>selected=ip,final);
+            Check(final&&success&&listener==12345&&selected?.ToString()=="162.159.197.1","warp-recovered-probe");
+        }catch(SafeError e){Check(!(final&&success)&&e.Code=="MAC_WARP_TLS_FAILED","warp-pin-no-ready-"+final);}
+        finally{mock.StandardInput.Close();await mock.WaitForExitAsync();}
+    }
+}
 var attempts=new List<bool>();
 int result=await Aether.WithRetry(h3=>{
     attempts.Add(h3);

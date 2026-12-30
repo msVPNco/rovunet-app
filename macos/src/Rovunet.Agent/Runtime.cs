@@ -72,7 +72,7 @@ public sealed class Runtime(bool probeOnly = false) : IDisposable
                     job.Assign(transport);
                     StageChanged?.Invoke(new(){State="engine-started",ProbeStage=h3?"warp-h3":"warp-h2"});
                     IPAddress? endpoint=null;
-                    int port=await Aether.Listen(transport,remaining,ct,ip=>endpoint=ip);
+                    int port=await Aether.Listen(transport,remaining,ct,ip=>endpoint=ip,finalTransport:h3);
                     warpPeer=endpoint;
                     return port;
                 },ct);
