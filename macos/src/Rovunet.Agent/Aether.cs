@@ -45,7 +45,22 @@ internal static class Aether
         }
     }
 
-    internal static async Task<int> Listen(Process child,TimeSpan remaining,CancellationToken ct)
+    // Read only the transport selected by the verified executable. Probe
+    // candidates and the local SOCKS listener are not gateway addresses.
+    internal static IPAddress? Gateway(string line)
+    {
+        if(line.Length>512)return null;
+        var m=System.Text.RegularExpressions.Regex.Match(line,
+            @"^\[[^\]]+ INFO +aether::modes::masque\] \[\+\] \[masque\] MASQUE transport: HTTP/[23](?: \(QUIC\))? to ((?:[0-9]{1,3}\.){3}[0-9]{1,3}):([0-9]{1,5})(?: |$)");
+        if(!m.Success||!ushort.TryParse(m.Groups[2].Value,out var port)||port==0||
+            !IPAddress.TryParse(m.Groups[1].Value,out var address)||address.ToString()!=m.Groups[1].Value)return null;
+        var b=address.GetAddressBytes();
+        if(b[0] is 0 or 10 or 127 or >=224 || b[0]==169&&b[1]==254 || b[0]==192&&b[1]==168 ||
+            b[0]==172&&b[1] is >=16 and <=31 || b[0]==100&&b[1] is >=64 and <=127)return null;
+        return address;
+    }
+
+    internal static async Task<int> Listen(Process child,TimeSpan remaining,CancellationToken ct,Action<IPAddress> onGateway)
     {
         var port=new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -55,6 +70,7 @@ internal static class Aether
                     if(port.Task.IsCompleted)continue;
                     if(line.Contains("tls pin:",StringComparison.Ordinal)&&line.Contains("none of the keys",StringComparison.Ordinal))
                         port.TrySetException(new SafeError("MAC_WARP_TLS_FAILED"));
+                    if(Gateway(line) is {} gateway)onGateway(gateway);
                     var n=WarpEvidence.Listener(line);
                     if(n!=0)port.TrySetResult(n);
                 }
@@ -69,15 +85,26 @@ internal static class Aether
         return await port.Task;
     }
 
-    internal static async Task Verify(int localPort,string country,CancellationToken ct)
+    internal static async Task Verify(int localPort,string country,CancellationToken ct,string? device=null)
     {
-        // Require an authenticated Cloudflare trace through the final proxy.
-        using var client=new HttpClient(new SocketsHttpHandler{
-            UseProxy=true,Proxy=new WebProxy($"http://127.0.0.1:{localPort}"),
-            AllowAutoRedirect=false
-        }){Timeout=TimeSpan.FromSeconds(20),MaxResponseContentBufferSize=16384};
-        using var response=await client.GetAsync("https://www.cloudflare.com/cdn-cgi/trace",ct);
-        if(!WarpEvidence.IsWarp(response.StatusCode,await response.Content.ReadAsStringAsync(ct),country))
-            throw new SafeError("PROBE_FAILED");
+        // Retry transient transport failures once, never a rejected trace,
+        // TLS error or country mismatch. Never retry TUN via a direct socket.
+        for(int attempt=0;;attempt++){
+            ct.ThrowIfCancellationRequested();
+            try{
+                using var client=new HttpClient(MacTunHttp.Handler(localPort,device!=null,device,TimeSpan.FromSeconds(8))){
+                    Timeout=TimeSpan.FromSeconds(10),MaxResponseContentBufferSize=16384};
+                using var response=await client.GetAsync("https://www.cloudflare.com/cdn-cgi/trace",ct);
+                if(!WarpEvidence.IsWarp(response.StatusCode,await response.Content.ReadAsStringAsync(ct),country))
+                    throw new SafeError("PROBE_FAILED");
+                return;
+            }catch(HttpRequestException e){
+                if(attempt!=0||e.HttpRequestError is not (HttpRequestError.ConnectionError or HttpRequestError.ResponseEnded))
+                    throw new SafeError("PROBE_FAILED");
+            }catch(OperationCanceledException) when(!ct.IsCancellationRequested){
+                if(attempt!=0)throw new SafeError("PROBE_FAILED");
+            }
+            await Task.Delay(350,ct);
+        }
     }
 }

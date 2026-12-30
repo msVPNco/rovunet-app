@@ -1,10 +1,10 @@
 # Rovunet for macOS · 0.2.1 Beta 36
 
-Local review build **0.1.7.40** for macOS 15 or newer. [Beta 35](https://github.com/msVPNco/rovunet-app/releases/tag/macos-v0.2.1-beta.35) remains the published version.
+Local review build **0.1.7.41** for macOS 15 or newer. [Beta 35](https://github.com/msVPNco/rovunet-app/releases/tag/macos-v0.2.1-beta.35) remains the published version.
 
 ## Free connections
 
-Use Add to home on Aether · WARP or Tor. Connect from the card and remove it from the card menu. WARP uses a proxy. When TUN is selected, confirm a local-only session without TUN or Kill Switch. This keeps the saved setting for other routes. Choose Auto or a country on the home card. Auto accepts the exit chosen by WARP. Choosing a country restricts accepted exits to that country, so a connection can fail if it is unavailable. Successful HTTPS with a matching Cloudflare trace is required before the connection is shown as active. A gateway pin mismatch over HTTP/2 triggers one HTTP/3 retry with the same TLS checks.
+Use Add to home on Aether · WARP or Tor. Connect from the card and remove it from the card menu. WARP supports a local proxy and an experimental macOS TUN path. Install the updated TUN service from Settings before using TUN with build 41. The older service does not recognize this build. WARP does not silently downgrade to a proxy. Choose Auto or a country on the home card. Auto accepts the exit chosen by WARP. Choosing a country restricts accepted exits to that country, so a connection can fail if it is unavailable. Successful HTTPS with a matching Cloudflare trace is required before the connection is shown as active. A gateway pin mismatch over HTTP/2 triggers one HTTP/3 retry with the same TLS checks.
 
 Mahsa, Anonymous and personal subscriptions remain available. Manage subscriptions to edit, refresh, delete or disable opening refresh. The retired official feed and its two known v2 locations are removed by URL during migration.
 

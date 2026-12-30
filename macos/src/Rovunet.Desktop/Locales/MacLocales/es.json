@@ -1,7 +1,11 @@
 {
   "MAC_FREE_ADD": "Añadir al inicio",
   "MAC_FREE_OPEN": "Ver tarjeta",
-  "MAC_WARP_CONFIRM": "¿Usar WARP solo con el proxy local, sin TUN ni bloqueo de tráfico en esta sesión?",
+  "MAC_WARP_CONFIRM": "WARP · TUN — Enruta el tráfico de las apps por la conexión seleccionada. Requiere la instalación única del servicio TUN. La transferencia UDP depende del protocolo elegido.",
+  "MAC_WARP_H2": "WARP · HTTP/2 …",
+  "MAC_WARP_H3": "WARP · HTTP/3 …",
+  "MAC_WARP_HTTPS": "WARP · HTTPS …",
+  "MAC_WARP_TUN": "WARP · TUN …",
   "MAC_WARP_LOCAL": "Para usar WARP, desactiva TUN y usa el proxy.",
   "FREE_DETAILS": "Detalle de cuotas compartidas",
   "FREE_UNKNOWN": "Saldo desconocido",

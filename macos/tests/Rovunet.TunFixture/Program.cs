@@ -10,7 +10,7 @@ try
     var input=JsonDocument.Parse(await Console.In.ReadToEndAsync()).RootElement;
     var profile=MacProtocols.Single(input.GetProperty("link").GetString()!);
     bool operational=input.TryGetProperty("operational",out var field)&&field.GetBoolean();
-    int helper=0;
+    int helper=profile.Raw==MacProtocols.Warp?input.GetProperty("helper").GetInt32():0;
     if(operational&&TransportPlan.UsesHelper(profile.Raw)){
         if(Importer.Fields(profile.Raw)[1]!="vless")throw new SafeError("UNSUPPORTED_FORMAT");
         helper=input.GetProperty("helper").GetInt32();

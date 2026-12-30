@@ -49,7 +49,7 @@ public sealed class SystemTunLease : IDisposable
             var reply=await Wire.Read<TunReply>(client.StandardOutput.BaseStream,deadline.Token);
             if(reply.Error is "MAC_TUN_HELPER_REQUIRED" or "MAC_TUN_NOT_AUTHORIZED")return false;
             if(reply.Error.Length>0)throw new SafeError(SafeCode(reply.Error));
-            return reply.State=="available"&&reply.Version=="0.1.0-dev.5";
+            return reply.State=="available"&&reply.Version=="0.1.0-dev.6";
         }catch(OperationCanceledException){throw new SafeError("MAC_TUN_START_FAILED");}
         finally{client.StandardInput.Close();if(!client.HasExited)EngineProcess.Terminate(client);}
     }
@@ -66,7 +66,7 @@ public sealed class SystemTunLease : IDisposable
             await Wire.Write(process.StandardInput.BaseStream,request,deadline.Token).ConfigureAwait(false);
             var reply=await Wire.Read<TunReply>(process.StandardOutput.BaseStream,deadline.Token).ConfigureAwait(false);
             if(reply.Error.Length>0)throw new SafeError(SafeCode(reply.Error));
-            if(reply.Version!="0.1.0-dev.5")throw new SafeError("MAC_TUN_HELPER_REQUIRED");
+            if(reply.Version!="0.1.0-dev.6")throw new SafeError("MAC_TUN_HELPER_REQUIRED");
             if(reply.State!="active"||!reply.DNS||!reply.IPv6||!MacTunHttp.ValidInterface(reply.Interface))throw new SafeError("MAC_TUN_START_FAILED");
             lease.InterfaceName=reply.Interface;
             lease.alive=true;lease.heartbeat=lease.Heartbeat();return lease;

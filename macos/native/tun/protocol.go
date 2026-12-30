@@ -15,7 +15,7 @@ import (
 	"unicode"
 )
 
-const version = "0.1.0-dev.5"
+const version = "0.1.0-dev.6"
 const socketPath = "/var/run/rovunet-tun/control.sock"
 const policyPath = "/Library/PrivilegedHelperTools/org.rovunet.tun.policy.json"
 const maxFrame = 16384
@@ -162,7 +162,7 @@ func appBase(clientPath string) (string, error) {
 	return filepath.Dir(filepath.Dir(clean)), nil
 }
 func enginePaths(base string) []string {
-	names := []string{"xray", "naive", "rovunet-transports", "rovunet-extra", "rovunet-awg", "rovunet-openvpn", "slipstream-client", "tor/tor", "tor/pluggable_transports/lyrebird"}
+	names := []string{"xray", "aether", "naive", "rovunet-transports", "rovunet-extra", "rovunet-awg", "rovunet-openvpn", "slipstream-client", "tor/tor", "tor/pluggable_transports/lyrebird"}
 	out := []string{}
 	for _, name := range names {
 		path := filepath.Join(base, "engines", name)

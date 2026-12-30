@@ -1,7 +1,11 @@
 {
   "MAC_FREE_ADD": "होम पर जोड़ें",
   "MAC_FREE_OPEN": "कार्ड देखें",
-  "MAC_WARP_CONFIRM": "क्या इस सत्र में बिना TUN और Kill Switch के केवल स्थानीय प्रॉक्सी से WARP जोड़ें?",
+  "MAC_WARP_CONFIRM": "WARP · TUN — ऐप ट्रैफ़िक को चयनित कनेक्शन से भेजता है। एक-बार TUN सेवा इंस्टॉलेशन आवश्यक है। UDP ट्रांसफ़र चयनित प्रोटोकॉल पर निर्भर है।",
+  "MAC_WARP_H2": "WARP · HTTP/2 …",
+  "MAC_WARP_H3": "WARP · HTTP/3 …",
+  "MAC_WARP_HTTPS": "WARP · HTTPS …",
+  "MAC_WARP_TUN": "WARP · TUN …",
   "MAC_WARP_LOCAL": "WARP के लिए TUN बंद करके प्रॉक्सी इस्तेमाल करें।",
   "FREE_DETAILS": "साझा कोटे का विवरण",
   "FREE_UNKNOWN": "शेष अज्ञात है",

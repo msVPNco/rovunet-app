@@ -2,7 +2,7 @@
 
 | Feature | Scope |
 | --- | --- |
-| Aether · WARP | MASQUE H2, TLS verification, ephemeral SOCKS, HTTP trace through the final proxy. A location selection filters accepted exits. Live TLS failed. |
+| Aether · WARP | Pinned MASQUE H2 with H3 retry, verified HTTPS trace, optional exit filter. Build 41 supports experimental TUN with the updated helper. Verified real HTTPS in the isolated Darwin packet harness only. |
 | Free sources | Separate Tor, Mahsa and Anonymous. Official Rovunet Free removed. No standalone Psiphon. |
 | Management | Update, edit with identity checks and delete saved subscriptions, including empty ones. Preserve existing startup queue and stale-response protection. |
 

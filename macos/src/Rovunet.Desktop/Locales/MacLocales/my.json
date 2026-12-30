@@ -1,7 +1,11 @@
 {
   "MAC_FREE_ADD": "ထည့်ရန်",
   "MAC_FREE_OPEN": "ကတ်ကြည့်ရန်",
-  "MAC_WARP_CONFIRM": "ယခုအကြိမ် TUN နှင့် Kill Switch မသုံးဘဲ local proxy ဖြင့်သာ WARP ချိတ်မလား။",
+  "MAC_WARP_CONFIRM": "WARP · TUN — အက်ပ်ဒေတာကို ရွေးထားသော ချိတ်ဆက်မှုမှတဆင့် ပို့သည်။ တစ်ကြိမ်သာ လုပ်ရသော TUN ဝန်ဆောင်မှု တပ်ဆင်မှု လိုအပ်သည်။ UDP လွှဲပြောင်းမှုသည် ရွေးထားသော ပရိုတိုကောပေါ် မူတည်သည်။",
+  "MAC_WARP_H2": "WARP · HTTP/2 …",
+  "MAC_WARP_H3": "WARP · HTTP/3 …",
+  "MAC_WARP_HTTPS": "WARP · HTTPS …",
+  "MAC_WARP_TUN": "WARP · TUN …",
   "MAC_WARP_LOCAL": "WARP အတွက် TUN ကိုပိတ်ပြီး ပရောက်စီကို အသုံးပြုပါ။",
   "FREE_DETAILS": "မျှဝေထားသော ပမာဏ အသေးစိတ်",
   "FREE_UNKNOWN": "လက်ကျန် မသိရပါ",

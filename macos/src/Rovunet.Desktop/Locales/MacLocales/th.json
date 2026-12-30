@@ -1,7 +1,11 @@
 {
   "MAC_FREE_ADD": "เพิ่มไปหน้าหลัก",
   "MAC_FREE_OPEN": "ดูการ์ด",
-  "MAC_WARP_CONFIRM": "เชื่อมต่อ WARP ผ่านพร็อกซีภายในเท่านั้น โดยไม่ใช้ TUN และ Kill Switch ในครั้งนี้หรือไม่",
+  "MAC_WARP_CONFIRM": "WARP · TUN — กำหนดเส้นทางการรับส่งของแอปผ่านการเชื่อมต่อที่เลือก ต้องติดตั้งบริการ TUN หนึ่งครั้ง การรับส่ง UDP ขึ้นอยู่กับโปรโตคอลที่เลือก",
+  "MAC_WARP_H2": "WARP · HTTP/2 …",
+  "MAC_WARP_H3": "WARP · HTTP/3 …",
+  "MAC_WARP_HTTPS": "WARP · HTTPS …",
+  "MAC_WARP_TUN": "WARP · TUN …",
   "MAC_WARP_LOCAL": "ปิด TUN แล้วใช้พร็อกซีเพื่อเชื่อมต่อ WARP",
   "FREE_DETAILS": "รายละเอียดโควตาร่วม",
   "FREE_UNKNOWN": "ไม่ทราบยอดคงเหลือ",

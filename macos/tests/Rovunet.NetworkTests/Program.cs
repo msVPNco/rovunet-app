@@ -22,6 +22,11 @@ if(File.Exists(Path.Combine(EnginePaths.Root,"aether"))){
             info.ArgumentList.Contains("127.0.0.1:0")&&info.ArgumentList.Last()=="DE","warp-secure-loopback-"+(h3?"h3":"h2"));
     }
 }
+const string gatewayLog="[2026-12-30T16:10:44Z INFO  aether::modes::masque] [+] [masque] MASQUE transport: HTTP/3 (QUIC) to 162.159.197.1:500 (inner mtu 1280, datagram 1350)";
+Check(Aether.Gateway(gatewayLog)?.ToString()=="162.159.197.1","warp-selected-peer");
+foreach(string invalid in new[]{"127.0.0.1","10.1.2.3","0.0.0.0","169.254.0.1","224.0.0.8","192.168.1.1","172.16.2.3","100.64.0.1","256.1.2.3"})
+    Check(Aether.Gateway(gatewayLog.Replace("162.159.197.1",invalid))==null,"warp-reject-nonpublic-"+invalid);
+Check(Aether.Gateway(gatewayLog.Replace("MASQUE transport","candidate"))==null&&Aether.Gateway(gatewayLog.Replace(":500",":65536"))==null,"warp-no-candidate-or-invalid-port");
 var attempts=new List<bool>();
 int result=await Aether.WithRetry(h3=>{
     attempts.Add(h3);

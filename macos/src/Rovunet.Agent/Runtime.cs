@@ -30,7 +30,8 @@ public sealed class Runtime(bool probeOnly = false) : IDisposable
         if(tlsCertificatePin.Length>0&&!MacTlsPolicy.Supports(profile.Raw))throw new SafeError("MAC_TLS_EXCEPTION_INVALID");
         if (!profile.CanConnect) throw new SafeError(profile.BlockReason);
         bool warp=profile.Raw==MacProtocols.Warp;
-        if(systemTun&&warp)throw new SafeError("MAC_WARP_LOCAL");
+        if(systemTun&&warp&&!await SystemTunLease.InstalledAndReady())
+            throw new SafeError("MAC_TUN_HELPER_REQUIRED");
         if(systemTun&&profile.Protocol=="TrustTunnel")throw new SafeError("TRUST_TUN_UNVERIFIED");
         if(systemTun&&MacProtocols.Extended(profile.Raw)?.Protocol=="DoH · DNS only")throw new SafeError("DNS_ONLY_NOT_VPN");
         if(TransportPlan.UsesNaive(profile.Raw)||SshHostKey.Required(profile))probeBudget=TimeSpan.FromSeconds(25);
@@ -51,6 +52,7 @@ public sealed class Runtime(bool probeOnly = false) : IDisposable
             first.Start();httpPort=((IPEndPoint)first.LocalEndpoint).Port;
             second.Start();socksPort=((IPEndPoint)second.LocalEndpoint).Port;
             job = new ProcessJob();
+            IPAddress? warpPeer=null;
             int helperPort = 0, upstreamPort = 0;string helperUser="",helperPassword="";
             if(warp){
                 sessionDirectory=Path.Combine(PrivateStore.Root,"warp-session-"+Guid.NewGuid().ToString("N"));
@@ -68,8 +70,11 @@ public sealed class Runtime(bool probeOnly = false) : IDisposable
                     if(remaining<=TimeSpan.Zero)throw new SafeError("PROBE_FAILED");
                     transport=Aether.Start(sessionDirectory,warpCountry,h3);
                     job.Assign(transport);
-                    if(!h3)StageChanged?.Invoke(new(){State="engine-started"});
-                    return await Aether.Listen(transport,remaining,ct);
+                    StageChanged?.Invoke(new(){State="engine-started",ProbeStage=h3?"warp-h3":"warp-h2"});
+                    IPAddress? endpoint=null;
+                    int port=await Aether.Listen(transport,remaining,ct,ip=>endpoint=ip);
+                    warpPeer=endpoint;
+                    return port;
                 },ct);
                 if(transport==null)throw new SafeError("CORE_START_FAILED");
                 transport.EnableRaisingEvents=true;
@@ -177,11 +182,11 @@ public sealed class Runtime(bool probeOnly = false) : IDisposable
                 config=prepared.Config;
                 // Xray sees only the loopback bridge. In this one transport
                 // the authenticated OpenVPN socket supplies the sole remote.
-                tunPeers=openVpnPeer is null?prepared.Peers:[openVpnPeer];
+                tunPeers=warpPeer!=null?[warpPeer]:openVpnPeer is null?prepared.Peers:[openVpnPeer];
             }
             first.Stop(); second.Stop();
             core = EngineProcess.Start(new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true, Arguments = "run -c stdin:", RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = Path.GetDirectoryName(exe)! }) ?? throw new SafeError("CORE_START_FAILED");
-            StageChanged?.Invoke(new AgentReply { State="engine-started" });
+            StageChanged?.Invoke(new AgentReply { State="engine-started",ProbeStage=warp?"warp-https":"" });
             core.EnableRaisingEvents = true; core.Exited += OnCoreExit;
             job.Assign(core); // Config is sent only after kill-on-close ownership is installed.
             _ = Drain(core.StandardOutput); _ = Drain(core.StandardError);
@@ -200,8 +205,16 @@ public sealed class Runtime(bool probeOnly = false) : IDisposable
                 // A kill switch without a resolved endpoint cannot permit the
                 // tunnel's own uplink; refuse rather than cut the connection.
                 if(tunKillSwitch&&tunPeers.Length==0)throw new SafeError("MAC_TUN_KILL_SWITCH_UNAVAILABLE");
+                if(warp)StageChanged?.Invoke(new(){State="engine-started",ProbeStage="warp-tun"});
                 tun=await SystemTunLease.Start(socksPort,tunUser,tunPassword,ct,splitApps,tunKillSwitch,bypassLan,dnsProtection,
                     tunKillSwitch?tunPeers.Select(p=>p.ToString()).ToArray():[]);
+                if(warp){
+                    // In split mode the agent must not be silently added to the user's allow-list.
+                    if(splitApps is not {Count:>0} || splitApps.Contains("Rovunet.Agent"))
+                        await Aether.Verify(httpPort,warpCountry,ct,tun.InterfaceName);
+                    if(!tun.IsAlive)throw new SafeError(tun.Error);
+                    if(transport!.HasExited||core.HasExited)throw new SafeError("CORE_EXITED");
+                }
                 if(openVpnPeer!=null){
                     var engine=transport!;
                     await engine.StandardInput.WriteAsync("START\n".AsMemory(),ct);

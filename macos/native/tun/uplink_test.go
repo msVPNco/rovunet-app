@@ -18,7 +18,7 @@ func TestEveryTransportEngineHasAnExactRule(t *testing.T) {
 	for _, path := range enginePaths(base) {
 		paths[path] = true
 	}
-	for _, transport := range []string{"xray", "naive", "rovunet-transports", "rovunet-extra", "rovunet-awg", "slipstream-client", "tor/tor", "tor/pluggable_transports/lyrebird"} {
+	for _, transport := range []string{"xray", "aether", "naive", "rovunet-transports", "rovunet-extra", "rovunet-awg", "slipstream-client", "tor/tor", "tor/pluggable_transports/lyrebird"} {
 		if !paths[filepath.ToSlash(filepath.Join(base, "engines", transport))] {
 			t.Errorf("missing egress rule for %s", transport)
 		}

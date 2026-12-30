@@ -1,3 +1,7 @@
+## Build 41 · WARP
+
+Use scripts/check-local-packets.sh against the pinned Mihomo tree. For opt-in live testing set ROVUNET_TEST_WARP_PORT to the ephemeral loopback port of the verified Aether process, set the Xray and TunFixture paths as in the script, and run TestIsolatedWarpHTTPS. It uses host destination lookup and an isolated Darwin socket pair through the gVisor backend and authenticated Xray relay. Cloudflare trace and GitHub require HTTP 200 bodies and normal TLS. This does not test system routes, DNS registration or pf. Check those on an isolated Mac before release.
+
 ## Beta 36 · macOS
 
 Run the FeedTests, ProtocolTests, UpdateTests and UiTests projects using separate temporary output folders. Repeat UiTests with an output folder and --warp-ui for the country picker and --open-review followed by the engine directory for stored state, flags and network-return fixtures. Check the two Aether archives with scripts/prepare-aether.py for osx-arm64 and osx-x64. Verify the AGPL-3.0-only license, notices, architecture and executable before signing. [Corresponding upstream source](https://github.com/CluvexStudio/Aether/tree/v2.5.0).

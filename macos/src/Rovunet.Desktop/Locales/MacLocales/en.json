@@ -1,7 +1,11 @@
 {
   "MAC_FREE_ADD": "Add to home",
   "MAC_FREE_OPEN": "View card",
-  "MAC_WARP_CONFIRM": "Connect WARP using the local proxy only? TUN and Kill Switch will be off for this session. Only apps using the proxy will use WARP. Other connections keep their settings.",
+  "MAC_WARP_CONFIRM": "Start WARP with TUN? Changing routes may interrupt open connections.",
+  "MAC_WARP_H2": "Connecting to WARP over HTTP/2",
+  "MAC_WARP_H3": "Retrying WARP over HTTP/3",
+  "MAC_WARP_HTTPS": "Verifying HTTPS via WARP",
+  "MAC_WARP_TUN": "Starting and checking the WARP tunnel",
   "MAC_WARP_LOCAL": "WARP uses a proxy. Turn off TUN to use this route.",
   "FREE_DETAILS": "Shared quota details",
   "FREE_UNKNOWN": "Balance unknown",

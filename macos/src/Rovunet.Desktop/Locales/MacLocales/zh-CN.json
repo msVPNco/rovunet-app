@@ -1,7 +1,11 @@
 {
   "MAC_FREE_ADD": "添加到首页",
   "MAC_FREE_OPEN": "查看卡片",
-  "MAC_WARP_CONFIRM": "本次仅使用本地代理连接 WARP，不启用 TUN 和断网保护？",
+  "MAC_WARP_CONFIRM": "WARP · TUN — 通过所选连接路由应用流量。需一次性安装 TUN 服务。UDP 转发取决于所选协议。",
+  "MAC_WARP_H2": "WARP · HTTP/2 …",
+  "MAC_WARP_H3": "WARP · HTTP/3 …",
+  "MAC_WARP_HTTPS": "WARP · HTTPS …",
+  "MAC_WARP_TUN": "WARP · TUN …",
   "MAC_WARP_LOCAL": "使用 WARP 时请关闭 TUN 并使用代理。",
   "FREE_DETAILS": "共享额度详情",
   "FREE_UNKNOWN": "剩余额度未知",

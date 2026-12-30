@@ -1,3 +1,7 @@
+## Beta 36 · build 41 · local WARP TUN candidate
+
+Build 40 suppressed TUN in the UI, rejected direct TUN requests in the agent, and omitted Aether from the native engine list. Build 41 forwards the requested mode and checks service compatibility. Reinstall the bundled service from Settings. The TLS-verified WARP path passed through an isolated Darwin packet channel on arm64. Live default-route replacement has not been tested.
+
 ## Beta 36 · build 39 · local review
 
 Based on macOS dd1bc5eb, compared with Android release/android-code73-warp at 13e9d607. Windows 0.2.7 was unavailable at review time. Only macOS files changed. No production signing or release. The Apple Silicon session failed at gateway identity verification. Do not mark the feature live or release until verified on a real network.
