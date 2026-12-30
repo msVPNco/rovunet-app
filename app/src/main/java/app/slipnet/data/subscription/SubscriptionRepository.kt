@@ -422,10 +422,15 @@ class SubscriptionRepository @Inject constructor(
         var unsupportedPanelItems = 0
         var skippedFeedLines = 0
         val legacyByCurrent = mutableMapOf<String, String>()
+        val items = if (publicResult == null) SubscriptionPayload.read(document, existing != null) else emptyList()
+        if (publicResult == null && items.isEmpty()) {
+            // An empty private response can preserve deleted-card markers, but cannot clear saved paths.
+            require(existing != null && db.profileDao().subscriptionProfiles(listOf(existing.id)).isEmpty()) { "INVALID_FEED" }
+        }
         val profiles = if (publicResult != null) publicResult.profiles.map { profile ->
             val stable = app.slipnet.domain.model.ProfileDuplicates.key(profile).copy(collectionId = "")
             hash(exporter.exportSingleProfile(stable)) to profile
-        } else SubscriptionPayload.read(document, existing != null).flatMap { item ->
+        } else items.flatMap { item ->
             val parsed = importer.parseAndImport(item.link, connection.getDeviceId())
             if (parsed is ImportResult.Error && SubscriptionPayload.unknownTransport(item)) {
                 unsupportedPanelItems++
@@ -474,8 +479,8 @@ class SubscriptionRepository @Inject constructor(
         SubscriptionPreview(source, existing, supported, removed, publicResult?.unsupported ?: (unsupportedPanelItems + skippedFeedLines),
             publicResult?.duplicates ?: 0, publicResult?.stats.orEmpty(), importWarnings.toList(), aliases,
             authoritativeEmpty = existing != null && supported.isEmpty(),
-            authoritativePublicMembership = PublicProviders.provider(address) != null &&
-                publicResult != null && supported.isNotEmpty() && publicResult.stats.none { PublicFeed.Reason.FORMAT in it.reasons })
+            // Built-in lists skip rejected entries. A snapshot with no usable entries cannot replace a saved list.
+            authoritativePublicMembership = PublicProviders.provider(address) != null && supported.isNotEmpty())
     }
     /** Pure additions do not acquire the native lifecycle lock or change an active owner. */
     suspend fun apply(preview: SubscriptionPreview, reviewedRemovals: Boolean = false) = withContext(Dispatchers.IO) {
