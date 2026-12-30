@@ -2,6 +2,7 @@
   "MAC_FREE_ADD": "إضافة للرئيسية",
   "MAC_FREE_OPEN": "عرض البطاقة",
   "MAC_WARP_CONFIRM": "WARP · TUN — يوجّه حركة التطبيقات عبر الاتصال المحدد. يتطلب تثبيت خدمة TUN لمرة واحدة. يعتمد نقل UDP على البروتوكول المحدد.",
+  "MAC_WARP_RESET_AUTO": "استخدم التلقائي",
   "MAC_WARP_H2": "WARP · HTTP/2 …",
   "MAC_WARP_H3": "WARP · HTTP/3 …",
   "MAC_WARP_HTTPS": "WARP · HTTPS …",

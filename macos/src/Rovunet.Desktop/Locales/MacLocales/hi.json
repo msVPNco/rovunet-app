@@ -2,6 +2,7 @@
   "MAC_FREE_ADD": "होम पर जोड़ें",
   "MAC_FREE_OPEN": "कार्ड देखें",
   "MAC_WARP_CONFIRM": "WARP · TUN — ऐप ट्रैफ़िक को चयनित कनेक्शन से भेजता है। एक-बार TUN सेवा इंस्टॉलेशन आवश्यक है। UDP ट्रांसफ़र चयनित प्रोटोकॉल पर निर्भर है।",
+  "MAC_WARP_RESET_AUTO": "ऑटो चुनें",
   "MAC_WARP_H2": "WARP · HTTP/2 …",
   "MAC_WARP_H3": "WARP · HTTP/3 …",
   "MAC_WARP_HTTPS": "WARP · HTTPS …",

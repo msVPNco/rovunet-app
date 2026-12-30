@@ -1,6 +1,6 @@
 # Rovunet for macOS · 0.2.1 Beta 36
 
-Local review build **0.1.7.43** for macOS 15 or newer. [Beta 35](https://github.com/msVPNco/rovunet-app/releases/tag/macos-v0.2.1-beta.35) remains the published version.
+Local review build **0.1.7.44** for macOS 15 or newer. [Beta 35](https://github.com/msVPNco/rovunet-app/releases/tag/macos-v0.2.1-beta.35) remains the published version.
 
 ## Free connections
 

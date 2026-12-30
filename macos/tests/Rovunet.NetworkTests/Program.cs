@@ -44,6 +44,14 @@ if(OperatingSystem.IsMacOS()){
         finally{mock.StandardInput.Close();await mock.WaitForExitAsync();}
     }
 }
+if(OperatingSystem.IsMacOS()){
+    using var mock=Process.Start(new ProcessStartInfo("/bin/sh"){RedirectStandardOutput=true,RedirectStandardError=true,UseShellExecute=false,
+        ArgumentList={"-c","echo 'tls pin: none of the keys'; echo '[-] exit location IR rejected (US)'"}})!;
+    try{await Aether.Listen(mock,TimeSpan.FromSeconds(2),CancellationToken.None,_=>{},true);Check(false,"warp-exit-failure");}
+    catch(SafeError e){Check(e.Code=="MAC_WARP_LOCATION","warp-exit-after-pin");}
+}
+try{await Aether.WithRetry(h3=>throw new SafeError(h3?"PROBE_FAILED":"MAC_WARP_TLS_FAILED"),CancellationToken.None);Check(false,"warp-probe-failed");}
+catch(SafeError e){Check(e.Code=="PROBE_FAILED","warp-preserve-fallback-error");}
 var attempts=new List<bool>();
 int result=await Aether.WithRetry(h3=>{
     attempts.Add(h3);

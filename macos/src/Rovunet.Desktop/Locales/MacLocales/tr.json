@@ -2,6 +2,7 @@
   "MAC_FREE_ADD": "Ekle",
   "MAC_FREE_OPEN": "Kartı gör",
   "MAC_WARP_CONFIRM": "WARP · TUN — Uygulama trafiğini seçili bağlantı üzerinden yönlendirir. Tek seferlik TUN hizmeti kurulumu gerektirir. UDP aktarımı seçilen protokole bağlıdır.",
+  "MAC_WARP_RESET_AUTO": "Otomatiğe dön",
   "MAC_WARP_H2": "WARP · HTTP/2 …",
   "MAC_WARP_H3": "WARP · HTTP/3 …",
   "MAC_WARP_HTTPS": "WARP · HTTPS …",

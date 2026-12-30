@@ -2,6 +2,7 @@
   "MAC_FREE_ADD": "Tambahkan",
   "MAC_FREE_OPEN": "Lihat kartu",
   "MAC_WARP_CONFIRM": "WARP · TUN — Merutekan lalu lintas aplikasi melalui koneksi terpilih. Memerlukan instalasi layanan TUN sekali saja. Transfer UDP bergantung pada protokol yang dipilih.",
+  "MAC_WARP_RESET_AUTO": "Pakai Auto",
   "MAC_WARP_H2": "WARP · HTTP/2 …",
   "MAC_WARP_H3": "WARP · HTTP/3 …",
   "MAC_WARP_HTTPS": "WARP · HTTPS …",

@@ -2,6 +2,7 @@
   "MAC_FREE_ADD": "Add to home",
   "MAC_FREE_OPEN": "View card",
   "MAC_WARP_CONFIRM": "Start WARP with TUN? Changing routes may interrupt open connections.",
+  "MAC_WARP_RESET_AUTO": "Use Auto",
   "MAC_WARP_H2": "Connecting to WARP over HTTP/2",
   "MAC_WARP_H3": "Retrying WARP over HTTP/3",
   "MAC_WARP_HTTPS": "Verifying HTTPS via WARP",

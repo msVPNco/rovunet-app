@@ -2,6 +2,7 @@
   "MAC_FREE_ADD": "Добавить",
   "MAC_FREE_OPEN": "К карточке",
   "MAC_WARP_CONFIRM": "WARP · TUN — Направляет трафик приложений через выбранное подключение. Требуется однократная установка службы TUN. UDP зависит от протокола.",
+  "MAC_WARP_RESET_AUTO": "Выбрать авто",
   "MAC_WARP_H2": "WARP · HTTP/2 …",
   "MAC_WARP_H3": "WARP · HTTP/3 …",
   "MAC_WARP_HTTPS": "WARP · HTTPS …",

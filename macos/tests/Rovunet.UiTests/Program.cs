@@ -60,7 +60,8 @@ if(args is [_, "--warp-ui"]){
         AppState Current()=>(AppState)typeof(MainWindow).GetField("data",BindingFlags.NonPublic|BindingFlags.Instance)!.GetValue(window)!;
         Check(Current().Copy().WarpCountry=="DE","warp-saved-choice");
         Capture(window,$"picked-{lang}-{width}");
-        Click("WarpAuto");Check(Current().WarpCountry=="","warp-reset-auto");
+        Check(Find<Button>("WarpAuto").IsVisible&&Find<Button>("WarpAuto").Content?.ToString()!=L.Text("CORE_AUTO"),"warp-reset-explicit");
+        Click("WarpAuto");Check(Current().WarpCountry==""&&!Find<Button>("WarpAuto").IsVisible,"warp-reset-auto");
         Invoke(window,"ShowPublic");Settle(window);Click("TorImport");
         Check(Current().Profiles.Count==2&&Current().Profiles.Any(p=>p.Protocol=="Tor"),"tor-import-independent");
         Invoke(window,"ShowPublic");Settle(window);Click("TorImport");

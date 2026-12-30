@@ -2,6 +2,7 @@
   "MAC_FREE_ADD": "เพิ่มไปหน้าหลัก",
   "MAC_FREE_OPEN": "ดูการ์ด",
   "MAC_WARP_CONFIRM": "WARP · TUN — กำหนดเส้นทางการรับส่งของแอปผ่านการเชื่อมต่อที่เลือก ต้องติดตั้งบริการ TUN หนึ่งครั้ง การรับส่ง UDP ขึ้นอยู่กับโปรโตคอลที่เลือก",
+  "MAC_WARP_RESET_AUTO": "ใช้อัตโนมัติ",
   "MAC_WARP_H2": "WARP · HTTP/2 …",
   "MAC_WARP_H3": "WARP · HTTP/3 …",
   "MAC_WARP_HTTPS": "WARP · HTTPS …",

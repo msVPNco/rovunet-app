@@ -591,7 +591,14 @@ public sealed partial class MainWindow : Window
             client=new();
             var attempt=client;
             var attemptToken=connectStop.Token;
-            client.StageChanged+=stage=>Dispatcher.UIThread.Post(()=>UpdateConnectionStage(attempt,attemptToken,stage));
+            bool warpAttempt=profile.Raw==MacProtocols.Warp;
+            string warpStage="warp-start";
+            string warpMode=data.WarpCountry.Length==0?"auto":"manual";
+            client.StageChanged+=stage=>{
+                if(warpAttempt && stage.ProbeStage is "warp-h2" or "warp-h3" or "warp-https" or "warp-tun")
+                    warpStage=stage.ProbeStage;
+                Dispatcher.UIThread.Post(()=>UpdateConnectionStage(attempt,attemptToken,stage));
+            };
             var reply=await SendConnect(profile,connectStop.Token);
             if(reply.State=="trust"){
                 if(automatic)throw new SafeError("MAC_SCAN_TRUST_FIRST");
@@ -600,6 +607,7 @@ public sealed partial class MainWindow : Window
                 Commit(d=>d.SshKeys[SshHostKey.Scope(profile)]=SshHostKey.Normalize(reply.HostKey));
                 reply=await SendConnect(profile,connectStop.Token);
             }
+            if(warpAttempt)SafeDiagnostics.Record(warpStage,reply.State=="error"?reply.Error:"WARP_"+reply.State.ToUpperInvariant(),warpMode);
             if(reply.State=="error")throw new SafeError(reply.Error);
             attemptToken.ThrowIfCancellationRequested();
             state=reply;

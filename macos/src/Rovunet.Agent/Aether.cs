@@ -37,11 +37,7 @@ internal static class Aether
         catch(SafeError e) when(e.Code=="MAC_WARP_TLS_FAILED"){
             ct.ThrowIfCancellationRequested();
             // The alternate transport has the same gateway pins and HTTPS checks.
-            try{return await attempt(true);}
-            catch(SafeError fallback) when(fallback.Code=="PROBE_FAILED"){
-                ct.ThrowIfCancellationRequested();
-                throw new SafeError("MAC_WARP_TLS_FAILED");
-            }
+            return await attempt(true);
         }
     }
 
@@ -64,16 +60,25 @@ internal static class Aether
     {
         var port=new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        int rejected=0;
+        int rejected=0,locationRejected=0;
+        string Failure(string fallback)=>Volatile.Read(ref locationRejected)!=0?"MAC_WARP_LOCATION":
+            Volatile.Read(ref rejected)!=0?"MAC_WARP_TLS_FAILED":fallback;
         async Task Read(StreamReader reader){
             try{
                 while(await reader.ReadLineAsync() is {} line){
                     if(port.Task.IsCompleted)continue;
+                    if(line.Length<=512 && System.Text.RegularExpressions.Regex.IsMatch(line,@"exit location [A-Z]{2} rejected \(")){
+                        // A verified tunnel reached exit policy. A preceding rejected
+                        // candidate cannot explain failure to meet the country filter.
+                        if(Interlocked.Increment(ref locationRejected)>=2)
+                            port.TrySetException(new SafeError("MAC_WARP_LOCATION"));
+                        continue;
+                    }
                     if(line.Contains("tls pin:",StringComparison.Ordinal)&&line.Contains("none of the keys",StringComparison.Ordinal)){
                         // Aether probes several peers. A failed pin rejects that peer, not
                         // every candidate. Allow its native verified fallback on H3.
                         Interlocked.Exchange(ref rejected,1);
-                        if(!finalTransport)port.TrySetException(new SafeError("MAC_WARP_TLS_FAILED"));
+                        if(!finalTransport && Volatile.Read(ref locationRejected)==0)port.TrySetException(new SafeError("MAC_WARP_TLS_FAILED"));
                     }
                     if(Gateway(line) is {} gateway)onGateway(gateway);
                     var n=WarpEvidence.Listener(line);
@@ -84,9 +89,9 @@ internal static class Aether
         var drained=Task.WhenAll(Read(child.StandardOutput),Read(child.StandardError));
         Task ready;
         try{ready=await Task.WhenAny(port.Task,drained).WaitAsync(remaining,ct);}
-        catch(TimeoutException){throw new SafeError(Volatile.Read(ref rejected)!=0?"MAC_WARP_TLS_FAILED":"MAC_WARP_GATEWAY");}
+        catch(TimeoutException){throw new SafeError(Failure("MAC_WARP_GATEWAY"));}
         if(port.Task.IsFaulted)return await port.Task;
-        if(ready!=port.Task||child.HasExited)throw new SafeError(Volatile.Read(ref rejected)!=0?"MAC_WARP_TLS_FAILED":"CORE_START_FAILED");
+        if(ready!=port.Task||child.HasExited)throw new SafeError(Failure("CORE_START_FAILED"));
         return await port.Task;
     }
 

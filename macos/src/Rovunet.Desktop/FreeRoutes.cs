@@ -88,7 +88,7 @@ public sealed partial class MainWindow
         select.Content=line;select.Background=palette.Glass("Soft");
         bar.Children.Add(select);
         Button reset=null!;
-        reset=ActionButton("CORE_AUTO",()=>Choose(""));
+        reset=ActionButton("MAC_WARP_RESET_AUTO",()=>Choose(""));
         reset.Name="WarpAuto";reset.Margin=new(0);reset.MinHeight=40;reset.CornerRadius=new(12);
         Grid.SetColumn(reset,1);bar.Children.Add(reset);
         void Paint(){

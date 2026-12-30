@@ -2,6 +2,7 @@
   "MAC_FREE_ADD": "添加到首页",
   "MAC_FREE_OPEN": "查看卡片",
   "MAC_WARP_CONFIRM": "WARP · TUN — 通过所选连接路由应用流量。需一次性安装 TUN 服务。UDP 转发取决于所选协议。",
+  "MAC_WARP_RESET_AUTO": "切换为自动",
   "MAC_WARP_H2": "WARP · HTTP/2 …",
   "MAC_WARP_H3": "WARP · HTTP/3 …",
   "MAC_WARP_HTTPS": "WARP · HTTPS …",

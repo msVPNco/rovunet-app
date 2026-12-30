@@ -2,6 +2,7 @@
   "MAC_FREE_ADD": "Adicionar",
   "MAC_FREE_OPEN": "Ver cartão",
   "MAC_WARP_CONFIRM": "WARP · TUN — Encaminha o tráfego das aplicações pela ligação selecionada. Requer a instalação única do serviço TUN. A transferência UDP depende do protocolo escolhido.",
+  "MAC_WARP_RESET_AUTO": "Usar Auto",
   "MAC_WARP_H2": "WARP · HTTP/2 …",
   "MAC_WARP_H3": "WARP · HTTP/3 …",
   "MAC_WARP_HTTPS": "WARP · HTTPS …",

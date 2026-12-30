@@ -2,6 +2,7 @@
   "MAC_FREE_ADD": "افزودن به خانه",
   "MAC_FREE_OPEN": "نمایش کارت",
   "MAC_WARP_CONFIRM": "اتصال WARP با TUN شروع شود؟ مسیر شبکه تغییر می‌کند و ممکن است اتصال برنامه‌های باز لحظه‌ای قطع شود.",
+  "MAC_WARP_RESET_AUTO": "بازگشت به خودکار",
   "MAC_WARP_H2": "اتصال به دروازهٔ WARP با HTTP/2",
   "MAC_WARP_H3": "تلاش مجدد با HTTP/3",
   "MAC_WARP_HTTPS": "بررسی عبور HTTPS از WARP",

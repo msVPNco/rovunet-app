@@ -2,6 +2,7 @@
   "MAC_FREE_ADD": "Thêm",
   "MAC_FREE_OPEN": "Xem thẻ",
   "MAC_WARP_CONFIRM": "WARP · TUN — Định tuyến lưu lượng ứng dụng qua kết nối đã chọn. Cần cài dịch vụ TUN một lần. Truyền UDP phụ thuộc giao thức đã chọn.",
+  "MAC_WARP_RESET_AUTO": "Dùng tự động",
   "MAC_WARP_H2": "WARP · HTTP/2 …",
   "MAC_WARP_H3": "WARP · HTTP/3 …",
   "MAC_WARP_HTTPS": "WARP · HTTPS …",
