@@ -46,3 +46,12 @@ See `app/src/main/assets/licenses/OpenVPN3.txt`, `mbedTLS.txt`, `LZ4.txt` and
 Rovunet application remains AGPL-3.0 and the complete corresponding source for
 both is available in this repository and from the links above.
 
+## Aether WARP
+
+Android uses the unmodified Aether 2.5.0 executable (AGPL-3.0-only) as a
+separate process for WARP over MASQUE HTTP/2. The Android package includes
+the upstream license and third-party notices under `assets/licenses/aether/`.
+`tools/veyra/prepare-aether.py` verifies the archive and executable for each ABI.
+
+Corresponding source and build scripts are available at
+https://github.com/CluvexStudio/Aether/tree/v2.5.0.

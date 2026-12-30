@@ -257,7 +257,8 @@ enum class TunnelType(val value: String, val displayName: String) {
     VLESS("vless", "VLESS"),
     SOAR("soar", "Soar"),
     SOAR_SSH("soar_ssh", "Soar + SSH"),
-    OPENVPN("openvpn", "OpenVPN");
+    OPENVPN("openvpn", "OpenVPN"),
+    AETHER_WARP("free-warp", "Aether · WARP");
 
     companion object {
         fun fromValue(value: String): TunnelType {

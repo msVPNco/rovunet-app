@@ -9,10 +9,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.slipnet.BuildConfig
+import app.slipnet.tunnel.AetherWarp
 import app.slipnet.R
 import app.slipnet.data.subscription.SubscriptionPreview
 import app.slipnet.data.subscription.SubscriptionRepository
@@ -22,7 +24,15 @@ import kotlinx.coroutines.*
 /** This catalog neither downloads nor connects until an explicit user action. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun FreeConnectionsSheet(repository: SubscriptionRepository, onTor: () -> Unit, onImport: () -> Unit, onDismiss: () -> Unit) {
+internal fun FreeConnectionsSheet(
+    repository: SubscriptionRepository,
+    onTor: () -> Unit,
+    onWarp: () -> Unit,
+    onImport: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val warpAvailable = remember(context) { AetherWarp.available(context) }
     var showPublic by remember { mutableStateOf(false) }
     var showRovunet by remember { mutableStateOf(false) }
     var provider by remember { mutableStateOf<PublicProviders.Provider?>(null) }
@@ -31,6 +41,11 @@ internal fun FreeConnectionsSheet(repository: SubscriptionRepository, onTor: () 
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.alpha17_free_title), style = MaterialTheme.typography.headlineSmall)
             Text(stringResource(R.string.alpha17_free_hint), style = MaterialTheme.typography.bodyMedium)
+            if (warpAvailable) {
+                OutlinedButton(onClick = onWarp, modifier = Modifier.fillMaxWidth().testTag("free-aether-warp")) {
+                    Text(stringResource(R.string.free_aether_warp))
+                }
+            }
             if (BuildConfig.INCLUDE_TOR) OutlinedButton(onClick = onTor, modifier = Modifier.fillMaxWidth().testTag("free-tor")) { Text(stringResource(R.string.alpha17_free_tor)) }
             HorizontalDivider()
             Text(stringResource(R.string.alpha17_public_title), style = MaterialTheme.typography.titleMedium)

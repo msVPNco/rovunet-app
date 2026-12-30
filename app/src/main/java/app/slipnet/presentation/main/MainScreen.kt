@@ -324,9 +324,6 @@ private fun MainScreenContent(
     var showAddMenu by remember { mutableStateOf(false) }
     var showFreeConnections by remember { mutableStateOf(false) }
     var automaticTarget by remember { mutableStateOf<app.slipnet.domain.model.ServerProfile?>(null) }
-    if (showFreeConnections) FreeConnectionsSheet(viewModel.subscriptionRepository,
-        onTor = { viewModel.addFreeTor(); showFreeConnections = false },
-        onImport = { showFreeConnections = false; showImportDialog = true }, onDismiss = { showFreeConnections = false })
     automaticTarget?.let { target ->
         AlertDialog(onDismissRequest = { automaticTarget = null }, title = { Text(androidx.compose.ui.res.stringResource(app.slipnet.R.string.alpha17_smart_title)) },
             text = { Column {
@@ -539,6 +536,14 @@ private fun MainScreenContent(
             }
         }
     }
+
+    if (showFreeConnections) FreeConnectionsSheet(viewModel.subscriptionRepository,
+        onTor = { viewModel.addFreeTor(); showFreeConnections = false },
+        onWarp = {
+            showFreeConnections = false
+            viewModel.prepareFreeWarp { proceedWithConnect(it) }
+        },
+        onImport = { showFreeConnections = false; showImportDialog = true }, onDismiss = { showFreeConnections = false })
 
     // Helper: proceed with VPN permission check and connect a chain
     fun proceedWithChainConnect(chain: ProfileChain) {

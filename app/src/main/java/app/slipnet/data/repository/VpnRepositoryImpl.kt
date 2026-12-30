@@ -1127,7 +1127,7 @@ class VpnRepositoryImpl @Inject constructor(
                 NaiveSocksBridge.stop()
                 NaiveBridge.stop()
             }
-            TunnelType.SOCKS5 -> {
+            TunnelType.SOCKS5, TunnelType.AETHER_WARP -> {
                 Log.d(TAG, "Stopping SOCKS5 proxy bridge")
                 Socks5ProxyBridge.stop()
             }
@@ -1288,7 +1288,7 @@ class VpnRepositoryImpl @Inject constructor(
                 sent = SshTunnelBridge.getTunnelTxBytes()
                 received = SshTunnelBridge.getTunnelRxBytes()
             }
-            TunnelType.SOCKS5, TunnelType.SOAR -> {
+            TunnelType.SOCKS5, TunnelType.SOAR, TunnelType.AETHER_WARP -> {
                 sent = Socks5ProxyBridge.getTunnelTxBytes()
                 received = Socks5ProxyBridge.getTunnelRxBytes()
             }

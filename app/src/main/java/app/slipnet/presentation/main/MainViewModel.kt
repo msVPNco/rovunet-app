@@ -338,6 +338,17 @@ class MainViewModel @Inject constructor(
             collectionId = java.util.UUID.randomUUID().toString(), collectionName = "Tor / Snowflake")))
     } }
 
+    fun prepareFreeWarp(onReady: (ServerProfile) -> Unit) = viewModelScope.launch {
+        if (!app.slipnet.tunnel.AetherWarp.available(appContext)) return@launch
+        val existing = profileRepository.getAllProfiles().first()
+            .firstOrNull { it.tunnelType == TunnelType.AETHER_WARP && it.collectionId.isEmpty() }
+        val profile = existing ?: ServerProfile(
+            name = TunnelType.AETHER_WARP.displayName,
+            tunnelType = TunnelType.AETHER_WARP
+        ).let { draft -> draft.copy(id = profileRepository.saveProfile(draft)) }
+        onReady(profile)
+    }
+
     // ── Connection ──────────────────────────────────────────────────────
 
     private fun observeConnectionState() {

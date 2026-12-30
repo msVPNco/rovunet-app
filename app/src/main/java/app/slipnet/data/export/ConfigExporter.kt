@@ -188,6 +188,7 @@ class ConfigExporter @Inject constructor() {
             TunnelType.SOAR -> MODE_SOAR
             TunnelType.SOAR_SSH -> MODE_SOAR_SSH
             TunnelType.OPENVPN -> "openvpn"
+            TunnelType.AETHER_WARP -> profile.tunnelType.value
         }
 
         // When hideResolvers is true, leave position 4 empty so old versions (v1-v16)

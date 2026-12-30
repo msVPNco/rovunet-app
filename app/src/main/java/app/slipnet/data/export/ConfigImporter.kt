@@ -2134,6 +2134,7 @@ class ConfigImporter @Inject constructor() {
             MODE_SOAR -> TunnelType.SOAR
             MODE_SOAR_SSH -> TunnelType.SOAR_SSH
             MODE_VLESS -> TunnelType.VLESS
+            TunnelType.AETHER_WARP.value -> TunnelType.AETHER_WARP
 
             else -> {
                 return ProfileParseResult.Warning("Line $lineNum: Unsupported tunnel type '$tunnelTypeStr', skipping")
@@ -2185,7 +2186,7 @@ class ConfigImporter @Inject constructor() {
         if (name.isBlank()) {
             return ProfileParseResult.Error("Line $lineNum: Profile name is required")
         }
-        if (tunnelType != TunnelType.DOH && tunnelType != TunnelType.SNOWFLAKE && domain.isBlank()) {
+        if (tunnelType !in setOf(TunnelType.DOH, TunnelType.SNOWFLAKE, TunnelType.AETHER_WARP) && domain.isBlank()) {
             return ProfileParseResult.Error("Line $lineNum: Domain is required")
         }
 
@@ -2193,6 +2194,7 @@ class ConfigImporter @Inject constructor() {
         val isDnsttBased = tunnelType == TunnelType.DNSTT || tunnelType == TunnelType.DNSTT_SSH || tunnelType == TunnelType.NOIZDNS || tunnelType == TunnelType.NOIZDNS_SSH
         val skipResolvers = tunnelType == TunnelType.SSH || tunnelType == TunnelType.DOH ||
                 tunnelType == TunnelType.SNOWFLAKE || tunnelType == TunnelType.SOCKS5 ||
+                tunnelType == TunnelType.AETHER_WARP ||
                 tunnelType == TunnelType.NAIVE_SSH || tunnelType == TunnelType.NAIVE ||
                 tunnelType == TunnelType.VLESS ||
                 // Soar may run on discovered resolvers alone; parseProfileV29 checks it

@@ -1514,7 +1514,8 @@ class EditProfileViewModel @Inject constructor(
             hasError = true
         }
 
-        val skipDomain = state.tunnelType == TunnelType.DOH || state.tunnelType == TunnelType.SNOWFLAKE || state.isVless || state.isOpenVpn
+        val skipDomain = state.tunnelType in setOf(TunnelType.DOH, TunnelType.SNOWFLAKE, TunnelType.AETHER_WARP) ||
+            state.isVless || state.isOpenVpn
         if (state.isOpenVpn) {
             val config = state.ovpnConfig.trim()
             val lower = config.lowercase()

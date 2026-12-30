@@ -31,6 +31,7 @@ import app.slipnet.data.repository.VpnRepositoryImpl
 import app.slipnet.domain.model.ConnectionState
 import app.slipnet.domain.model.TunnelType
 import app.slipnet.domain.model.isAvailable
+import app.slipnet.tunnel.AetherWarp
 import app.slipnet.tunnel.DnsttBridge
 import app.slipnet.tunnel.DnsttSocksBridge
 import app.slipnet.tunnel.VaydnsBridge
@@ -162,6 +163,8 @@ class SlipNetVpnService : VpnService() {
     private var requestedSessionId: Long = 0
     private var requestAllowTrustPrompt: Boolean = false
     private var requestIsConnectionTest: Boolean = false
+    private val aetherWarp by lazy { AetherWarp(applicationContext) }
+
     private fun reportConnectionError(error: String) = connectionManager.onVpnError(error, serviceSessionId)
     private fun reportDisconnected() = connectionManager.onVpnDisconnected(serviceSessionId)
     private fun reportEstablished() = connectionManager.onVpnEstablished(serviceSessionId)
@@ -679,7 +682,7 @@ class SlipNetVpnService : VpnService() {
                     TunnelType.NAIVE -> connectNaive(profile, dnsServer, remoteDns, remoteDnsFallback)
                     TunnelType.VAYDNS -> connectVaydns(profile, dnsServer, remoteDns, remoteDnsFallback, globalResolverOverride)
                     TunnelType.VAYDNS_SSH -> connectVaydnsSsh(profile, dnsServer, remoteDns, remoteDnsFallback, globalResolverOverride)
-                    TunnelType.SOCKS5 -> connectSocks5(profile, dnsServer, remoteDns, remoteDnsFallback)
+                    TunnelType.SOCKS5, TunnelType.AETHER_WARP -> connectSocks5(profile, dnsServer, remoteDns, remoteDnsFallback)
                     TunnelType.XRAY -> connectXray(profile, dnsServer)
                     TunnelType.VLESS -> connectVless(profile, dnsServer)
                     TunnelType.SOAR -> connectSoar(profile, dnsServer, remoteDns, remoteDnsFallback, globalResolverOverride)
@@ -3551,15 +3554,19 @@ class SlipNetVpnService : VpnService() {
     private suspend fun startSocks5Bridge(profile: app.slipnet.domain.model.ServerProfile, remoteDns: String, remoteDnsFallback: String): Result<Unit> {
         val proxyPort = preferencesDataStore.proxyListenPort.first()
         val proxyHost = preferencesDataStore.proxyListenAddress.first()
+        val warpPort = if (profile.tunnelType == TunnelType.AETHER_WARP) {
+            check(isProxyOnly || ProbeBypass.allows(serviceSessionId)) { "Android did not allow Aether WARP's outer connection" }
+            aetherWarp.start(proxyPort)
+        } else null
         val localAuthUser = if (preferencesDataStore.proxyAuthEnabled.first()) preferencesDataStore.proxyAuthUsername.first().ifEmpty { null } else null
         val localAuthPass = if (preferencesDataStore.proxyAuthEnabled.first()) preferencesDataStore.proxyAuthPassword.first().ifEmpty { null } else null
         Socks5ProxyBridge.debugLogging = preferencesDataStore.debugLogging.first()
         return withContext(Dispatchers.IO) {
             Socks5ProxyBridge.start(
-                remoteHost = profile.domain,
-                remotePort = profile.socks5ServerPort,
-                remoteUsername = profile.socksUsername,
-                remotePassword = profile.socksPassword,
+                remoteHost = if (warpPort != null) "127.0.0.1" else profile.domain,
+                remotePort = warpPort ?: profile.socks5ServerPort,
+                remoteUsername = if (warpPort != null) null else profile.socksUsername,
+                remotePassword = if (warpPort != null) null else profile.socksPassword,
                 listenPort = proxyPort,
                 listenHost = proxyHost,
                 dnsHost = remoteDns,
@@ -3573,10 +3580,12 @@ class SlipNetVpnService : VpnService() {
     private suspend fun connectSocks5(profile: app.slipnet.domain.model.ServerProfile, dnsServer: String, remoteDns: String, remoteDnsFallback: String) {
         val proxyPort = preferencesDataStore.proxyListenPort.first()
         val proxyHost = preferencesDataStore.proxyListenAddress.first()
-        vpnRepository.setCurrentTunnelType(TunnelType.SOCKS5)
+        vpnRepository.setCurrentTunnelType(profile.tunnelType)
+        val aether = profile.tunnelType == TunnelType.AETHER_WARP
 
         if (isProxyOnly) {
             val bridgeResult = startSocks5Bridge(profile, remoteDns, remoteDnsFallback)
+            if (aether) bridgeResult.getOrThrow()
             if (bridgeResult.isFailure) {
                 reportConnectionError(bridgeResult.exceptionOrNull()?.message ?: "Failed to start SOCKS5 proxy bridge")
                 stopForeground(STOP_FOREGROUND_REMOVE)
@@ -3585,6 +3594,7 @@ class SlipNetVpnService : VpnService() {
             }
 
             if (!waitForProxyReady(proxyPort, maxAttempts = 30, delayMs = 100)) {
+                check(!aether) { "Aether WARP proxy failed to start" }
                 reportConnectionError("SOCKS5 proxy bridge failed to start")
                 withContext(Dispatchers.IO) { Socks5ProxyBridge.stop() }
                 stopForeground(STOP_FOREGROUND_REMOVE)
@@ -3610,6 +3620,7 @@ class SlipNetVpnService : VpnService() {
 
         // Step 2: Start SOCKS5 proxy bridge
         val bridgeResult = startSocks5Bridge(profile, remoteDns, remoteDnsFallback)
+        if (aether) bridgeResult.getOrThrow()
         if (bridgeResult.isFailure) {
             reportConnectionError(bridgeResult.exceptionOrNull()?.message ?: "Failed to start SOCKS5 proxy bridge")
             vpnInterface?.close()
@@ -3620,6 +3631,7 @@ class SlipNetVpnService : VpnService() {
         }
 
         if (!waitForProxyReady(proxyPort, maxAttempts = 30, delayMs = 100)) {
+            check(!aether) { "Aether WARP proxy failed to start" }
             reportConnectionError("SOCKS5 proxy bridge failed to start")
             withContext(Dispatchers.IO) { Socks5ProxyBridge.stop() }
             vpnInterface?.close()
@@ -3631,6 +3643,7 @@ class SlipNetVpnService : VpnService() {
 
         // Step 3: Start tun2socks
         val tun2socksResult = vpnRepository.startTun2Socks(profile, vpnInterface!!)
+        if (aether) tun2socksResult.getOrThrow()
         if (tun2socksResult.isFailure) {
             reportConnectionError(tun2socksResult.exceptionOrNull()?.message ?: "Failed to start tunnel")
             withContext(Dispatchers.IO) { Socks5ProxyBridge.stop() }
@@ -3938,6 +3951,7 @@ class SlipNetVpnService : VpnService() {
             TunnelType.NAIVE -> NaiveBridge.isRunning()
             TunnelType.SNOWFLAKE -> SnowflakeBridge.isRunning()
             TunnelType.SOCKS5 -> Socks5ProxyBridge.isRunning()
+            TunnelType.AETHER_WARP -> aetherWarp.isRunning()
             TunnelType.XRAY -> XrayBridge.isRunning()
             TunnelType.VLESS -> VlessBridge.isRunning()
             TunnelType.SOAR, TunnelType.SOAR_SSH -> SoarBridge.isRunning()
@@ -4190,6 +4204,7 @@ class SlipNetVpnService : VpnService() {
                     TunnelType.NAIVE_SSH -> NaiveBridge.isRunning()
                     TunnelType.NAIVE -> NaiveBridge.isRunning()
                     TunnelType.SNOWFLAKE -> SnowflakeBridge.isRunning()
+                    TunnelType.AETHER_WARP -> aetherWarp.isRunning()
                     TunnelType.SOCKS5 -> {
                         Socks5ProxyBridge.isRunning() || (0..3).any {
                             Socks5ProxyBridge.getInstance("chain-socks5-$it")?.isRunning() == true
@@ -5261,7 +5276,7 @@ class SlipNetVpnService : VpnService() {
                         TunnelType.XRAY -> withContext(Dispatchers.IO) {
                             XrayBridge.start(this@SlipNetVpnService, profile.coreLink, requireNotNull(coreEndpoint), buildDomainRouter().coreRules())
                         }
-                        TunnelType.SOCKS5 -> startSocks5Bridge(profile, remoteDns, remoteDnsFallback)
+                        TunnelType.SOCKS5, TunnelType.AETHER_WARP -> startSocks5Bridge(profile, remoteDns, remoteDnsFallback)
                         TunnelType.VLESS -> startVlessBridge(profile)
                         TunnelType.DOH -> vpnRepository.startDohProxy(profile)
                         TunnelType.SNOWFLAKE -> {
@@ -5459,6 +5474,10 @@ class SlipNetVpnService : VpnService() {
                 TorSocksBridge.stop()
                 SnowflakeBridge.stopClient()
             }
+            TunnelType.AETHER_WARP -> {
+                Socks5ProxyBridge.stop()
+                aetherWarp.stop()
+            }
             TunnelType.SOCKS5 -> {
                 Log.d(TAG, "Stopping SOCKS5 proxy bridge")
                 Socks5ProxyBridge.stop()
@@ -5503,7 +5522,7 @@ class SlipNetVpnService : VpnService() {
             TunnelType.NAIVE_SSH -> { /* NaiveProxy+SSH: no bridge reference to clear */ }
             TunnelType.NAIVE -> { /* NaiveProxy standalone: no bridge reference to clear */ }
             TunnelType.SNOWFLAKE -> { /* Snowflake: no bridge reference to clear */ }
-            TunnelType.SOCKS5 -> { /* SOCKS5: no bridge reference to clear */ }
+            TunnelType.SOCKS5, TunnelType.AETHER_WARP -> { /* No bridge reference to clear. */ }
             TunnelType.XRAY -> { /* Child process is stopped by stopCurrentProxy. */ }
             TunnelType.VLESS -> { /* VLESS: no VpnService reference to clear */ }
             TunnelType.SOAR, TunnelType.SOAR_SSH -> { /* Soar: no VpnService reference to clear */ }
@@ -5536,6 +5555,7 @@ class SlipNetVpnService : VpnService() {
             TunnelType.NAIVE -> NaiveBridge.isClientHealthy() && NaiveSocksBridge.isClientHealthy()
             TunnelType.SNOWFLAKE -> SnowflakeBridge.isClientHealthy() && TorSocksBridge.isClientHealthy()
             TunnelType.SOCKS5 -> Socks5ProxyBridge.isRunning() && Socks5ProxyBridge.isClientHealthy()
+            TunnelType.AETHER_WARP -> aetherWarp.isRunning() && Socks5ProxyBridge.isClientHealthy()
             TunnelType.XRAY -> XrayBridge.isRunning()
             TunnelType.VLESS -> VlessBridge.isRunning() && VlessBridge.isClientHealthy()
             TunnelType.SOAR -> SoarBridge.isClientHealthy() && Socks5ProxyBridge.isClientHealthy()
@@ -5602,6 +5622,7 @@ class SlipNetVpnService : VpnService() {
                 currentTunnelType == TunnelType.NAIVE ||
                 currentTunnelType == TunnelType.SNOWFLAKE ||
                 currentTunnelType == TunnelType.SOCKS5 ||
+                currentTunnelType == TunnelType.AETHER_WARP ||
                 currentTunnelType == TunnelType.XRAY ||
                 currentTunnelType == TunnelType.VLESS ||
                 currentTunnelType == TunnelType.SOAR ||

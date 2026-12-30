@@ -8,6 +8,7 @@ internal enum class ProtocolSpeed {
         fun of(profile: ServerProfile): ProtocolSpeed? = when (profile.tunnelType) {
             TunnelType.XRAY -> core(profile.coreLink)
             TunnelType.OPENVPN -> FAST
+            TunnelType.AETHER_WARP -> null
             TunnelType.VLESS, TunnelType.NAIVE, TunnelType.NAIVE_SSH -> BALANCED
             TunnelType.SSH, TunnelType.SOCKS5 -> REDUCED
             TunnelType.DOH, TunnelType.SNOWFLAKE, TunnelType.SLIPSTREAM, TunnelType.SLIPSTREAM_SSH,

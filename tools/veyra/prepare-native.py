@@ -71,3 +71,6 @@ run(['python3', ROOT/'tools/native/build-slipstream.py'])
 
 # Isolated userspace AmneziaWG core: only active for an imported AWG peer.
 run(['python3', ROOT/'tools/native/build-awg.py'])
+
+# Aether is an independent, checksum-pinned executable with its upstream notices.
+run(['python3', ROOT/'tools/veyra/prepare-aether.py'])

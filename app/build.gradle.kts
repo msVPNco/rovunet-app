@@ -185,9 +185,12 @@ android {
     // tools/native/build-openvpn3.py and packaged from its own directory so the
     // reviewed upstream payload under src/main/jniLibs stays untouched.
     sourceSets["main"].jniLibs.srcDir("src/openvpn/jniLibs")
+    sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("generated/aether/jniLibs"))
+    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/aether/assets"))
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            keepDebugSymbols += "**/libaether.so"
             // Do not advertise a 32-bit x86 ABI containing only dependency stubs.
             excludes += "**/x86/**"
         }

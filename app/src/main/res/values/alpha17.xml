@@ -33,4 +33,5 @@
     <string name="alpha17_large_batch">Collection tests run in batches of at most 50 paths.</string>
     <string name="alpha17_public_refresh_warning">Review this source again before applying an update.</string>
     <string name="alpha17_free_details">Provider details</string>
+    <string name="free_aether_warp" translatable="false">Aether · WARP</string>
 </resources>
