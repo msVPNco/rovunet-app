@@ -33,6 +33,8 @@ class OpenVpnTunBuilder(
         return try {
             when (op) {
                 OP_NEW -> {
+                    allowIpv6 = !blockIpv6
+                    hasIpv6Address = false
                     builder = service.Builder()
                         .setSession(sessionName)
                         .setBlocking(false)
@@ -114,8 +116,30 @@ class OpenVpnTunBuilder(
     fun establish(): Int {
         val current = builder ?: return -1
         return try {
-            current.addDisallowedApplication(service.packageName)
-            applySplitTunneling(current)
+            val allowOnly = splitEnabled && splitMode == SplitTunnelingMode.ALLOW
+            val selected = if (splitEnabled) splitApps else emptyList()
+            val ready = configureOpenVpnAppRouting(
+                service.packageName, allowOnly, selected,
+                allow = { pkg ->
+                    try {
+                        current.addAllowedApplication(pkg)
+                        true
+                    } catch (_: android.content.pm.PackageManager.NameNotFoundException) {
+                        false
+                    }
+                },
+                exclude = { pkg ->
+                    try {
+                        current.addDisallowedApplication(pkg)
+                    } catch (missing: android.content.pm.PackageManager.NameNotFoundException) {
+                        if (pkg == service.packageName) throw missing
+                    }
+                }
+            )
+            if (!ready) {
+                Log.w(TAG, "OpenVPN needs at least one installed app in allow-only mode")
+                return -1
+            }
             val descriptor = current.establish() ?: return -1
             tunFd = descriptor.detachFd()
             Log.i(TAG, "OpenVPN interface established for ${profile.name}")
@@ -123,26 +147,6 @@ class OpenVpnTunBuilder(
         } catch (e: Exception) {
             Log.e(TAG, "Failed to establish OpenVPN interface", e)
             -1
-        }
-    }
-
-    private fun applySplitTunneling(builder: VpnService.Builder) {
-        if (!splitEnabled || splitApps.isEmpty()) return
-        when (splitMode) {
-            SplitTunnelingMode.DISALLOW -> splitApps.forEach { pkg ->
-                if (pkg == service.packageName) return@forEach
-                runCatching { builder.addDisallowedApplication(pkg) }
-            }
-            SplitTunnelingMode.ALLOW -> {
-                var allowed = 0
-                splitApps.forEach { pkg ->
-                    if (pkg == service.packageName) return@forEach
-                    runCatching { builder.addAllowedApplication(pkg) }.onSuccess { allowed++ }
-                }
-                // Allowing specific apps already excludes this one, which is what the
-                // transport needs. With no usable package the exclusion above stands.
-                if (allowed == 0) Log.w(TAG, "Split tunneling allow-list was empty")
-            }
         }
     }
 
