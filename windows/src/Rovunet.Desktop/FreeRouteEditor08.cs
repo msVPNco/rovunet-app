@@ -7,6 +7,10 @@ using Rovunet.Core;
 namespace Rovunet.Desktop;
 public sealed partial class MainWindow
 {
+    const string PsiphonDisplay08="Aether · Psiphon";
+    static readonly string[] AvailableAetherRoutes08=["free-warp","free-psiphon","free-warp-psiphon"];
+    static string AetherDisplay08(string kind)=>kind=="free-psiphon"?PsiphonDisplay08:FreeRoutes08.Title(kind);
+
     sealed record FreeCountryOption(string Code,string Label,ImageSource? Flag)
     {
         public override string ToString()=>Label;
@@ -54,35 +58,36 @@ public sealed partial class MainWindow
     FrameworkElement BuildFreeQuick08(DialogWindow page)
     {
         var panel=new StackPanel();
-        panel.Children.Add(Text("Aether · Psiphon",19));
+        panel.Children.Add(Text("Aether",19));
         panel.Children.Add(Text(L.Text("LOCAL_FREE_QUICK_HINT"),12,Muted));
         var regions=FreeRoutes08.Regions.ToArray();
         var country=FreeCountryPicker08(regions,0);
         panel.Children.Add(OutlinedField("COUNTRY",country));
         bool CanStart()=>!busy&&!closing&&client==null&&state.State is not ("connected" or "connecting" or "disconnecting");
         var error=Text(CanStart()?"":L.Text("LOCAL_FREE_DISCONNECT"),12,Red);
-        const string kind="free-psiphon";
-        var button=Button("CONNECT",()=>{
-            if(!CanStart()){error.Text=L.Text("LOCAL_FREE_DISCONNECT");return;}
-            try{
-                if(country.SelectedIndex<0)throw new SafeError("INVALID_IMPORT");
-                SaveFreeProfile08(kind,regions[country.SelectedIndex]);
-                page.Close();
-                CancelRouting28();
-                _=Run(Connect);
-            }catch(SafeError e){error.Text=L.Text(e.Code);}catch{error.Text=L.Text("PRIVATE_STORE_FAILED");}
-        },true);
-        button.Content=L.Text("CONNECT")+" · "+FreeRoutes08.Title(kind);
-        System.Windows.Automation.AutomationProperties.SetName(button,button.Content.ToString());
-        button.Tag="free-quick:"+kind;
-        button.IsEnabled=CanStart();panel.Children.Add(button);
+        foreach(string kind in AvailableAetherRoutes08){
+            var button=Button("CONNECT",()=>{
+                if(!CanStart()){error.Text=L.Text("LOCAL_FREE_DISCONNECT");return;}
+                try{
+                    if(country.SelectedIndex<0)throw new SafeError("INVALID_IMPORT");
+                    SaveFreeProfile08(kind,kind=="free-warp"?"":regions[country.SelectedIndex]);
+                    page.Close();
+                    CancelRouting28();
+                    _=Run(Connect);
+                }catch(SafeError e){error.Text=L.Text(e.Code);}catch{error.Text=L.Text("PRIVATE_STORE_FAILED");}
+            },true);
+            button.Content=L.Text("CONNECT")+" · "+AetherDisplay08(kind);
+            System.Windows.Automation.AutomationProperties.SetName(button,button.Content.ToString());
+            button.Tag="free-quick:"+kind;
+            button.IsEnabled=CanStart();panel.Children.Add(button);
+        }
         panel.Children.Add(error);return Card(panel);
     }
 
     DialogWindow BuildFreeRoute08(string kind,Profile? original=null)
     {
         var page=Dialog(original==null?"ADD":"EDIT_PROFILE");
-        page.SetPageTitle(FreeRoutes08.Title(kind));
+        page.SetPageTitle(AetherDisplay08(kind));
         var panel=new StackPanel{Margin=new(18)};
         panel.Children.Add(Text(L.Text("LOCAL_FREE_HINT"),14,Muted));
         var regions=kind=="free-warp"?new[]{""}:FreeRoutes08.Regions.ToArray();

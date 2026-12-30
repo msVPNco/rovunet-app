@@ -182,7 +182,6 @@ public sealed partial class MainWindow
     {
         var page=Dialog("PUBLIC_SOURCES");var panel=new StackPanel{Margin=new(20)};panel.Children.Add(Text(L.Text("PUBLIC_CONSENT"),14,Muted));
         foreach(var preset in PublicFeed.Presets){var body=new StackPanel();body.Children.Add(Text(preset.DisplayName,19));body.Children.Add(Text(L.Text("PUBLIC_PREVIEW_HINT"),12,Muted));body.Children.Add(Button("REVIEW_IMPORT",()=>SubscriptionDialog(null,preset.Url),true));panel.Children.Add(Card(body));}
-        panel.Children.Add(Button("ADD_SUBSCRIPTION",()=>SubscriptionDialog(null,null)));
         panel.Children.Add(BuildFreeQuick08(page));
         page.Content=panel;page.ShowDialog();
     }

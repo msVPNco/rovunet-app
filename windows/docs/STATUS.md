@@ -1,7 +1,9 @@
 ## Windows 0.2.7 subscription source review
 
-The public source page offers Mahsa, Anonymous and personal subscription import.
-Psiphon has a separate connection control with offline country flags. Saved
+The public source page offers Mahsa and Anonymous. Personal subscriptions are
+added through the main Add menu.
+Aether offers WARP, Psiphon and WARP + Psiphon separately. The Psiphon routes
+share a country picker with offline flags. Saved
 subscription refresh accepts a validated empty version 1 membership snapshot.
 Personal links can be changed through the card menu after preview.
 

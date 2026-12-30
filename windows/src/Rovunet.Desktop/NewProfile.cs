@@ -44,10 +44,12 @@ public sealed partial class MainWindow
         Section("UDP_PATHS",["Hysteria2","WireGuard","AmneziaWG","mKCP"]);
         Section("SUP_NEW_PROTOCOLS",["AnyTLS","TUIC","Mieru","DoH","TrustTunnel"]);
         panel.Children.Add(Text(L.Text("LOCAL_FREE_HINT"),13,Muted));
-        var psiphon=Button("ADD",()=>BuildFreeRoute08("free-psiphon").ShowDialog());
-        psiphon.Content=FreeRoutes08.Title("free-psiphon");
-        System.Windows.Automation.AutomationProperties.SetName(psiphon,psiphon.Content.ToString());
-        panel.Children.Add(psiphon);
+        foreach(string kind in AvailableAetherRoutes08){
+            var action=Button("ADD",()=>BuildFreeRoute08(kind).ShowDialog());
+            action.Content=AetherDisplay08(kind);
+            System.Windows.Automation.AutomationProperties.SetName(action,action.Content.ToString());
+            panel.Children.Add(action);
+        }
         panel.Children.Add(Button("CHAIN_TITLE",()=>BuildChainEditor25().ShowDialog()));
         page.Content=panel;page.ShowDialog();
     }

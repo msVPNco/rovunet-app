@@ -49,19 +49,43 @@ public sealed partial class MainWindow
                 "!"+select+".options[0].querySelector('img')&&!"+select+".querySelector('selectedcontent img')");
             checks["public_source_list_and_separate_available_connection"]=await Wait(
                 "document.querySelector('.native-page')?.textContent.includes('Mahsa')&&document.querySelector('.native-page')?.textContent.includes('Anonymous')&&"+
-                ButtonWith(L.Text("ADD_SUBSCRIPTION"))+"!=null&&"+ButtonWith(L.Text("CONNECT")+" · Psiphon")+"!=null&&"+
-                ButtonWith(L.Text("CONNECT")+" · Aether · WARP")+"==null");
+                ButtonWith(L.Text("ADD_SUBSCRIPTION"))+"==null&&"+ButtonWith(L.Text("CONNECT")+" · "+PsiphonDisplay08)+"!=null&&"+
+                ButtonWith(L.Text("CONNECT")+" · Aether · WARP")+"!=null&&"+ButtonWith(L.Text("CONNECT")+" · WARP + Psiphon")+"!=null&&"+
+                "!document.querySelector('.native-page')?.textContent.includes('Tor · Snowflake')");
             await Script("(()=>{const s="+select+";s.value=String([...s.options].findIndex(o=>o.textContent==='US'));s.dispatchEvent(new Event('change',{bubbles:true}));})()");
             checks["selected_us_keeps_graphic"]=await Wait(select+"?.querySelector('selectedcontent img')?.src.endsWith('/us.png')&&"+
                 select+".querySelector('selectedcontent').textContent==='US'");
             var picker=Visuals<ComboBox>(pageStack[^1].PageVisual).Single(x=>Equals(x.Tag,"FREE_QUICK_COUNTRY"));
             checks["native_picker_carries_flag_and_same_code"]=picker.SelectedItem is FreeCountryOption{Code:"US",Flag:not null}
                 &&picker.Items[0] is FreeCountryOption{Code:"",Flag:null};
-            await Click(ButtonWith(L.Text("CONNECT")+" · Psiphon"));
+            await Click(ButtonWith(L.Text("CONNECT")+" · "+PsiphonDisplay08));
             var selected=await connection.Task.WaitAsync(TimeSpan.FromSeconds(5));
             await sources.Task.WaitAsync(TimeSpan.FromSeconds(5));
             checks["selected_region_reaches_existing_connect_path"]=FreeRoutes08.Kind(selected.Raw)=="free-psiphon"&&FreeRoutes08.Region(selected.Raw)=="US";
+            foreach(var (kind,region) in new[]{("free-warp",""),("free-warp-psiphon","DE")}){
+                phase=kind;
+                if(!await Wait("document.querySelector('.hero')!==null"))
+                    throw new InvalidOperationException("The previous source page did not close");
+                var route=new TaskCompletionSource<Profile>(TaskCreationOptions.RunContinuationsAsynchronously);
+                routingConnectFixture28=profile=>{route.TrySetResult(profile);return Task.CompletedTask;};
+                var opened=Dispatcher.InvokeAsync(PublicSourcesPage);
+                if(!await Wait(select+"?.options[1]?.textContent==='DE'"))throw new InvalidOperationException("Missing country picker");
+                await Script("(()=>{const s="+select+";s.selectedIndex=1;s.dispatchEvent(new Event('change',{bubbles:true}));})()");
+                var country=Visuals<ComboBox>(pageStack[^1].PageVisual).Single(x=>Equals(x.Tag,"FREE_QUICK_COUNTRY"));
+                for(int i=0;i<60&&country.SelectedIndex!=1;i++)await Task.Delay(25);
+                if(country.SelectedItem is not FreeCountryOption{Code:"DE"})throw new InvalidOperationException("Country selection did not reach the native control");
+                await Click(ButtonWith(L.Text("CONNECT")+" · "+AetherDisplay08(kind)));
+                var profile=await route.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                await opened.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                checks[kind+"_uses_expected_region"]=FreeRoutes08.Kind(profile.Raw)==kind&&FreeRoutes08.Region(profile.Raw)==region;
+            }
             routingConnectFixture28=null;
+            phase="personal_add_menu";
+            await Click("document.querySelector('.add')");
+            string addSubscription="[...document.querySelectorAll('.menu button')].find(b=>b.getAttribute('aria-label')==="+JsonSerializer.Serialize(L.Text("ADD_SUBSCRIPTION"))+")";
+            await Click(addSubscription);
+            checks["personal_subscription_opens_from_add_menu"]=await Wait("document.querySelectorAll('.native-page input[type=text]').length>=2");
+            if(pageStack.Count>0)pageStack[^1].Close();
 
             phase="empty_snapshots";
             CommitSubscription20(new Uri(oldUrl),[Importer.Single(oldPath)],"Original");
@@ -115,7 +139,7 @@ public sealed partial class MainWindow
             routingConnectFixture28=null;SubscriptionClient.HttpFixture=null;subscriptionFetchFixture28=null;
             foreach(var page in pageStack.ToArray().Reverse())page.Close();
         }
-        bool passed=checks.Count==11&&checks.Values.All(ok=>ok);
+        bool passed=checks.Count==14&&checks.Values.All(ok=>ok);
         File.WriteAllText(report,JsonSerializer.Serialize(new{passed,checks},new JsonSerializerOptions{WriteIndented=true}));
         return passed;
     }

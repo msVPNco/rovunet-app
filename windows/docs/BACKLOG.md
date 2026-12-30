@@ -153,6 +153,6 @@ Preview.26 keeps split, dynamic local engines and kill-switch sessions out of au
 Keep physical-device checks separate from the Hyper-V lab. Confirm large feeds under cold WebView2 startup, broker teardown and DNS on additional network paths before public deployment.
 ## Public connection availability
 
-Verify live traffic and distribution requirements for WARP and Tor before
-offering them for new connections in this Windows build. Verified Iran
-remains an experimental subscription source.
+Tor remains outside the new-connection menu pending live Windows traffic.
+WARP and WARP + Psiphon opened two HTTPS targets through the pinned Aether
+binary in isolated local SOCKS tests. Verified Iran remains experimental.

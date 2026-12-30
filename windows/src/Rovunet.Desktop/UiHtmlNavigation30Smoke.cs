@@ -43,10 +43,12 @@ public sealed partial class MainWindow
                 if(NavigationDepth!=1)throw new InvalidOperationException("Could not leave "+protocol);
             }
             phase="manual";
-            await Click(Find("Psiphon",".native-page "));
-            checks["psiphon_country"]=await Wait("document.querySelector('.native-page select')?.options.length===13");
-            await Click(Find(L.Text("BACK"),".native-page "));
-            checks["psiphon_back"]=await Wait("document.querySelector('[data-protocol]')!==null");
+            foreach(string kind in AvailableAetherRoutes08){
+                await Click(Find(AetherDisplay08(kind),".native-page "));
+                checks[kind+"_country"]=await Wait("document.querySelector('.native-page select')?.options.length==="+(kind=="free-warp"?1:13));
+                await Click(Find(L.Text("BACK"),".native-page "));
+                checks[kind+"_back"]=await Wait("document.querySelector('[data-protocol]')!==null");
+            }
             await Click(Find("SOCKS5",".native-page "));checks["nested_protocol_form_opens_from_html"]=await Wait("document.querySelector('.native-page input[type=text]')!==null");checks["nested_protocol_depth_is_two"]=NavigationDepth==2;
             await Click(Find(L.Text("BACK"),".native-page "));checks["nested_back_returns_to_picker"]=await Wait("document.querySelector('button[aria-label=SOCKS5]')!==null");await Back();
             phase="card_edit";await Click("document.querySelector('.profile .actions button:first-child')");checks["card_edit_opens_from_html"]=await Wait("document.querySelector('.native-page input[type=text]')!==null");
@@ -103,10 +105,10 @@ public sealed partial class MainWindow
             var calls=new List<Profile>();
             routingConnectFixture28=p=>{calls.Add(p);return Task.CompletedTask;};
             int initialProfiles=data.Profiles.Count;
-            foreach(string kind in new[]{"free-psiphon","free-psiphon"}){
+            foreach(string kind in AvailableAetherRoutes08.Append("free-psiphon")){
                 int before=calls.Count;
                 var operation=Dispatcher.InvokeAsync(PublicSourcesPage);
-                var action=Find(L.Text("CONNECT")+" · "+FreeRoutes08.Title(kind),".native-page ");
+                var action=Find(L.Text("CONNECT")+" · "+AetherDisplay08(kind),".native-page ");
                 if(!await Wait(action+"!=null"))throw new InvalidOperationException("Free quick button missing");
                 if(!await Wait("document.querySelector('.native-page select')?.options.length===13"))throw new InvalidOperationException("Free country selection missing");
                 await html29.CoreWebView2.ExecuteScriptAsync("(()=>{const s=document.querySelector('.native-page select');s.selectedIndex=1;s.dispatchEvent(new Event('change',{bubbles:true}));})()");
@@ -119,7 +121,7 @@ public sealed partial class MainWindow
                 for(int i=0;i<100&&(calls.Count==before||busy);i++)await Task.Delay(25);
                 checks["quick_"+kind+"_"+before]=home&&calls.Count==before+1&&FreeRoutes08.Kind(calls[^1].Raw)==kind&&FreeRoutes08.Region(calls[^1].Raw)==(kind=="free-warp"?"":"DE")&&data.SelectedId==calls[^1].Id;
             }
-            checks["quick_free_reuses_existing_route"]=data.Profiles.Count==initialProfiles+1&&calls.Count==2&&calls[0].Id==calls[1].Id;
+            checks["quick_free_reuses_existing_route"]=data.Profiles.Count==initialProfiles+3&&calls.Count==4&&calls[1].Id==calls[3].Id;
             routingConnectFixture28=null;
             phase="wide_general_navigation";Width=1120;Build();QueueHtml29();await Wait("!document.querySelector('.workspace').classList.contains('compact')");await Click(Find(L.Text("SECTION_GENERAL"),".topbar "));if(!await Wait("document.querySelector('.page-title')?.textContent==="+JsonSerializer.Serialize(L.Text("SECTION_GENERAL"))))throw new InvalidOperationException("General menu did not open");await Click(Find(L.Text("SETTINGS"),".native-page "));checks["wide_menu_settings_opens_from_html"]=await Wait("document.querySelector('.native-page input[type=checkbox]')!==null");await Back();
             phase="about";await Click(Find(L.Text("SECTION_GENERAL"),".topbar "));if(!await Wait("document.querySelector('.page-title')?.textContent==="+JsonSerializer.Serialize(L.Text("SECTION_GENERAL"))))throw new InvalidOperationException("General menu did not open");await Click(Find(L.Text("ABOUT"),".native-page "));checks["wide_menu_about_opens_from_html"]=await Wait("document.querySelector('.native-page img')!==null");await Back();
