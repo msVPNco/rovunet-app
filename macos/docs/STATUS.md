@@ -1,3 +1,7 @@
+## Build 42 · macOS
+
+Build 42 uses a temporary exact IPv4 host exclusion for the verified MASQUE gateway only. A new native helper is required. No global preference change.
+
 ## Beta 36 · build 41 · local WARP TUN candidate
 
 Build 40 suppressed TUN in the UI, rejected direct TUN requests in the agent, and omitted Aether from the native engine list. Build 41 forwards the requested mode and checks service compatibility. Reinstall the bundled service from Settings. The TLS-verified WARP path passed through an isolated Darwin packet channel on arm64. Live default-route replacement has not been tested.

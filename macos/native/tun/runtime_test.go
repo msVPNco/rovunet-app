@@ -171,3 +171,31 @@ func TestUnactionableStatusDoesNotSpawnRootWorker(t *testing.T) {
 		t.Fatal("helper availability not reported")
 	}
 }
+
+func TestWarpGatewayRouteBoundaries(t *testing.T) {
+	r := validRequest()
+	r.Peers = []string{"162.159.197.8"}
+	opts, err := sessionOptions("utun90", r)
+	if err != nil || len(opts.RouteExcludeAddress) != 0 {
+		t.Fatal("other transports changed")
+	}
+	r.WarpGateway = r.Peers[0]
+	for _, kill := range []bool{false, true} {
+		r.KillSwitch = kill
+		opts, err = sessionOptions("utun90", r)
+		if err != nil || len(opts.RouteExcludeAddress) != 1 || opts.RouteExcludeAddress[0].String() != "162.159.197.8/32" {
+			t.Fatal("must exclude exactly the WARP peer")
+		}
+	}
+	r.Peers = []string{"162.159.197.9"}
+	if r.validate() == nil {
+		t.Fatal("different peer")
+	}
+	for _, bad := range []string{"0.0.0.0/0", "162.159.197.0/24", "127.0.0.1", "8.8.8.8", "::1", "10.1.1.1", "::ffff:162.159.197.8"} {
+		r.Peers = []string{bad}
+		r.WarpGateway = bad
+		if _, err = sessionOptions("utun90", r); err == nil {
+			t.Fatal("invalid gateway accepted")
+		}
+	}
+}

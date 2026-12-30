@@ -73,7 +73,14 @@ func TestIsolatedWarpHTTPS(t *testing.T) {
 				if e != nil {
 					return nil, e
 				}
-				ip, e := net.DefaultResolver.LookupIP(ctx, "ip4", host)
+				resolver := &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, network, address string) (net.Conn, error) {
+					dest := tcpip.FullAddress{NIC: tunstack.DefaultNIC, Addr: tcpip.AddrFrom4([4]byte{198, 18, 0, 2}), Port: 53}
+					if network == "tcp" {
+						return gonet.DialContextTCP(ctx, st, dest, ipv4.ProtocolNumber)
+					}
+					return gonet.DialUDP(st, nil, &dest, ipv4.ProtocolNumber)
+				}}
+				ip, e := resolver.LookupIP(ctx, "ip4", host)
 				if e != nil || len(ip) == 0 {
 					return nil, fmt.Errorf("destination lookup failed")
 				}

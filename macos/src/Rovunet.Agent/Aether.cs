@@ -79,7 +79,7 @@ internal static class Aether
         var drained=Task.WhenAll(Read(child.StandardOutput),Read(child.StandardError));
         Task ready;
         try{ready=await Task.WhenAny(port.Task,drained).WaitAsync(remaining,ct);}
-        catch(TimeoutException){throw new SafeError("PROBE_FAILED");}
+        catch(TimeoutException){throw new SafeError("MAC_WARP_GATEWAY");}
         if(port.Task.IsFaulted)return await port.Task;
         if(ready!=port.Task||child.HasExited)throw new SafeError("CORE_START_FAILED");
         return await port.Task;
@@ -87,6 +87,7 @@ internal static class Aether
 
     internal static async Task Verify(int localPort,string country,CancellationToken ct,string? device=null)
     {
+        string failed=device==null?"MAC_WARP_PRECHECK":"MAC_WARP_TUN_CHECK";
         // Retry transient transport failures once, never a rejected trace,
         // TLS error or country mismatch. Never retry TUN via a direct socket.
         for(int attempt=0;;attempt++){
@@ -95,14 +96,16 @@ internal static class Aether
                 using var client=new HttpClient(MacTunHttp.Handler(localPort,device!=null,device,TimeSpan.FromSeconds(8))){
                     Timeout=TimeSpan.FromSeconds(10),MaxResponseContentBufferSize=16384};
                 using var response=await client.GetAsync("https://www.cloudflare.com/cdn-cgi/trace",ct);
-                if(!WarpEvidence.IsWarp(response.StatusCode,await response.Content.ReadAsStringAsync(ct),country))
-                    throw new SafeError("PROBE_FAILED");
+                var trace=await response.Content.ReadAsStringAsync(ct);
+                if(!WarpEvidence.IsWarp(response.StatusCode,trace,country))
+                    throw new SafeError(country!=""&&WarpEvidence.IsWarp(response.StatusCode,trace)?"MAC_WARP_LOCATION":failed);
                 return;
             }catch(HttpRequestException e){
+                if(e.HttpRequestError==HttpRequestError.NameResolutionError||e.InnerException is System.Net.Sockets.SocketException {SocketErrorCode:System.Net.Sockets.SocketError.HostNotFound or System.Net.Sockets.SocketError.TryAgain})throw new SafeError("MAC_WARP_DNS");
                 if(attempt!=0||e.HttpRequestError is not (HttpRequestError.ConnectionError or HttpRequestError.ResponseEnded))
-                    throw new SafeError("PROBE_FAILED");
+                    throw new SafeError(failed);
             }catch(OperationCanceledException) when(!ct.IsCancellationRequested){
-                if(attempt!=0)throw new SafeError("PROBE_FAILED");
+                if(attempt!=0)throw new SafeError(failed);
             }
             await Task.Delay(350,ct);
         }

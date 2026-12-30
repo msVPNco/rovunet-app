@@ -67,7 +67,7 @@ public sealed class Runtime(bool probeOnly = false) : IDisposable
                     }
                     ct.ThrowIfCancellationRequested();
                     var remaining=TimeSpan.FromSeconds(60)-startup.Elapsed;
-                    if(remaining<=TimeSpan.Zero)throw new SafeError("PROBE_FAILED");
+                    if(remaining<=TimeSpan.Zero)throw new SafeError("MAC_WARP_GATEWAY");
                     transport=Aether.Start(sessionDirectory,warpCountry,h3);
                     job.Assign(transport);
                     StageChanged?.Invoke(new(){State="engine-started",ProbeStage=h3?"warp-h3":"warp-h2"});
@@ -205,9 +205,10 @@ public sealed class Runtime(bool probeOnly = false) : IDisposable
                 // A kill switch without a resolved endpoint cannot permit the
                 // tunnel's own uplink; refuse rather than cut the connection.
                 if(tunKillSwitch&&tunPeers.Length==0)throw new SafeError("MAC_TUN_KILL_SWITCH_UNAVAILABLE");
+                if(warp&&warpPeer==null)throw new SafeError("MAC_WARP_GATEWAY");
                 if(warp)StageChanged?.Invoke(new(){State="engine-started",ProbeStage="warp-tun"});
                 tun=await SystemTunLease.Start(socksPort,tunUser,tunPassword,ct,splitApps,tunKillSwitch,bypassLan,dnsProtection,
-                    tunKillSwitch?tunPeers.Select(p=>p.ToString()).ToArray():[]);
+                    tunKillSwitch||warp?tunPeers.Select(p=>p.ToString()).ToArray():[],warpPeer?.ToString()??"");
                 if(warp){
                     // In split mode the agent must not be silently added to the user's allow-list.
                     if(splitApps is not {Count:>0} || splitApps.Contains("Rovunet.Agent"))

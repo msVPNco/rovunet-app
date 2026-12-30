@@ -1,3 +1,7 @@
+## Build 42 · macOS
+
+The opt-in WARP packet test now also sends resolver requests through the isolated channel. A DNS answer alone does not pass the test. The HTTPS bodies and WARP marker remain mandatory.
+
 ## Build 41 · WARP
 
 Use scripts/check-local-packets.sh against the pinned Mihomo tree. For opt-in live testing set ROVUNET_TEST_WARP_PORT to the ephemeral loopback port of the verified Aether process, set the Xray and TunFixture paths as in the script, and run TestIsolatedWarpHTTPS. It uses host destination lookup and an isolated Darwin socket pair through the gVisor backend and authenticated Xray relay. Cloudflare trace and GitHub require HTTP 200 bodies and normal TLS. This does not test system routes, DNS registration or pf. Check those on an isolated Mac before release.

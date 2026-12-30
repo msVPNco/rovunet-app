@@ -15,7 +15,7 @@ import (
 	"unicode"
 )
 
-const version = "0.1.0-dev.6"
+const version = "0.1.0-dev.7"
 const socketPath = "/var/run/rovunet-tun/control.sock"
 const policyPath = "/Library/PrivilegedHelperTools/org.rovunet.tun.policy.json"
 const maxFrame = 16384
@@ -32,6 +32,7 @@ type request struct {
 	BypassLan     *bool
 	DnsProtection *bool
 	Peers         []string
+	WarpGateway   string
 }
 type reply struct {
 	State     string
@@ -53,11 +54,31 @@ var interfaceName = regexp.MustCompile(`^[a-z][a-z0-9]{1,14}[0-9]$`)
 func (r request) bypassLan() bool     { return r.BypassLan == nil || *r.BypassLan }
 func (r request) dnsProtection() bool { return r.DnsProtection == nil || *r.DnsProtection }
 
+// Aether v2.5.0, aether/src/prober.rs MASQUE IPv4 pools. Only one
+// validated endpoint may be excluded. Never pass a range to the kernel.
+func allowedWarpGateway(addr netip.Addr) bool {
+	if !addr.Is4() {
+		return false
+	}
+	b := addr.As4()
+	switch {
+	case b[0] == 162 && b[1] == 159:
+		switch b[2] {
+		case 36, 46, 192, 193, 195, 196, 197, 198, 199, 204:
+			return true
+		}
+	case b[0] == 188 && b[1] == 114 && b[2] >= 96 && b[2] <= 99:
+		return true
+	case b[0] == 172 && b[1] == 65 && b[2] == 251:
+		return true
+	}
+	return false
+}
 func (r request) validate() error {
 	if r.Action == "status" || r.Action == "stop" || r.Action == "recover" {
 		// The managed client always serialises the safe defaults; only a
 		// non-default policy on a non-start action is rejected.
-		if r.SocksPort != 0 || r.SocksUser != "" || r.SocksPassword != "" || len(r.SplitApps) != 0 || r.KillSwitch || len(r.Peers) != 0 ||
+		if r.WarpGateway != "" || r.SocksPort != 0 || r.SocksUser != "" || r.SocksPassword != "" || len(r.SplitApps) != 0 || r.KillSwitch || len(r.Peers) != 0 ||
 			(r.BypassLan != nil && !*r.BypassLan) || (r.DnsProtection != nil && !*r.DnsProtection) {
 			return errors.New("MAC_TUN_INVALID_REQUEST")
 		}
@@ -77,6 +98,12 @@ func (r request) validate() error {
 			if unicode.IsControl(c) {
 				return errors.New("MAC_TUN_INVALID_REQUEST")
 			}
+		}
+	}
+	if r.WarpGateway != "" {
+		addr, e := netip.ParseAddr(r.WarpGateway)
+		if e != nil || !allowedWarpGateway(addr) || len(r.Peers) != 1 || r.Peers[0] != r.WarpGateway {
+			return errors.New("MAC_TUN_INVALID_REQUEST")
 		}
 	}
 	if len(r.Peers) > 16 {

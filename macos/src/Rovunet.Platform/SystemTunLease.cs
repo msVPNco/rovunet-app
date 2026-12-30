@@ -13,6 +13,7 @@ public sealed class TunRequest
     public bool KillSwitch {get;set;}
     public bool BypassLan {get;set;}=true;
     public bool DnsProtection {get;set;}=true;
+    public string WarpGateway {get;set;}="";
     public List<string> Peers {get;set;}=[];
     public override string ToString()=>"TunRequest(redacted)";
 }
@@ -49,12 +50,12 @@ public sealed class SystemTunLease : IDisposable
             var reply=await Wire.Read<TunReply>(client.StandardOutput.BaseStream,deadline.Token);
             if(reply.Error is "MAC_TUN_HELPER_REQUIRED" or "MAC_TUN_NOT_AUTHORIZED")return false;
             if(reply.Error.Length>0)throw new SafeError(SafeCode(reply.Error));
-            return reply.State=="available"&&reply.Version=="0.1.0-dev.6";
+            return reply.State=="available"&&reply.Version=="0.1.0-dev.7";
         }catch(OperationCanceledException){throw new SafeError("MAC_TUN_START_FAILED");}
         finally{client.StandardInput.Close();if(!client.HasExited)EngineProcess.Terminate(client);}
     }
     public static async Task<SystemTunLease> Start(int socks,string user,string password,CancellationToken ct,
-        IReadOnlyList<string>? splitApps=null,bool killSwitch=false,bool bypassLan=true,bool dnsProtection=true,IReadOnlyList<string>? peers=null)
+        IReadOnlyList<string>? splitApps=null,bool killSwitch=false,bool bypassLan=true,bool dnsProtection=true,IReadOnlyList<string>? peers=null,string warpGateway="")
     {
         if(!OperatingSystem.IsMacOS())throw new SafeError("MACOS_REQUIRED");
         var process=Process.Start(new ProcessStartInfo(EnginePaths.Require("rovunet-tun")){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,ArgumentList={"--client"}})??throw new SafeError("MAC_TUN_START_FAILED");
@@ -62,11 +63,11 @@ public sealed class SystemTunLease : IDisposable
         try{
             using var deadline=CancellationTokenSource.CreateLinkedTokenSource(ct);deadline.CancelAfter(TimeSpan.FromSeconds(40));
             var request=new TunRequest{Action="start",SocksPort=socks,SocksUser=user,SocksPassword=password,
-                SplitApps=splitApps?.ToList()??[],KillSwitch=killSwitch,BypassLan=bypassLan,DnsProtection=dnsProtection,Peers=peers?.ToList()??[]};
+                SplitApps=splitApps?.ToList()??[],KillSwitch=killSwitch,BypassLan=bypassLan,DnsProtection=dnsProtection,Peers=peers?.ToList()??[],WarpGateway=warpGateway};
             await Wire.Write(process.StandardInput.BaseStream,request,deadline.Token).ConfigureAwait(false);
             var reply=await Wire.Read<TunReply>(process.StandardOutput.BaseStream,deadline.Token).ConfigureAwait(false);
             if(reply.Error.Length>0)throw new SafeError(SafeCode(reply.Error));
-            if(reply.Version!="0.1.0-dev.6")throw new SafeError("MAC_TUN_HELPER_REQUIRED");
+            if(reply.Version!="0.1.0-dev.7")throw new SafeError("MAC_TUN_HELPER_REQUIRED");
             if(reply.State!="active"||!reply.DNS||!reply.IPv6||!MacTunHttp.ValidInterface(reply.Interface))throw new SafeError("MAC_TUN_START_FAILED");
             lease.InterfaceName=reply.Interface;
             lease.alive=true;lease.heartbeat=lease.Heartbeat();return lease;

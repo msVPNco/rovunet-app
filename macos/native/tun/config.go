@@ -99,7 +99,27 @@ func startDataPlane(r request, base string, dnsServers []string) (io.Closer, rep
 	if device == "" {
 		return nil, reply{}, errors.New("MAC_TUN_DEVICE_BUSY")
 	}
-	return openDataPlane(r, base, dnsServers, tunOptions(device))
+	options, e := sessionOptions(device, r)
+	if e != nil {
+		return nil, reply{}, e
+	}
+	return openDataPlane(r, base, dnsServers, options)
+}
+
+func sessionOptions(device string, r request) (LC.Tun, error) {
+	if err := r.validate(); err != nil {
+		return LC.Tun{}, err
+	}
+	opts := tunOptions(device)
+	if r.WarpGateway != "" {
+		// Preserve the source socket and path of the already authenticated QUIC session.
+		ip, err := netip.ParseAddr(r.WarpGateway)
+		if err != nil {
+			return LC.Tun{}, err
+		}
+		opts.RouteExcludeAddress = []netip.Prefix{netip.PrefixFrom(ip, 32)}
+	}
+	return opts, nil
 }
 
 func tunOptions(device string) LC.Tun {
